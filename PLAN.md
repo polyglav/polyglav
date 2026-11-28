@@ -20,14 +20,11 @@ The shell allowlist, the JSON API, and the session store are where a local-first
 
 ## Self-development team enablement
 
-The selfdev teams run unattended, land their work, and can be reattached from the REPL. Runs are sequential, and the REPL can pause or resume one. The rest closes the gaps between the project catalogs and the described workflow.
+The selfdev teams run unattended and land their work. Runs are sequential, and the REPL can pause or resume one. The remaining gaps are replying to a parked ask and committing each docs task as it lands.
 
 | Task | Effort | Provides |
 |------|--------|----------|
-| Committer as a callable stage - a run calls the committer to land the current state as one commit with a correct message | M | commits during a run |
-| Saved-session catalog in `/load` - `/load` lists and loads saved sessions, `/runs` stays a read-only history, so an operator reattaches to a prior agent after a restart | S-M | switch to any prior agent |
 | Ask continuation - answering a parked ask resumes and continues its origin run in place, not only injecting the answer into the session | M | reply to stacked questions and continue |
-| Researcher role with fresh context - a researcher role template with web access, started fresh per task | S | clean research per task |
 | Docs writer commits each added task - commit the tasks right after the operator's prompt, then work one point at a time | S | tasks land as agreed |
 
 ## Memory and role instructions
@@ -61,7 +58,7 @@ A role's file and folder access is a config rule, not a prompt, and a skill is t
 | Task | Effort | Provides |
 |------|--------|----------|
 | `.polyglav` directory layout - reserved subfolders and file names, documented | S-M | a predictable state layout |
-| Skill definition and catalog review - tool, language, or framework skills, with a `python` skill and a `polyglav` skill, project description moved to `AGENTS.md` | M | reusable skills |
+| Catalog review - add a `python` skill and keep each skill tool, language, or framework centered | S | reusable skills |
 | Hidden files and allowed roots - hide secrets and config from tools by default, restrict visible paths | M | no accidental exposure |
 
 ## Agent catalog, permissions, and presentation
@@ -77,32 +74,14 @@ The catalog grows the fields and rule shapes an agent needs to be a first-class,
 | Markdown catalogue for teams and skills - JSON index plus Markdown body, migrated | M | portable, editable catalogs |
 | Per-agent request overlays - request headers and body overlay per role | S-M | per-agent request tuning |
 
-## Output log and status legibility
+## Output legibility
 
-A session leaves a durable record, and status lines stay legible when a tool argument is large.
+A session leaves a durable record, status lines stay legible when a tool argument is large, and role prompts keep reports short.
 
 | Task | Effort | Provides |
 |------|--------|----------|
 | Batched structured asks - several decisions in one structured ask | S | fewer round trips |
-| Tester loop scope - the tester runs only the related tests during the loop and the whole suite once | S | a fast related check, then a full run |
-
-## Assistant roles & team orchestration
-
-The assistant is the operator's entry point. A composer turns a task into a team, a manager runs teams, and specialists do the work. A role keeps a standing identity and extends it with skills per task, teams iterate generate > check > correct, and the run tree records the call order. This track resumes after the sequential run control and composite session view above, ordered by dependency.
-
-| Task | Effort | Provides |
-|------|--------|----------|
-| Composer plugin (nice-to-have) - a bundled role that designs a team from an under-specified request by asking clarifying questions and saving it | M | guided team design |
-| Leader PM posture - hold the whole picture, push back on a request that breaks the project, and concretize an ambiguous prompt | S | a leader that holds the line |
-| Prompt brevity budget - every role prompt states a short output budget and a fixed report shape | S | less scrolling |
-
-## Control & governance
-
-The assistant is the operator's single window to the machine: served agents are spawned and supervised from the REPL, unattended runs park their asks instead of failing, and finished work reports back. This is the control surface the rest of the roadmap builds on.
-
-| Task | Effort | Provides |
-|------|--------|----------|
-| Agent status - one `/status` surface for sessions, runs, jobs, fleet health, and configured agents across machines | M | one status view |
+| Prompt brevity budget - every role prompt states a short output budget and a fixed report shape, so a report is a few lines instead of an essay | S | less scrolling |
 
 ## Delegation & swarm
 
@@ -111,9 +90,7 @@ Agents cooperate through types, delegation, and team stages. Sub-agents use the 
 | Task | Effort | Provides |
 |------|--------|----------|
 | Per-agent todo lists - view a delegated agent's tasks, mark items done, read its session after the run, and ask for the current state (OpenCode-style) | M | current state of a delegation |
-| Auto team selection - the assistant composes the team (types + order + briefs) for a task and calls the stages in sequence | M | team orchestration as a user-facing pattern |
 | `/agent` types - interactive type selection/run UX (type registry, sub-engine, and `call` landed) | M | pick a type and run with it |
-| Auditor agents + generate > check > correct orchestration - run a main agent, an auditor, and a fix pass in a loop until passing | M-L | review-and-fix loops (later phase, listed in VISION.md out-of-scope) |
 | Custom system prompts per session | S-M | per-site instructions |
 | Role directory scan for export/import - read `.polyglav/roles/*.md` (front-matter roles) to import and export roles to Markdown | S-M | portable role definitions |
 
@@ -123,7 +100,6 @@ React to and see jobs from outside the box. Run teams on schedule.
 
 | Task | Effort | Provides |
 |------|--------|----------|
-| Recurring tasks carry their own role - each job carries its own role and skills, so behavior like "make doc changes per AGENTS.md" is encoded once instead of re-prompted every time | S-M | encoded recurring behavior |
 | Job event hooks - the scheduler emits typed transitions (`proposed`, `approved`, `will_run`, `executing`, `verified`, `failed`, `timeout`, `waiting_approval`) to registered `services`, channel-agnostic core | M | notification source |
 | Job notifications and outbound connectors - one event stream over a stdlib webhook, then email and Telegram, with approve, reject, run, and disable routed to the jobs API | M | one notification stream |
 | Inbound run triggers - accept webhook events that start a run or answer a job question | M | external triggers |
@@ -222,11 +198,10 @@ Data work inside the loop.
 
 ## Share & polish
 
-Session artifacts become portable and navigable.
+Session artifacts become navigable.
 
 | Task | Effort | Provides |
 |------|--------|----------|
-| Session interchange - Markdown import and shareable or published sessions | M | round-trip and sharing |
 | Bookmarks (`/bookmark`) | S | session pinning |
 | Command palette / fuzzy history - CTRL-P style history search | M | fast history search |
 
