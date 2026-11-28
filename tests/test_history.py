@@ -163,6 +163,44 @@ class TestHistoryCommand(unittest.TestCase):
         self.assertIn('= 1 search', out)
         self.assertIn('sub work', out)
 
+    def test_parts_include_user_and_assistant(self):
+        add_turn(self.chat.current_session, user='the prompt',
+                 thinking='a thought',
+                 tools=[('file_read', {'path': 'a.py'}, 'code')],
+                 answer='the answer')
+        out = self._dispatch('/history 1 --parts')
+        self.assertIn('#1.1 [user]', out)
+        self.assertIn('the prompt', out)
+        self.assertIn('#1.3 [tool: file_read]', out)
+        self.assertIn('code', out)
+        self.assertIn('#1.2 [thinking]', out)
+        self.assertIn('a thought', out)
+        self.assertIn('#1.4 [assistant]', out)
+        self.assertIn('the answer', out)
+
+    def test_parts_with_thoughts(self):
+        add_turn(self.chat.current_session, user='the prompt',
+                 thinking='a thought', answer='the answer')
+        out = self._dispatch('/history 1 --parts --thoughts')
+        self.assertIn('#1.2 [thinking]', out)
+        self.assertIn('a thought', out)
+
+    def test_parts_full_uncaps_content(self):
+        add_turn(self.chat.current_session, user='prompt',
+                 answer='y' * 5000)
+        capped = self._dispatch('/history 1 --parts')
+        self.assertIn('more chars, use --full', capped)
+        full = self._dispatch('/history 1 --parts --full')
+        self.assertIn('y' * 5000, full)
+        self.assertNotIn('more chars, use --full', full)
+
+    def test_tree_parts_include_assistant(self):
+        add_turn(self.chat.current_session, user='root prompt',
+                 answer='root answer')
+        out = self._dispatch('/history --tree --parts')
+        self.assertIn('root prompt', out)
+        self.assertIn('root answer', out)
+
     def test_thoughts_excerpt(self):
         add_turn(self.chat.current_session,
                  thinking='Thinking about the answer\nmore details')

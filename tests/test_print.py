@@ -120,6 +120,17 @@ class TestPrintCommand(unittest.TestCase):
         self.assertIn('[tool: file_read]', out)
         self.assertIn('sub.py', out)
 
+    def test_print_all_turns(self):
+        add_turn(self.chat.current_session, user='first prompt',
+                 answer='first answer')
+        add_turn(self.chat.current_session, user='second prompt',
+                 answer='second answer')
+        out = self._dispatch('/print all')
+        self.assertIn('first prompt', out)
+        self.assertIn('first answer', out)
+        self.assertIn('second prompt', out)
+        self.assertIn('second answer', out)
+
     def test_unknown_turn(self):
         out = self._dispatch('/print 5')
         self.assertIn('Turn out of range: 5', out)

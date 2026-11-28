@@ -100,7 +100,7 @@ def _tree_nodes(chat, session):
 HISTORY_DEFAULT_LIMIT = 10
 HISTORY_USAGE = ('Usage: /history [N|N-O|-O|N-|all] '
                  '[session:<name>|sub:<name> ...] [--thoughts [all]] '
-                 '[--tree] [--calls [--parts]]')
+                 '[--tree] [--calls] [--parts [--full]]')
 
 
 def _parse_history(arg):
@@ -110,6 +110,7 @@ def _parse_history(arg):
     tree = False
     calls = False
     parts = False
+    full = False
     positional: list[str] = []
     tokens = shlex.split(arg)
     i = 0
@@ -130,26 +131,28 @@ def _parse_history(arg):
             i += 1
         elif tok == '--parts':
             parts = True
-            calls = True
+            i += 1
+        elif tok == '--full':
+            full = True
             i += 1
         else:
             positional.append(tok)
             i += 1
     if len(positional) > 2:
-        return '', '', None, False, False, False, HISTORY_USAGE
+        return '', '', None, False, False, False, False, HISTORY_USAGE
     if positional and positional[0].lower().startswith(('session:', 'sub:')):
         session_target = positional[0].split(':', 1)[1].strip()
         if not session_target:
-            return '', '', None, False, False, False, HISTORY_USAGE
+            return '', '', None, False, False, False, False, HISTORY_USAGE
         spec = positional[1] if len(positional) > 1 else ''
     else:
         spec = positional[0] if positional else ''
         if len(positional) > 1:
-            return '', '', None, False, False, False, HISTORY_USAGE
-    return spec, session_target, thoughts, tree, calls, parts, ''
+            return '', '', None, False, False, False, False, HISTORY_USAGE
+    return spec, session_target, thoughts, tree, calls, parts, full, ''
 
 
-PRINT_USAGE = ('Usage: /print [N|N-O|-O|N-|N.M|N:M] '
+PRINT_USAGE = ('Usage: /print [N|N-O|-O|N-|all|N.M|N:M] '
                '[session:<name>|sub:<name>|#<run>|<name>] '
                '[--full] [--tree] [--calls]')
 
@@ -396,7 +399,8 @@ def _ask_line(part):
     return f'? {question}{tail}'
 
 
-def _child_lines(chat, part, indent, parts_mode, thoughts, seen):
+def _child_lines(chat, part, indent, parts_mode, thoughts, seen, full=False,
+                 resolve=None):
     lines = []
     for name in part.get('sub_sessions') or []:
         child = chat.sessions.read(str(name))
@@ -407,27 +411,26 @@ def _child_lines(chat, part, indent, parts_mode, thoughts, seen):
         lines.extend(_history_calls(
             chat, child, child.turns, parts_mode=parts_mode,
             thoughts=thoughts, indent=indent + '  ', recurse=True,
-            seen=seen))
+            seen=seen, full=full, resolve=resolve))
     return lines
 
 
-def _detailed_parts(chat, turn, indent, thoughts, recurse, seen):
+def _detailed_parts(chat, turn, indent, thoughts, recurse, seen, full=False,
+                    resolve=None):
     lines = []
     index_base = turn.get('index', 0)
     for number, part in enumerate(turn.get('parts') or [], 1):
         kind = part.get('type')
-        if kind == 'thinking' and not thoughts:
-            continue
-        if kind not in ('tool', 'thinking'):
-            continue
         rendered = _render._part_lines(
-            part, False, 200, None, index=f'{index_base}.{number}')
+            part, full, 0 if full else 4000, resolve,
+            index=f'{index_base}.{number}')
         for line in rendered:
             lines.append(indent + line)
         if (kind == 'tool' and recurse
                 and str(part.get('name') or '') in ('call', 'delegate')):
             lines.extend(_child_lines(
-                chat, part, indent + '  ', True, thoughts, seen))
+                chat, part, indent + '  ', True, thoughts, seen, full=full,
+                resolve=resolve))
     return lines
 
 
@@ -476,7 +479,8 @@ def _compact_parts(chat, turn, indent, recurse, seen, thoughts=False):
 
 
 def _history_calls(chat, session, turns, parts_mode=False, thoughts=False,
-                   indent='', recurse=True, seen=None):
+                   indent='', recurse=True, seen=None, full=False,
+                   resolve=None):
     if seen is None:
         seen = set()
     if session.session_name in seen:
@@ -487,7 +491,8 @@ def _history_calls(chat, session, turns, parts_mode=False, thoughts=False,
         lines.append(indent + _render._turn_line(turn))
         if parts_mode:
             lines.extend(_detailed_parts(
-                chat, turn, indent + '  ', thoughts, recurse, seen))
+                chat, turn, indent + '  ', thoughts, recurse, seen,
+                full=full, resolve=resolve))
         else:
             lines.extend(_compact_parts(
                 chat, turn, indent + '  ', recurse, seen, thoughts))
@@ -643,10 +648,11 @@ def register_commands(commands):
     @registry.register('history',
                        description='List the session turns as a numbered index '
                                    '(/history [N|N-O|-O|N-|all] '
-                                   '[session:<name> ...] [--thoughts [all]] '
-                                   '[--tree])')
+                                   '[session:<name>|sub:<name> ...] '
+                                   '[--thoughts [all]] [--tree] [--calls] '
+                                   '[--parts [--full]])')
     def history_cmd(arg=''):
-        spec, session_target, thoughts, tree, calls, parts, error = \
+        spec, session_target, thoughts, tree, calls, parts, full, error = \
             _parse_history(arg)
         if error:
             print(error)
@@ -657,6 +663,7 @@ def register_commands(commands):
             if session is None:
                 print(error)
                 return
+        resolve = getattr(chat, 'resolve_tool_ref', None)
 
         def shown_turns(turns):
             if not spec:
@@ -667,7 +674,7 @@ def register_commands(commands):
             wanted = set(indices)
             return [t for t in turns if t.get('index') in wanted]
 
-        if calls:
+        if calls or parts:
             if tree:
                 nodes = _tree_nodes(chat, session)
                 for depth, item in nodes:
@@ -681,7 +688,7 @@ def register_commands(commands):
                     for line in _history_calls(
                             chat, item, shown, parts_mode=parts,
                             thoughts=bool(thoughts), indent='  ' * (depth + 1),
-                            recurse=False):
+                            recurse=False, full=full, resolve=resolve):
                         print(line)
                 return
             shown = shown_turns(session.turns or [])
@@ -690,9 +697,10 @@ def register_commands(commands):
                 return
             for line in _history_calls(
                     chat, session, shown, parts_mode=parts,
-                    thoughts=bool(thoughts), recurse=True):
+                    thoughts=bool(thoughts), recurse=True, full=full,
+                    resolve=resolve):
                 print(line)
-            print('/print <n>.<part> reprints a call')
+            print('/print <n>.<part> reprints a call, /print all prints every turn')
             return
 
         if tree:
@@ -721,7 +729,7 @@ def register_commands(commands):
         print('/print <n> reprints a turn')
 
     @registry.register('print',
-                       description='Reprint turns - /print [N|N-O|-O|N-|N.M|N:M] '
+                       description='Reprint turns - /print [N|N-O|-O|N-|all|N.M|N:M] '
                                    '[session:<name>|sub:<name>|#<run>] '
                                    '[--full] [--tree] [--calls]')
     def print_cmd(arg=''):
