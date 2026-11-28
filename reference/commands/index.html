@@ -1620,7 +1620,7 @@
 <tr>
 <td><code>/history</code></td>
 <td></td>
-<td>List the active session's turns as a numbered index: <code>/history [N|N-O|-O|N-|all] [session:&lt;name&gt; ...] [--thoughts [all]] [--tree]</code>. With no selector it shows the last 10. <code>--thoughts</code> adds a dim thinking excerpt (<code>all</code> prints it in full), <code>session:&lt;name&gt;</code> reads another session, and <code>--tree</code> lists the root and its sub-runs. Turn lines include the turn's total tokens when the provider reported usage. See <a href="../session/">session.md</a></td>
+<td>List the active session's turns as a numbered index: <code>/history [N|N-O|-O|N-|all] [session:&lt;name&gt;|sub:&lt;name&gt; ...] [--thoughts [all]] [--tree] [--calls [--parts]]</code>. With no selector it shows the last 10. <code>--thoughts</code> adds a dim thinking excerpt (<code>all</code> prints it in full), <code>session:&lt;name&gt;</code> and <code>sub:&lt;name&gt;</code> read another session, <code>--tree</code> lists the root and its sub-runs, and <code>--calls</code> prints the compact call tree. Turn lines include the compact step summary and total tokens when reported. See <a href="../session/">session.md</a></td>
 </tr>
 <tr>
 <td><code>/jobs</code></td>
@@ -1685,7 +1685,7 @@
 <tr>
 <td><code>/print</code></td>
 <td></td>
-<td>Reprint turns: <code>/print [N|N-O|-O|N-|N.M] [session:&lt;name&gt; ...] [--full] [--tree]</code>. <code>N</code> prints one turn, <code>N-O</code> a range, <code>-O</code> the last O turns, <code>N-</code> from N to the current turn, and <code>N.M</code> a part. <code>session:&lt;name&gt;</code> reads another session. <code>--tree</code> renders the root and its sub-runs. See <a href="../session/">session.md</a></td>
+<td>Reprint turns: <code>/print [N|N-O|-O|N-|N.M|N:M] [session:&lt;name&gt;|sub:&lt;name&gt;|#&lt;run&gt;] [--full] [--tree] [--calls]</code>. <code>N</code> prints one turn, <code>N-O</code> a range, <code>-O</code> the last O turns, <code>N-</code> from N to the current turn, <code>N.M</code> a part, and <code>N:M</code> the m-th tool call. <code>session:&lt;name&gt;</code>, <code>sub:&lt;name&gt;</code>, <code>#&lt;run&gt;</code>, and a bare saved session name select the target. <code>--calls</code> prints only tool calls, and <code>--tree</code> renders the root and its sub-runs. See <a href="../session/">session.md</a></td>
 </tr>
 <tr>
 <td><code>/provider</code></td>

@@ -1335,7 +1335,7 @@
 <h1 id="polyglav">Polyglav<a class="headerlink" href="#polyglav" title="Permanent link">&para;</a></h1>
 <p><strong>One agent, many heads</strong></p>
 <p><img alt="Polyglav terminal session" src="polyglav.svg" /></p>
-<p>Current version: <strong>v0.57.0</strong> (Python &gt;= 3.11, MIT, zero external dependencies)</p>
+<p>Current version: <strong>v0.58.0</strong> (Python &gt;= 3.11, MIT, zero external dependencies)</p>
 <p>An agent is a model plus a harness. Polyglav is the harness: a deliberately small, auditable, zero-dependency agentic core. The model plans, the tool registry acts, and a single streaming loop powers an interactive REPL, a headless CLI, and an HTTP API.</p>
 <p>Use it at the prompt when you want. Put it on a server and let it work. There is no dashboard to watch and no chat window to keep open. The UI is optional: a terminal, an IDE, a web UI, or another agent can drive it over the CLI, HTTP API, or MCP. Polyglav can create its own roles, teams, and skills, or the caller can define them through the same catalog. Each process is a self-contained agent scoped to one folder, with its own config, model, and tool permissions. Agents compose into larger systems through three orchestration layers. Swarm covers roles, skills, teams, and delegation. Jobs cover scheduled, durable work. Fleet provides a supervisor for many agents. MCP adds cross-tool interoperability.</p>
 <h2 id="vision">Vision<a class="headerlink" href="#vision" title="Permanent link">&para;</a></h2>
@@ -1348,7 +1348,7 @@
 <li><strong>Core</strong> - one SSE-stream agent loop, multi-provider (Ollama, OpenAI, Groq, Anthropic, OpenCode Zen/Go, any OpenAI-compatible endpoint), tool calling with per-tool permissions and an audit trail, read (plan) and write (work) modes with a durable internal plan and todo, complete append-only session logs, plugins, <code>polyglav run</code> + <code>polyglav serve</code></li>
 <li><strong>Orchestration</strong> - roles, skills, named teams, the <code>call</code> tool for a role, a team, or a role-less sibling, the review loop, jobs (cron, interval, one-shot, retries, approvals, run memory, supervisor recipe), fleet (supervisor with ports, health, restart), MCP client and server</li>
 <li><strong>Sessions</strong> - turn and part logs, <code>/history</code> and <code>/print</code>, durable history trees, stable per-session ids, <code>/compact</code>, Markdown export</li>
-<li><strong>Latest</strong> - v0.57.0: MCP tool calls now honor per-invocation policy, and <code>plan_write</code> labels its activity line with the plan title. The landing page and this overview now share the operating model: a terminal-native worker you can leave running. See <a href="changelog/">Changelog</a></li>
+<li><strong>Latest</strong> - v0.58.0: compact step summaries, <code>= 1 command, 1 edit, 1 read (duration, tokens)</code> lines, and <code>/history --calls</code> for the full call tree. See <a href="changelog/">Changelog</a></li>
 <li><strong>Tooling</strong> - bundled plugins for web search, filesystem, shell, edit, git, dev wrappers (test, lint, format), and MCP, all with path-scoped policies. <code>polyglav eval</code> runs fixtures through the headless loop and reports tool-use metrics</li>
 </ul>
 <h2 id="features">Features<a class="headerlink" href="#features" title="Permanent link">&para;</a></h2>

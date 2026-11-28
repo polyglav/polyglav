@@ -404,6 +404,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v0580" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.58.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0570-2026-11-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1791,6 +1802,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v0580" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.58.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0570-2026-11-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2435,6 +2457,15 @@
 
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="v0580">v0.58.0<a class="headerlink" href="#v0580" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Added compact step summaries - the normal and quiet presets now use <code>verbosity.tools=off</code> with <code>verbosity.steps=on</code>, so a turn prints one <code>= 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)</code> line per non-call segment instead of a line per tool. Calls, delegates, and questions break the summary, and each call keeps its own sub-summary. Docs (<code>config.md</code>, <code>tools.md</code>, <code>architecture.md</code>)</li>
+<li>Added compact step history - <code>/history --calls</code> prints the summary segments and the call tree, <code>/history --calls --parts</code> prints every tool part with its <code>#turn.part</code> index, and <code>/history --tree --calls</code> combines the session tree. Turn lines now carry the step summary instead of a bare tool count. Docs (<code>session.md</code>, <code>commands.md</code>)</li>
+<li>Added call printing - <code>/print &lt;n&gt;:&lt;m&gt;</code> prints the m-th tool call, <code>/print &lt;n&gt; --calls</code> prints only calls, and <code>sub:&lt;name&gt;</code> targets reach sub-agent sessions. Part labels carry their absolute index, and call parts list their sub-sessions. Docs (<code>session.md</code>, <code>commands.md</code>)</li>
+<li>Changed footer and call stats - <code>✓ Done</code> and <code>✓ Worked</code> use <code>(duration, tokens)</code> parentheses, for example <code>✓ Done (1484.1s, 5.1M tokens)</code>. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Fixed sub-run activity spacing - sub-run lines prefix the whole line instead of the label, so a shell call renders <code>$ Shell pytest</code>, not <code>$ Shell     pytest</code></li>
+<li>Added step data to sessions - tool parts record their <code>category</code>, call and delegate parts record <code>sub_sessions</code>, and root turns store the aggregate <code>steps</code> counts for <code>/history</code></li>
+</ul>
 <h2 id="v0570-2026-11-28">v0.57.0 - 2026-11-28<a class="headerlink" href="#v0570-2026-11-28" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Added installer dependencies - <code>install.sh</code> now finds a Python 3.11+ command, installs pip through ensurepip or the system package manager when missing, and adds <code>pyreadline3</code> on Windows so the REPL has line editing. Docs (<code>INSTALL.md</code>, <code>README.md</code>, <code>site/overview.md</code>).</li>

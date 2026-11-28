@@ -1575,7 +1575,7 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <tr>
 <td><code>glyphs</code></td>
 <td><code>{}</code></td>
-<td>Glyph overrides by meaning (<code>read</code>, <code>write</code>, <code>search</code>, <code>exec</code>, <code>ask</code>, <code>todo</code>, <code>call</code>, <code>delegate</code>, <code>enter</code>, <code>return</code>, <code>warning</code>, <code>question</code>, <code>default</code>, <code>spinner</code>), or <code>"ascii"</code> for the ASCII preset. No runtime detection</td>
+<td>Glyph overrides by meaning (<code>read</code>, <code>write</code>, <code>search</code>, <code>exec</code>, <code>ask</code>, <code>todo</code>, <code>call</code>, <code>delegate</code>, <code>enter</code>, <code>return</code>, <code>warning</code>, <code>question</code>, <code>summary</code>, <code>default</code>, <code>spinner</code>), or <code>"ascii"</code> for the ASCII preset. No runtime detection</td>
 </tr>
 <tr>
 <td><code>grant_permission</code></td>
@@ -1793,6 +1793,11 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Live status time and approximate tokens: <code>off</code>, <code>on</code>, or <code>inherit</code></td>
 </tr>
 <tr>
+<td><code>verbosity.steps</code></td>
+<td><code>"inherit"</code></td>
+<td>Compact step summary: <code>off</code>, <code>on</code>, or <code>inherit</code>. Default <code>on</code></td>
+</tr>
+<tr>
 <td><code>verbosity.thinking</code></td>
 <td><code>"inherit"</code></td>
 <td>Reasoning scope: <code>off</code>, <code>assistant</code>, <code>agent</code>, <code>all</code>, or <code>inherit</code>. <code>off</code> hides the text but keeps the <code>✓ Thought</code> marker</td>
@@ -1800,7 +1805,7 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <tr>
 <td><code>verbosity.tools</code></td>
 <td><code>"inherit"</code></td>
-<td>Tool detail: <code>summary</code>, <code>full</code>, or <code>inherit</code>. Legacy <code>off</code> maps to <code>summary</code></td>
+<td>Tool detail: <code>off</code>, <code>summary</code>, <code>full</code>, or <code>inherit</code>. Default <code>off</code></td>
 </tr>
 <tr>
 <td><code>word_streaming</code></td>
@@ -1818,7 +1823,7 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <li><code>all</code> - the assistant plus every sub-run, including role-less siblings.</li>
 </ul>
 <p>The output scopes are <code>off</code>, <code>assistant</code>, <code>agent</code>, and <code>all</code> with the same role rules. <code>off</code> hides sub-run output but the run's final status line and footer still print.</p>
-<p><code>verbosity.status</code> controls the live elapsed time and approximate token count on sub-run lines. <code>verbosity.tools</code> controls tool detail, and <code>full</code> adds execution time and parameters. Every tool line shows its own result token estimate, and legacy <code>off</code> maps to <code>summary</code>. <code>verbosity.footer</code> controls the turn footer, which shows the caller's own total tokens as <code>✓ Done 1.2s (3,456 tokens)</code>. Context size stays in <code>/status</code> and <code>/context</code>, and each sub-agent reports its own tokens when it returns. <code>/verbosity</code> shows the effective values, defaults, and allowed options. <code>/status</code> and <code>/context</code> report context, input, output, thinking, and request token counts.</p>
+<p><code>verbosity.status</code> controls the live elapsed time and approximate token count on sub-run lines. <code>verbosity.tools</code> controls per-call detail: <code>off</code> shows no individual call lines, <code>summary</code> shows one line per call, and <code>full</code> adds parameters and result bodies. <code>verbosity.steps</code> controls the compact summary in REPL turns. With <code>steps=on</code> and <code>tools=off</code>, the REPL prints one summary line per run of non-call steps, for example <code>= 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)</code>, and each Call, Delegate, and question breaks the summary into a new segment. The final footer uses the same parentheses, for example <code>✓ Done (1484.1s, 5.1M tokens)</code>. Context size stays in <code>/status</code> and <code>/context</code>, and each sub-agent reports its own tokens when it returns. <code>/verbosity</code> shows the effective values, defaults, and allowed options. <code>/status</code> and <code>/context</code> report context, input, output, thinking, and request token counts.</p>
 <h3 id="modes"><code>modes</code><a class="headerlink" href="#modes" title="Permanent link">&para;</a></h3>
 <p>There are two modes: <code>read</code> (default, described as <strong>plan</strong>) and <code>write</code> (described as <strong>work</strong>). <code>read</code> allows read-class permission keys plus the bookkeeping tools <code>plan_write</code> and <code>todo</code>, and denies every workspace write key. <code>write</code> leaves write keys to <code>tool_permission</code>. A mode may set a <code>cap</code>, a description, an instruction block, and a submitted-line color:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

@@ -1601,12 +1601,12 @@
 </thead>
 <tbody>
 <tr>
-<td><code>/history [N\|N-O\|-O\|N-\|all] [session:&lt;name&gt; ...] [--thoughts [all]] [--tree]</code></td>
-<td>Numbered turn index of the active session (default last 10), with an optional dim thinking excerpt and a whole-tree view</td>
+<td><code>/history [N\|N-O\|-O\|N-\|all] [session:&lt;name&gt;\|sub:&lt;name&gt; ...] [--thoughts [all]] [--tree] [--calls [--parts]]</code></td>
+<td>Numbered turn index of the active session (default last 10), with an optional dim thinking excerpt, a whole-tree view, and a call tree</td>
 </tr>
 <tr>
-<td><code>/print [N\|N-O\|-O\|N-\|N.M] [session:&lt;name&gt; ...] [--full] [--tree]</code></td>
-<td>Reprint a turn in full, or only its m-th part, capped per part at 4000 characters. <code>--tree</code> renders the whole run tree</td>
+<td><code>/print [N\|N-O\|-O\|N-\|N.M\|N:M] [session:&lt;name&gt;\|sub:&lt;name&gt;\|#&lt;run&gt;] [--full] [--tree] [--calls]</code></td>
+<td>Reprint a turn in full, its m-th part, its nth tool call, or only its tool calls, capped per part at 4000 characters. <code>--tree</code> renders the whole run tree</td>
 </tr>
 <tr>
 <td><code>/session</code></td>
@@ -1654,8 +1654,9 @@
 <h2 id="retention">Retention<a class="headerlink" href="#retention" title="Permanent link">&para;</a></h2>
 <p>Sessions are kept until you delete them. There is no background timer and no automatic expiry, because losing a log to a timer is worse than keeping it. <code>/sessions delete &lt;name&gt;</code> removes one session, and <code>/sessions prune --older-than &lt;days&gt;</code> removes every session whose <code>updated_at</code> is older than the threshold, together with its <code>.tools.log</code> sidecar and summary. The current session is always kept. The headless form is <code>polyglav sessions prune --older-than &lt;days&gt; [--dry-run] [--yes]</code>, and it is a dry run unless <code>--yes</code> is passed. The removal reports the session count and the bytes freed.</p>
 <p>This is the deletion half of a data-protection story. The other half is encryption at rest, which is a backlog idea: it would cost full-text search over the logs, so it follows retention rather than replacing it.</p>
-<p><code>/history</code> lists the active session's turns as a numbered index, one line per turn: <code>#&lt;index&gt;  [&lt;status&gt;]  &lt;duration&gt;  &lt;tool count&gt;  &lt;prompt&gt;</code>. The index is the turn's absolute <code>index</code>, so a turn can be named later regardless of the listing limit. <code>/history 3</code> shows the last three turns, <code>/history all</code> every turn, and <code>--thoughts</code> adds a dim first-line excerpt of the turn's thinking (<code>--thoughts all</code> prints the full thinking text). <code>/history session:&lt;name&gt;</code> reads another saved session without changing the current session. <code>--tree</code> lists the root and every sub-run with its depth.</p>
-<p><code>/print &lt;n&gt;</code> reprints the turn with that absolute index: the full turn metadata block (<code>#index</code>, status, duration, tool count, <code>started</code>/<code>ended</code>, model, provider, mode, reasoning, with empty values shown as <code>-</code>, so even a command turn is self-describing), then each part: the user prompt, thinking (dim), every tool call with <code>input</code> JSON, <code>output</code>, <code>is_error</code>, and <code>analysis</code>, the answer, command records (a compaction summary included), and system notes. <code>/print &lt;n&gt;.&lt;m&gt;</code> prints only the m-th part of turn n. Each part's text is capped at 4000 characters with <code>... (N more chars, use --full)</code> appended, and <code>--full</code> removes the cap. <code>/print</code> takes the same <code>session:&lt;name&gt;</code> selector as <code>/history</code>, so it can read another saved session without changing the current session. <code>--tree</code> renders the whole run tree.</p>
+<p><code>/history</code> lists the active session's turns as a numbered index, one line per turn: <code>#&lt;index&gt;  [&lt;status&gt;]  &lt;duration&gt;  &lt;step summary&gt;  &lt;prompt&gt;</code>. The step summary uses the same <code>commands</code>, <code>edits</code>, <code>reads</code>, <code>searches</code>, and <code>tools</code> buckets as the compact REPL display. The index is the turn's absolute <code>index</code>, so a turn can be named later regardless of the listing limit. <code>/history 3</code> shows the last three turns, <code>/history all</code> every turn, and <code>--thoughts</code> adds a dim first-line excerpt of the turn's thinking (<code>--thoughts all</code> prints the full thinking text). <code>/history session:&lt;name&gt;</code> and <code>/history sub:&lt;name&gt;</code> read another saved session without changing the current session. <code>--tree</code> lists the root and every sub-run with its depth.</p>
+<p><code>/history --calls</code> prints the compact call tree: <code>= ... (duration, tokens)</code> segments, each <code>Call</code>/<code>Delegate</code> with its sub-run, and each question on its own line. <code>--calls --parts</code> prints every tool and thinking part with its absolute <code>#turn.part</code> index for <code>/print</code>. <code>--tree --calls</code> combines the session tree with the call tree.</p>
+<p><code>/print &lt;n&gt;</code> reprints the turn with that absolute index: the full turn metadata block (<code>#index</code>, status, duration, step summary, <code>started</code>/<code>ended</code>, model, provider, mode, reasoning, with empty values shown as <code>-</code>, so even a command turn is self-describing), then each part: the user prompt, thinking (dim), every tool call with <code>input</code> JSON, <code>output</code>, <code>is_error</code>, and <code>analysis</code>, the answer, command records (a compaction summary included), and system notes. Part labels carry their <code>#turn.part</code> index. <code>/print &lt;n&gt;.&lt;m&gt;</code> prints only the m-th part of turn n, <code>/print &lt;n&gt;:&lt;m&gt;</code> prints the m-th tool call, and <code>/print &lt;n&gt; --calls</code> prints only the tool calls. Each part's text is capped at 4000 characters with <code>... (N more chars, use --full)</code> appended, and <code>--full</code> removes the cap. <code>/print</code> accepts <code>session:&lt;name&gt;</code>, <code>sub:&lt;name&gt;</code>, <code>#&lt;run&gt;</code>, and a bare saved session name, so it can read a sub-agent without changing the current session. <code>--tree</code> renders the whole run tree.</p>
 <h2 id="exporting-to-markdown">Exporting to Markdown<a class="headerlink" href="#exporting-to-markdown" title="Permanent link">&para;</a></h2>
 <p><code>/sessions export &lt;name&gt;</code> renders any saved session as a Markdown transcript. It reads the persisted log directly (<code>read()</code>, not <code>load()</code>), so the current session is never switched and the source file is left untouched. <code>--tree</code> renders the root and every sub-run, separated by <code>---</code>.</p>
 <p>Default output is <code>.polyglav/exports/&lt;name&gt;.md</code>, next to the <code>sessions/</code> directory. A second argument overrides the path (<code>/sessions export &lt;name&gt; out.md</code>). <code>-</code> prints the transcript to stdout instead of a file. The command tab-completes session names.</p>
@@ -1807,6 +1808,10 @@
 <td>The provider's raw stop reason (<code>stop</code>, <code>length</code>, <code>tool_calls</code>, ...) when the provider reported one. Recorded on agent turns</td>
 </tr>
 <tr>
+<td><code>steps</code></td>
+<td>Optional compact step counts for the root turn (<code>commands</code>, <code>edits</code>, <code>reads</code>, <code>searches</code>, <code>tools</code>), including delegated work</td>
+</tr>
+<tr>
 <td><code>parts</code></td>
 <td>Ordered list of parts (below)</td>
 </tr>
@@ -1839,8 +1844,8 @@
 </tr>
 <tr>
 <td><code>tool</code></td>
-<td><code>name</code>, <code>input</code>, <code>output</code>, <code>is_error</code>, <code>analysis</code>, <code>call_id</code>, <code>duration</code>, <code>usage</code>, <code>result_tokens</code></td>
-<td>One tool call and its result, co-located. <code>usage</code> is the assistant round that issued the call, recorded once per round. <code>input</code> is the parsed argument object, <code>is_error</code> marks an <code>Error</code> result, <code>analysis</code> is reserved for a one-line insight, <code>call_id</code> is the provider's tool-call id, <code>duration</code> is the wall-clock seconds the call took, and <code>result_tokens</code> is the chars/4 estimate of the full result before truncation</td>
+<td><code>name</code>, <code>input</code>, <code>output</code>, <code>is_error</code>, <code>analysis</code>, <code>call_id</code>, <code>duration</code>, <code>usage</code>, <code>result_tokens</code>, <code>category</code>, <code>sub_sessions</code></td>
+<td>One tool call and its result, co-located. <code>usage</code> is the assistant round that issued the call, recorded once per round. <code>input</code> is the parsed argument object, <code>is_error</code> marks an <code>Error</code> result, <code>analysis</code> is reserved for a one-line insight, <code>call_id</code> is the provider's tool-call id, <code>duration</code> is the wall-clock seconds the call took, <code>result_tokens</code> is the chars/4 estimate of the full result before truncation, <code>category</code> feeds the compact step summary, and <code>sub_sessions</code> lists the sessions a <code>call</code> or <code>delegate</code> spawned</td>
 </tr>
 <tr>
 <td><code>command</code></td>

@@ -1387,7 +1387,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_history.py</code></td>
-<td><code>/history</code> command: default last-10 / <code>n</code> / <code>all</code> listings by absolute turn index, header with total turns and role, line fields (status, duration, tool count, prompt), command-only turns, prompt first-line clip, <code>--thoughts</code> excerpt vs <code>--thoughts all</code>, <code>session:&lt;name&gt;</code> target resolution without changing the current session, unknown target and usage errors, empty-session cases</td>
+<td><code>/history</code> command: default last-10 / <code>n</code> / <code>all</code> listings by absolute turn index, header with total turns and role, line fields (status, duration, step summary, prompt), command-only turns, prompt first-line clip, <code>--thoughts</code> excerpt vs <code>--thoughts all</code>, <code>session:&lt;name&gt;</code>/<code>sub:&lt;name&gt;</code> target resolution without changing the current session, <code>--calls</code> compact call tree, <code>--calls --parts</code> part tree, <code>--tree --calls</code>, unknown target and usage errors, empty-session cases</td>
 </tr>
 <tr>
 <td><code>test_http.py</code></td>
@@ -1427,7 +1427,11 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_print.py</code></td>
-<td><code>/print</code> command: whole-turn reprint with the full metadata block (empty fields as <code>-</code>, including a command turn), part-only <code>&lt;n&gt;.&lt;m&gt;</code>, out-of-range part, unknown turn, fixed print cap vs <code>--full</code>, <code>session:&lt;name&gt;</code> targets without changing the current session, unknown target and usage/invalid-spec errors</td>
+<td><code>/print</code> command: whole-turn reprint with the full metadata block (empty fields as <code>-</code>, including a command turn), part-only <code>&lt;n&gt;.&lt;m&gt;</code>, call-only <code>&lt;n&gt;:&lt;m&gt;</code>, <code>--calls</code>, out-of-range part and call, unknown turn, fixed print cap vs <code>--full</code>, <code>session:&lt;name&gt;</code>/<code>sub:&lt;name&gt;</code> targets without changing the current session, unknown target and usage/invalid-spec errors</td>
+</tr>
+<tr>
+<td><code>test_steps.py</code></td>
+<td>Compact step buckets, separator categories, plural rendering and order, merge, part category fallback, <code>summarize_parts</code>, and stored turn steps</td>
 </tr>
 <tr>
 <td><code>test_provider_session.py</code></td>
@@ -1455,7 +1459,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_verbosity.py</code></td>
-<td>Verbosity resolution, presets, scoped overrides, invalid fallbacks, old-key migration, and rendering for thinking and output scopes (<code>off</code>/<code>assistant</code>/<code>agent</code>/<code>all</code>), status, tools, and footer</td>
+<td>Verbosity resolution, presets, scoped overrides, invalid fallbacks, old-key migration, and rendering for thinking and output scopes (<code>off</code>/<code>assistant</code>/<code>agent</code>/<code>all</code>), status, tools, steps, and footer</td>
 </tr>
 <tr>
 <td><code>test_call_target.py</code></td>
@@ -1563,7 +1567,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_ui.py</code></td>
-<td>UI sinks: glyph activity lines, bright-blue call and delegate lines, tool summary/hidden body with oversized params omitted, status oneliner fallback, headless verbose rendering, <code>✗</code> tool-error lines, word-streaming buffering (boundary flush, tail flush, off-mode immediate writes, markdown across boundaries, flush before status/confirm), thinking spinner and <code>✓ Thought</code>, flat <code>↳ Call</code>/<code>✓ Worked</code> status, single-key confirm with Enter default and a silent decline, hidden confirm input, secret masked input, core-rendered <code>VERDICT:</code> hiding with model stream preserved, ask numbered block and <code>&gt;</code> prompt, number/letter/free-text selection, origin prefix, ask prompt layout (question on its own line, context before options), and verbosity levels, live status metrics, tool round tokens, and scoped output</td>
+<td>UI sinks: glyph activity lines, bright-blue call and delegate lines, tool summary/hidden body with oversized params omitted, compact step segments (<code>= ... (duration, tokens)</code>), call-question segmentation, status oneliner fallback, headless verbose rendering, <code>✗</code> tool-error lines, word-streaming buffering (boundary flush, tail flush, off-mode immediate writes, markdown across boundaries, flush before status/confirm), thinking spinner and <code>✓ Thought</code>, flat <code>↳ Call</code>/<code>✓ Worked</code> status, single-key confirm with Enter default and a silent decline, hidden confirm input, secret masked input, core-rendered <code>VERDICT:</code> hiding with model stream preserved, ask numbered block and <code>&gt;</code> prompt, number/letter/free-text selection, origin prefix, ask prompt layout (question on its own line, context before options), and verbosity levels, live status metrics, tool round tokens, and scoped output</td>
 </tr>
 </tbody>
 </table>

@@ -1481,7 +1481,7 @@
 <h2 id="one-stream-one-round-trip">One stream, one round trip<a class="headerlink" href="#one-stream-one-round-trip" title="Permanent link">&para;</a></h2>
 <p>When no tools are used, a turn is a single streaming request, with no separate non-streaming decision round. <code>chat_nonstreaming()</code> is reserved for auxiliary decisions: query refinement, tool-result analysis, compaction. The <code>&lt;thinking&gt;</code> marker split lives in the engine so thinking stays separate from content in JSON results and session logs.</p>
 <h2 id="ui-sinks">UI sinks<a class="headerlink" href="#ui-sinks" title="Permanent link">&para;</a></h2>
-<p>The loop renders through a <code>UISink</code>, an interface of methods the loop calls as events happen (<code>token</code>, <code>thinking</code>, <code>tool_status</code>, <code>activity</code>, <code>footer</code>, <code>confirm</code>, <code>error</code>, ...):</p>
+<p>The loop renders through a <code>UISink</code>, an interface of methods the loop calls as events happen (<code>token</code>, <code>thinking</code>, <code>tool_status</code>, <code>tool_begin</code>, <code>tool_end</code>, <code>activity</code>, <code>turn_begin</code>, <code>turn_end</code>, <code>footer</code>, <code>confirm</code>, <code>error</code>, ...):</p>
 <table>
 <thead>
 <tr>
@@ -1492,7 +1492,7 @@
 <tbody>
 <tr>
 <td><code>ReplUI</code></td>
-<td>Terminal REPL: ANSI streaming with a color language (teal read prompts, orange write prompts, asks, and confirm prompts, bright blue call/delegate lines, green exec, red errors, dim reasoning and output), optional markdown, single-key <code>[Y/n]</code> confirm prompts, footer stats</td>
+<td>Terminal REPL: ANSI streaming with a color language (teal read prompts, orange write prompts, asks, and confirm prompts, bright blue call/delegate lines, green exec, red errors, dim reasoning and output), optional markdown, compact step summaries, single-key <code>[Y/n]</code> confirm prompts, footer stats</td>
 </tr>
 <tr>
 <td><code>HeadlessUI</code></td>
@@ -1509,6 +1509,7 @@
 </tbody>
 </table>
 <p><code>ReplUI</code>'s markdown rendering (code blocks, inline code, bold) is a lightweight token-level state machine in <code>polyglav-core-repl</code>, gated by the <code>markdown_streaming</code> config.</p>
+<p>The compact step summary is driven by <code>tool_begin</code> and <code>tool_end</code> sink events. <code>ReplUI</code> counts commands, edits, reads, searches, and tools into the current segment, prints <code>= ... (duration, tokens)</code> when the segment ends, and starts a new segment after every <code>Call</code>, <code>Delegate</code>, or question. The engine stores the aggregate counts on the root turn as <code>steps</code> for <code>/history</code>, and tool parts carry their <code>category</code> and any spawned <code>sub_sessions</code>.</p>
 <h2 id="front-ends">Front-ends<a class="headerlink" href="#front-ends" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
