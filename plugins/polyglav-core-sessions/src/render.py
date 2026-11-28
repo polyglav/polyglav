@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 
 from polyglav.sessions.manager import Session
+from polyglav.steps import render_steps, turn_step_counts
 
 SUMMARY_PROMPT_CHARS = 80
 THOUGHTS_CHARS = 100
@@ -33,11 +34,14 @@ def render_turn(turn: dict, part=None, full: bool = False,
         index = part - 1
         if index < 0 or index >= len(parts):
             return ''
-        return '\n'.join(_part_lines(parts[index], full, cap, resolve))
+        return '\n'.join(_part_lines(parts[index], full, cap, resolve,
+                                     index=f'{turn.get("index", 0)}.{part}'))
     lines = [_turn_header(turn), *_turn_meta(turn)]
-    for p in parts:
+    for number, p in enumerate(parts, 1):
         lines.append('')
-        lines.extend(_part_lines(p, full, cap, resolve))
+        lines.extend(_part_lines(
+            p, full, cap, resolve,
+            index=f'{turn.get("index", 0)}.{number}'))
     return '\n'.join(lines)
 
 
@@ -209,12 +213,14 @@ def _turn_line(turn: dict) -> str:
     status = turn.get('status', '')
     duration = _duration(turn)
     duration_str = f'{duration}s' if duration is not None else '-'
-    count = _turn_tool_count(turn)
-    tools = f'{count} tool' + ('' if count == 1 else 's')
+    steps = render_steps(turn_step_counts(turn))
+    if not steps:
+        count = _turn_tool_count(turn)
+        steps = f'{count} tool' + ('' if count == 1 else 's')
     usage_text = _usage_text(turn.get('usage'))
     tokens = f'  {usage_text}' if usage_text else ''
     prompt = _clip(_turn_prompt(turn), SUMMARY_PROMPT_CHARS)
-    return f'#{index}  [{status}]  {duration_str}  {tools}{tokens}  {prompt}'
+    return f'#{index}  [{status}]  {duration_str}  {steps}{tokens}  {prompt}'
 
 
 def _turn_prompt(turn: dict) -> str:
@@ -268,9 +274,11 @@ def _turn_header(turn: dict) -> str:
     status = turn.get('status', '')
     duration = _duration(turn)
     duration_str = f'{duration}s' if duration is not None else '-'
-    count = _turn_tool_count(turn)
-    tools = f'{count} tool' + ('' if count == 1 else 's')
-    return f'#{index}  [{status}]  {duration_str}  {tools}'
+    steps = render_steps(turn_step_counts(turn))
+    if not steps:
+        count = _turn_tool_count(turn)
+        steps = f'{count} tool' + ('' if count == 1 else 's')
+    return f'#{index}  [{status}]  {duration_str}  {steps}'
 
 
 def _turn_meta(turn: dict) -> list[str]:
@@ -291,23 +299,28 @@ def _meta(value) -> str:
     return str(value)
 
 
-def _part_lines(part: dict, full: bool, cap: int, resolve=None) -> list[str]:
+def _part_lines(part: dict, full: bool, cap: int, resolve=None,
+                index: str = '') -> list[str]:
     kind = part.get('type')
     if kind == 'user':
-        return [f'[{prompt_origin(part).lower()}]',
-                *_body(str(part.get('text') or ''), full, cap)]
-    if kind == 'text':
-        return ['[assistant]', *_body(str(part.get('text') or ''), full, cap)]
-    if kind == 'system':
-        return ['[system]', *_body(str(part.get('text') or ''), full, cap)]
-    if kind == 'thinking':
-        return ['[thinking]',
-                *_dim(_body(str(part.get('text') or ''), full, cap))]
-    if kind == 'tool':
-        return _tool_lines(part, full, cap, resolve)
-    if kind == 'command':
-        return _command_lines(part, full, cap)
-    return [f'[{kind}]']
+        lines = [f'[{prompt_origin(part).lower()}]',
+                 *_body(str(part.get('text') or ''), full, cap)]
+    elif kind == 'text':
+        lines = ['[assistant]', *_body(str(part.get('text') or ''), full, cap)]
+    elif kind == 'system':
+        lines = ['[system]', *_body(str(part.get('text') or ''), full, cap)]
+    elif kind == 'thinking':
+        lines = ['[thinking]',
+                 *_dim(_body(str(part.get('text') or ''), full, cap))]
+    elif kind == 'tool':
+        lines = _tool_lines(part, full, cap, resolve)
+    elif kind == 'command':
+        lines = _command_lines(part, full, cap)
+    else:
+        lines = [f'[{kind}]']
+    if index and lines:
+        lines[0] = f'#{index} {lines[0]}'
+    return lines
 
 
 def _tool_lines(part: dict, full: bool, cap: int, resolve=None) -> list[str]:
@@ -346,6 +359,12 @@ def _tool_lines(part: dict, full: bool, cap: int, resolve=None) -> list[str]:
     if part.get('analysis'):
         lines.append('analysis:')
         lines.extend(_body(str(part['analysis']), full, cap))
+    subs = [str(name) for name in (part.get('sub_sessions') or []) if name]
+    if subs:
+        lines.append('sub-sessions:')
+        for name in subs:
+            lines.append(f'  {name}')
+        lines.append('use /print sub:<name> <turn>.<part> to read one')
     return lines
 
 

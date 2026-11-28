@@ -79,13 +79,13 @@ class TestHistoryCommand(unittest.TestCase):
                  tools=[('web_search', {'query': 'x'}, 'r1'),
                         ('file_read', {'path': 'a'}, 'r2')])
         out = self._dispatch('/history 1')
-        self.assertIn('#1  [ok]  3.4s  2 tools  hello world', out)
+        self.assertIn('#1  [ok]  3.4s  1 read, 1 search  hello world', out)
 
     def test_single_tool_label(self):
         add_turn(self.chat.current_session,
                  tools=[('web_search', {'query': 'x'}, 'r')])
         out = self._dispatch('/history 1')
-        self.assertIn('1 tool  ', out)
+        self.assertIn('1 search  ', out)
 
     def test_running_turn_has_no_duration(self):
         self.chat.current_session.add_user('live')
@@ -108,6 +108,60 @@ class TestHistoryCommand(unittest.TestCase):
         out = self._dispatch('/history 1')
         self.assertIn('x' * 80 + '...', out)
         self.assertNotIn('x' * 200, out)
+
+    def _call_session(self):
+        session = self.chat.current_session
+        session.add_user('do work')
+        part = session.add_tool('run_command', {'command': 'pytest'})
+        part['category'] = 'exec'
+        turns.finish_tool(part, 'exit 0', duration=1.2)
+        part = session.add_tool('file_read', {'path': 'a.py'})
+        part['category'] = 'read'
+        turns.finish_tool(part, 'code', duration=0.1)
+        part = session.add_tool('call', {'target': 'researcher', 'task': 'x'})
+        part['category'] = 'call'
+        part['sub_sessions'] = ['sub_child']
+        turns.finish_tool(part, 'done', duration=10.0)
+        session.add_text('answer')
+        session.end_turn('ok')
+        child = Session('sub_child', role='researcher')
+        child.add_user('sub work')
+        part = child.add_tool('web_search', {'query': 'x'})
+        part['category'] = 'search'
+        turns.finish_tool(part, 'results', duration=2.0)
+        child.add_text('sub answer')
+        child.end_turn('ok')
+        self.chat.sessions.save(child)
+        return session
+
+    def test_calls_compact_tree(self):
+        self._call_session()
+        out = self._dispatch('/history 1 --calls')
+        self.assertIn('= 1 command, 1 read', out)
+        self.assertIn('↳ Call researcher', out)
+        self.assertIn('sub_child [researcher]', out)
+        self.assertIn('= 1 search', out)
+        self.assertIn('/print <n>.<part>', out)
+
+    def test_calls_parts_tree(self):
+        self._call_session()
+        out = self._dispatch('/history 1 --calls --parts')
+        self.assertIn('#1.2 [tool: run_command]', out)
+        self.assertIn('#1.4 [tool: call]', out)
+        self.assertIn('sub-sessions:', out)
+        self.assertIn('#1.2 [tool: web_search]', out)
+
+    def test_calls_tree_sessions(self):
+        self._call_session()
+        out = self._dispatch('/history --tree --calls')
+        self.assertIn('sub_child - 1 turns [researcher]', out)
+        self.assertIn('↳ Call researcher', out)
+
+    def test_calls_sub_target(self):
+        self._call_session()
+        out = self._dispatch('/history sub:sub_child --calls')
+        self.assertIn('= 1 search', out)
+        self.assertIn('sub work', out)
 
     def test_thoughts_excerpt(self):
         add_turn(self.chat.current_session,

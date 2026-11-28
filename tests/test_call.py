@@ -66,6 +66,22 @@ class TestDelegateTool(unittest.TestCase):
         self.assertIn('[call writer] Draft text.', tools[0]['output'])
         self.assertTrue(self._delegate_logs('writer'))
 
+    def test_call_part_links_sub_session(self):
+        self._allow_delegate()
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': self._delegate_call()}],
+            [{'type': 'token', 'content': 'Draft text.'},
+             {'type': 'done', 'reason': 'stop'}],
+            [{'type': 'token', 'content': 'Final answer.'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        with patch('sys.stdout', new=io.StringIO()):
+            self.chat._agent_loop()
+        part = self._tool_msgs()[0]
+        self.assertEqual(part['category'], 'call')
+        self.assertTrue(part.get('sub_sessions'))
+        self.assertTrue(part['sub_sessions'][0].startswith('sub_'))
+
     def test_echo_on_prints_result(self):
         self._allow_delegate()
         self.chat._ui.sub_result = MagicMock()

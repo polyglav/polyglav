@@ -4,7 +4,7 @@
 
 ![Polyglav terminal session](polyglav.svg)
 
-Current version: **v0.57.0** (Python >= 3.11, MIT, zero external dependencies)
+Current version: **v0.58.0** (Python >= 3.11, MIT, zero external dependencies)
 
 An agent is a model plus a harness. Polyglav is the harness: a deliberately small, auditable, zero-dependency agentic core. The model plans, the tool registry acts, and a single streaming loop powers an interactive REPL, a headless CLI, and an HTTP API.
 
@@ -25,7 +25,7 @@ Read the full vision, decisions, and context economics in [Vision](vision.md).
 - **Core** - one SSE-stream agent loop, multi-provider (Ollama, OpenAI, Groq, Anthropic, OpenCode Zen/Go, any OpenAI-compatible endpoint), tool calling with per-tool permissions and an audit trail, read (plan) and write (work) modes with a durable internal plan and todo, complete append-only session logs, plugins, `polyglav run` + `polyglav serve`
 - **Orchestration** - roles, skills, named teams, the `call` tool for a role, a team, or a role-less sibling, the review loop, jobs (cron, interval, one-shot, retries, approvals, run memory, supervisor recipe), fleet (supervisor with ports, health, restart), MCP client and server
 - **Sessions** - turn and part logs, `/history` and `/print`, durable history trees, stable per-session ids, `/compact`, Markdown export
-- **Latest** - v0.57.0: MCP tool calls now honor per-invocation policy, and `plan_write` labels its activity line with the plan title. The landing page and this overview now share the operating model: a terminal-native worker you can leave running. See [Changelog](changelog.md)
+- **Latest** - v0.58.0: compact step summaries, `= 1 command, 1 edit, 1 read (duration, tokens)` lines, and `/history --calls` for the full call tree. See [Changelog](changelog.md)
 - **Tooling** - bundled plugins for web search, filesystem, shell, edit, git, dev wrappers (test, lint, format), and MCP, all with path-scoped policies. `polyglav eval` runs fixtures through the headless loop and reports tool-use metrics
 
 ## Features

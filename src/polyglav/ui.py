@@ -24,6 +24,7 @@ ASCII_GLYPHS = {
     'return': '<',
     'warning': '!',
     'question': '?',
+    'summary': '=',
     'default': '*',
     'spinner': '|/-\\',
 }
@@ -466,6 +467,21 @@ class NullUI:
     def tool_call_progress(self, name, chars):
         pass
 
+    def tool_begin(self, name, category=''):
+        pass
+
+    def tool_end(self, name, category='', tokens=0, ok=True):
+        pass
+
+    def turn_begin(self):
+        pass
+
+    def turn_end(self, status=''):
+        pass
+
+    def step_counts(self):
+        return {}
+
     def tool_status(self, name, value, body):
         pass
 
@@ -590,6 +606,21 @@ class HeadlessUI:
 
     def tool_call_progress(self, name, chars):
         pass
+
+    def tool_begin(self, name, category=''):
+        pass
+
+    def tool_end(self, name, category='', tokens=0, ok=True):
+        pass
+
+    def turn_begin(self):
+        pass
+
+    def turn_end(self, status=''):
+        pass
+
+    def step_counts(self):
+        return {}
 
     def tool_status(self, name, value, body):
         if self.verbose:

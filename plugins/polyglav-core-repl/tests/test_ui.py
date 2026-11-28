@@ -14,6 +14,8 @@ class TestGlyphActivityLines(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
+        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.steps', 'off')
         self.chat._init_tooling()
         self.chat._show_tool_status = Engine._show_tool_status.__get__(self.chat)
 
@@ -140,6 +142,8 @@ class TestThinkingSpinner(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
+        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.steps', 'off')
 
     def tearDown(self):
         self.chat._ui._stop_spinner()
@@ -330,12 +334,12 @@ class TestThinkingSpinner(unittest.TestCase):
         from polyglav.engine import TurnResult
         result = TurnResult(duration=2.5, usage={'prompt_tokens': 100,
                                                 'completion_tokens': 20})
-        self.assertEqual(self.chat._run_stats(result), '2.5s (120 tokens)')
+        self.assertEqual(self.chat._run_stats(result), '(2.5s, 120 tokens)')
 
     def test_run_stats_omits_tokens_without_usage(self):
         from polyglav.engine import TurnResult
         self.assertEqual(self.chat._run_stats(TurnResult(duration=1.0)),
-                         '1.0s')
+                         '(1.0s)')
 
     def test_thinking_end_streamed_prints_thought_duration(self):
         self.chat.config.set('verbosity.thinking', 'all')
@@ -372,6 +376,8 @@ class TestWordStreaming(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
+        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.steps', 'off')
         self.ui = self.chat._ui
 
     def tearDown(self):
@@ -431,9 +437,9 @@ class TestWordStreaming(unittest.TestCase):
             self.ui.footer(3.0, {'total': 10})
         value = self._capture(run)
         self.assertIn('hard', value)
-        self.assertIn('✓ Done 3.0s (10 tokens)', value)
+        self.assertIn('✓ Done (3.0s, 10 tokens)', value)
         self.assertIn('hard\n', value)
-        self.assertLess(value.index('hard'), value.index('Done 3.0s'))
+        self.assertLess(value.index('hard'), value.index('Done (3.0s'))
 
     def test_footer_off_hides_footer(self):
         self.chat.config.set('verbosity.footer', 'off')
@@ -779,6 +785,8 @@ class TestReplColors(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
+        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.steps', 'off')
         self.ui = self.chat._ui
 
     def tearDown(self):
@@ -863,6 +871,88 @@ class TestReplColors(unittest.TestCase):
             self.ui.activity('→', 'Write', 'a.md', [])
         value = self._capture(run)
         self.assertIn('streamed text\n', value)
+
+
+class TestCompactSteps(unittest.TestCase):
+
+    def setUp(self):
+        self.chat = make_chat()
+        self.ui = self.chat._ui
+
+    def tearDown(self):
+        self.ui._stop_spinner()
+        self.chat._tmp.cleanup()
+
+    def _capture(self, fn):
+        out = io.StringIO()
+        with patch('sys.stdout', new=out):
+            fn()
+        return out.getvalue()
+
+    def test_default_compact_mode(self):
+        self.assertEqual(self.chat.config.get('verbosity'), 'normal')
+        self.assertTrue(self.ui._compact_mode())
+
+    def test_tool_counts_render_summary(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('run_command', 'exec')
+            self.ui.tool_end('run_command', 'exec', 42, True)
+            self.ui.tool_begin('file_edit', 'write')
+            self.ui.tool_end('file_edit', 'write', 84, True)
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 120, True)
+            self.ui.footer(1.2, {'total': 246})
+        value = self._capture(run)
+        self.assertIn('= 1 command, 1 edit, 1 read (', value)
+        self.assertIn('246 tokens', value)
+        self.assertIn('✓ Done (1.2s, 246 tokens)', value)
+        self.assertNotIn('$ Shell', value)
+
+    def test_separators_do_not_count(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('call', 'call')
+            self.ui.tool_end('call', 'call', 999, True)
+            self.ui.tool_begin('ask', 'ask')
+            self.ui.tool_end('ask', 'ask', 999, True)
+            self.ui.footer(0.5, {})
+        value = self._capture(run)
+        self.assertNotIn('call', value)
+        self.assertNotIn('question', value)
+        self.assertIn('✓ Done (0.5s)', value)
+
+    def test_call_prints_its_own_summary(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('run_command', 'exec')
+            self.ui.tool_end('run_command', 'exec', 10, True)
+            self.ui.status_begin('Call writer', name='writer')
+            self.ui.tool_begin('file_edit', 'write')
+            self.ui.tool_end('file_edit', 'write', 20, True)
+            self.ui.status_end('(2.0s, 20 tokens)')
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 30, True)
+            self.ui.footer(3.0, {'total': 60})
+        value = self._capture(run)
+        self.assertIn('= 1 command (', value)
+        self.assertIn('↳ Call writer', value)
+        self.assertIn('  = 1 edit (', value)
+        self.assertIn('✓ Worked: writer (2.0s, 20 tokens)', value)
+        self.assertIn('= 1 read (', value)
+        self.assertIn('✓ Done (3.0s, 60 tokens)', value)
+
+    def test_answer_flushes_summary_before_text(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('run_command', 'exec')
+            self.ui.tool_end('run_command', 'exec', 10, True)
+            self.ui.token('answer text ')
+        value = self._capture(run)
+        self.assertLess(value.index('= 1 command'), value.index('answer text'))
+
+    def test_summary_glyph_is_equals(self):
+        self.assertEqual(self.ui._summary_glyph(), '=')
 
 
 if __name__ == '__main__':

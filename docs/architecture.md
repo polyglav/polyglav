@@ -47,16 +47,18 @@ When no tools are used, a turn is a single streaming request, with no separate n
 
 ## UI sinks
 
-The loop renders through a `UISink`, an interface of methods the loop calls as events happen (`token`, `thinking`, `tool_status`, `activity`, `footer`, `confirm`, `error`, ...):
+The loop renders through a `UISink`, an interface of methods the loop calls as events happen (`token`, `thinking`, `tool_status`, `tool_begin`, `tool_end`, `activity`, `turn_begin`, `turn_end`, `footer`, `confirm`, `error`, ...):
 
 | Sink | Purpose |
 |------|---------|
-| `ReplUI` | Terminal REPL: ANSI streaming with a color language (teal read prompts, orange write prompts, asks, and confirm prompts, bright blue call/delegate lines, green exec, red errors, dim reasoning and output), optional markdown, single-key `[Y/n]` confirm prompts, footer stats |
+| `ReplUI` | Terminal REPL: ANSI streaming with a color language (teal read prompts, orange write prompts, asks, and confirm prompts, bright blue call/delegate lines, green exec, red errors, dim reasoning and output), optional markdown, compact step summaries, single-key `[Y/n]` confirm prompts, footer stats |
 | `HeadlessUI` | `run` / `serve`: stderr diagnostics, auto-approve/deny confirm policy, never blocks on stdin |
 | `SubRunUI` | Forwards a visible sub-run into the caller under `verbosity.output` and `verbosity.thinking`, with indentation and role context |
 | `NullUI` | Silent, for tests and hidden sub-engines, whose output goes to their own session |
 
 `ReplUI`'s markdown rendering (code blocks, inline code, bold) is a lightweight token-level state machine in `polyglav-core-repl`, gated by the `markdown_streaming` config.
+
+The compact step summary is driven by `tool_begin` and `tool_end` sink events. `ReplUI` counts commands, edits, reads, searches, and tools into the current segment, prints `= ... (duration, tokens)` when the segment ends, and starts a new segment after every `Call`, `Delegate`, or question. The engine stores the aggregate counts on the root turn as `steps` for `/history`, and tool parts carry their `category` and any spawned `sub_sessions`.
 
 ## Front-ends
 

@@ -15,16 +15,19 @@ class TestVerbosityResolution(unittest.TestCase):
         self.assertEqual(verbosity_level(quiet, 'thinking'), 'off')
         self.assertEqual(verbosity_level(quiet, 'output'), 'off')
         self.assertEqual(verbosity_level(quiet, 'status'), 'off')
-        self.assertEqual(verbosity_level(quiet, 'tools'), 'summary')
+        self.assertEqual(verbosity_level(quiet, 'tools'), 'off')
+        self.assertEqual(verbosity_level(quiet, 'steps'), 'on')
         normal = {'verbosity': 'normal'}
         self.assertEqual(verbosity_level(normal, 'thinking'), 'off')
         self.assertEqual(verbosity_level(normal, 'output'), 'agent')
         self.assertEqual(verbosity_level(normal, 'status'), 'on')
-        self.assertEqual(verbosity_level(normal, 'tools'), 'summary')
+        self.assertEqual(verbosity_level(normal, 'tools'), 'off')
+        self.assertEqual(verbosity_level(normal, 'steps'), 'on')
         verbose = {'verbosity': 'verbose'}
         self.assertEqual(verbosity_level(verbose, 'thinking'), 'all')
         self.assertEqual(verbosity_level(verbose, 'output'), 'all')
         self.assertEqual(verbosity_level(verbose, 'tools'), 'full')
+        self.assertEqual(verbosity_level(verbose, 'steps'), 'on')
         self.assertEqual(verbosity_level(verbose, 'footer'), 'full')
 
     def test_scoped_override_wins(self):
@@ -38,10 +41,10 @@ class TestVerbosityResolution(unittest.TestCase):
 
     def test_invalid_values_fall_back(self):
         config = {'verbosity': 'nonsense', 'verbosity.tools': 'nonsense'}
-        self.assertEqual(verbosity_level(config, 'tools'), 'summary')
+        self.assertEqual(verbosity_level(config, 'tools'), 'off')
         self.assertEqual(verbosity_level(config, 'unknown'), 'summary')
         self.assertEqual(verbosity_level(None, 'thinking'), 'off')
-        self.assertEqual(verbosity_level(None, 'tools'), 'summary')
+        self.assertEqual(verbosity_level(None, 'tools'), 'off')
 
     def test_old_thinking_values_are_normalized(self):
         self.assertEqual(
@@ -102,6 +105,7 @@ class TestVerbosityRendering(unittest.TestCase):
             self.ui._loop._sub_run = False
 
     def test_output_scope(self):
+        self.chat.config.set('verbosity.steps', 'off')
         self.chat.config.set('verbosity.output', 'off')
         self.assertNotIn('Draft', self._capture(
             lambda: self.ui.sub_result('[call writer] Draft', role='writer')))
@@ -126,19 +130,18 @@ class TestVerbosityRendering(unittest.TestCase):
         self.assertIn('✓ Worked: writer 1.0s', value)
 
     def test_tool_levels(self):
+        self.chat.config.set('verbosity.steps', 'off')
         self.chat.config.set('verbosity.tools', 'off')
         value = self._capture(lambda: (
             self.ui.activity('→', 'Write', 'a.md', ['+ body']),
             self.ui.tool_result('RESULT_BODY')))
-        self.assertIn('→ Write a.md', value)
-        self.assertNotIn('+ body', value)
-        self.assertNotIn('RESULT_BODY', value)
-        self.assertIn('/print', value)
+        self.assertEqual(value, '')
         self.chat.config.set('verbosity.tools', 'summary')
         value = self._capture(
             lambda: self.ui.activity('→', 'Write', 'a.md', ['+ body']))
         self.assertIn('→ Write a.md', value)
         self.assertNotIn('+ body', value)
+        self.assertIn('/print', value)
         self.chat.config.set('verbosity.tools', 'full')
         value = self._capture(lambda: (
             self.ui.activity('→', 'Write', 'a.md', ['+ body']),
@@ -152,11 +155,11 @@ class TestVerbosityRendering(unittest.TestCase):
         self.assertNotIn('Done', value)
         self.chat.config.set('verbosity.footer', 'summary')
         value = self._capture(lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertIn('✓ Done 1.0s (42 tokens)', value)
+        self.assertIn('✓ Done (1.0s, 42 tokens)', value)
         self.chat.config.set('verbosity.footer', 'full')
         value = self._capture(
             lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertIn('✓ Done 1.0s (42 tokens)', value)
+        self.assertIn('✓ Done (1.0s, 42 tokens)', value)
 
 
 class TestVerbosityMigration(unittest.TestCase):

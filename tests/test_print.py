@@ -86,6 +86,40 @@ class TestPrintCommand(unittest.TestCase):
         out = self._dispatch('/print 1.9')
         self.assertIn('Turn 1 has no part 9 (1-2)', out)
 
+    def test_print_tool_call_by_ordinal(self):
+        add_turn(self.chat.current_session, user='prompt',
+                 tools=[('run_command', {'command': 'pytest'}, 'exit 0'),
+                        ('file_read', {'path': 'a.py'}, 'code')])
+        out = self._dispatch('/print 1:2')
+        self.assertIn('#1.3 [tool: file_read]', out)
+        self.assertIn('a.py', out)
+        self.assertNotIn('pytest', out)
+
+    def test_print_calls_only(self):
+        add_turn(self.chat.current_session, user='prompt',
+                 thinking='a thought',
+                 tools=[('run_command', {'command': 'pytest'}, 'exit 0')])
+        out = self._dispatch('/print 1 --calls')
+        self.assertIn('[tool: run_command]', out)
+        self.assertNotIn('[thinking]', out)
+        self.assertNotIn('[user]', out)
+
+    def test_print_call_out_of_range(self):
+        add_turn(self.chat.current_session, user='prompt',
+                 tools=[('run_command', {'command': 'pytest'}, 'exit 0')])
+        out = self._dispatch('/print 1:2')
+        self.assertIn('Turn 1 has no call 2 (1-1)', out)
+
+    def test_print_sub_target(self):
+        child = Session('sub_child', role='researcher')
+        add_turn(child, user='sub prompt',
+                 tools=[('file_read', {'path': 'sub.py'}, 'sub code')])
+        self.chat.sessions.save(child)
+        add_turn(self.chat.current_session, user='prompt')
+        out = self._dispatch('/print sub:sub_child 1.2')
+        self.assertIn('[tool: file_read]', out)
+        self.assertIn('sub.py', out)
+
     def test_unknown_turn(self):
         out = self._dispatch('/print 5')
         self.assertIn('Turn out of range: 5', out)

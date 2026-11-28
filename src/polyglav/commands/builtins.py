@@ -288,14 +288,14 @@ def register_builtins(registry):
                 return
             scope = parts[1].lower()
             if scope not in VERBOSITY_SCOPES:
-                print('Usage: /verbosity reset [thinking|output|status|tools|footer]')
+                print('Usage: /verbosity reset [thinking|output|status|tools|steps|footer]')
                 return
             chat.config.unset(f'verbosity.{scope}')
             print(f'{DIM}@ Verbosity {scope}: {verbosity_level(chat.config, scope)}{RESET}')
             return
         scope = parts[0].lower()
         if scope not in VERBOSITY_SCOPES:
-            print('Usage: /verbosity [thinking|output|status|tools|footer] [value]')
+            print('Usage: /verbosity [thinking|output|status|tools|steps|footer] [value]')
             return
         value = parts[1].lower() if len(parts) > 1 else ''
         if not value:

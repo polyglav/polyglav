@@ -24,7 +24,7 @@
     <circle cx="60" cy="20" r="6" fill="#2C4"/>
     <text class="title" x="320" y="22" text-anchor="middle">polyglav</text>
 
-    <text class="dim" x="16" y="60"><tspan class="text" font-weight="bold">Polyglav v0.46.0</tspan> ~/finances:main</text>
+    <text class="dim" x="16" y="60"><tspan class="text" font-weight="bold">Polyglav v0.58.0</tspan> ~/finances:main</text>
     <text x="16" y="80"><tspan class="dim" font-style="italic">/help to list commands</tspan></text>
     <text x="16" y="100"><tspan class="dim">@ Read mode (ollama/gpt-oss:20b)</tspan></text>
 

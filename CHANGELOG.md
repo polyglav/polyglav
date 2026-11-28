@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.58.0
+
+- Added compact step summaries - the normal and quiet presets now use `verbosity.tools=off` with `verbosity.steps=on`, so a turn prints one `= 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)` line per non-call segment instead of a line per tool. Calls, delegates, and questions break the summary, and each call keeps its own sub-summary. Docs (`config.md`, `tools.md`, `architecture.md`)
+- Added compact step history - `/history --calls` prints the summary segments and the call tree, `/history --calls --parts` prints every tool part with its `#turn.part` index, and `/history --tree --calls` combines the session tree. Turn lines now carry the step summary instead of a bare tool count. Docs (`session.md`, `commands.md`)
+- Added call printing - `/print <n>:<m>` prints the m-th tool call, `/print <n> --calls` prints only calls, and `sub:<name>` targets reach sub-agent sessions. Part labels carry their absolute index, and call parts list their sub-sessions. Docs (`session.md`, `commands.md`)
+- Changed footer and call stats - `✓ Done` and `✓ Worked` use `(duration, tokens)` parentheses, for example `✓ Done (1484.1s, 5.1M tokens)`. Docs (`config.md`, `tools.md`)
+- Fixed sub-run activity spacing - sub-run lines prefix the whole line instead of the label, so a shell call renders `$ Shell pytest`, not `$ Shell     pytest`
+- Added step data to sessions - tool parts record their `category`, call and delegate parts record `sub_sessions`, and root turns store the aggregate `steps` counts for `/history`
+
 ## v0.57.0 - 2026-11-28
 
 - Added installer dependencies - `install.sh` now finds a Python 3.11+ command, installs pip through ensurepip or the system package manager when missing, and adds `pyreadline3` on Windows so the REPL has line editing. Docs (`INSTALL.md`, `README.md`, `site/overview.md`).

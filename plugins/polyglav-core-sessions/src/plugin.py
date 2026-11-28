@@ -1,9 +1,13 @@
 import importlib.util
 import json
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from polyglav.config import Config
+from polyglav.steps import (StepCounts, category_for_part, is_separator,
+                            render_steps, turn_step_counts)
+from polyglav.ui import DIM, RESET, format_tokens, glyph_map
 
 _render_path = Path(__file__).with_name('render.py')
 _spec = importlib.util.spec_from_file_location(
@@ -30,7 +34,7 @@ def _target_session(chat, target):
     target = (target or '').strip()
     if not target:
         return None, 'Target not found: (empty)'
-    if target.lower().startswith('session:'):
+    if target.lower().startswith(('session:', 'sub:')):
         name = target.split(':', 1)[1].strip()
         session = chat.sessions.read(name)
         return (session, '') if session is not None else _target_error(target)
@@ -59,9 +63,44 @@ def _target_error(target):
     return None, f'Target not found: {target}'
 
 
+def _tree_nodes(chat, session):
+    nodes = chat.sessions.tree(session.session_name)
+    if nodes:
+        return nodes
+    out = []
+    seen = set()
+    names = chat.sessions.list()
+
+    def walk(item, depth):
+        if item.session_name in seen:
+            return
+        seen.add(item.session_name)
+        out.append((depth, item))
+        children = list(item.sub_sessions or [])
+        for turn in item.turns or []:
+            for part in turn.get('parts') or []:
+                for name in part.get('sub_sessions') or []:
+                    if name not in children:
+                        children.append(name)
+        for name in names:
+            if name in children or name in seen:
+                continue
+            child = chat.sessions.read(name)
+            if child is not None and child.parent_id == item.session_name:
+                children.append(name)
+        for name in children:
+            child = chat.sessions.read(name)
+            if child is not None:
+                walk(child, depth + 1)
+
+    walk(session, 0)
+    return out
+
+
 HISTORY_DEFAULT_LIMIT = 10
 HISTORY_USAGE = ('Usage: /history [N|N-O|-O|N-|all] '
-                 '[session:<name> ...] [--thoughts [all]] [--tree]')
+                 '[session:<name>|sub:<name> ...] [--thoughts [all]] '
+                 '[--tree] [--calls [--parts]]')
 
 
 def _parse_history(arg):
@@ -69,6 +108,8 @@ def _parse_history(arg):
     thoughts: bool | str = False
     session_target = ''
     tree = False
+    calls = False
+    parts = False
     positional: list[str] = []
     tokens = shlex.split(arg)
     i = 0
@@ -84,56 +125,96 @@ def _parse_history(arg):
         elif tok == '--tree':
             tree = True
             i += 1
+        elif tok == '--calls':
+            calls = True
+            i += 1
+        elif tok == '--parts':
+            parts = True
+            calls = True
+            i += 1
         else:
             positional.append(tok)
             i += 1
     if len(positional) > 2:
-        return '', '', None, False, HISTORY_USAGE
-    if positional and positional[0].startswith('session:'):
+        return '', '', None, False, False, False, HISTORY_USAGE
+    if positional and positional[0].lower().startswith(('session:', 'sub:')):
         session_target = positional[0].split(':', 1)[1].strip()
         if not session_target:
-            return '', '', None, False, HISTORY_USAGE
+            return '', '', None, False, False, False, HISTORY_USAGE
         spec = positional[1] if len(positional) > 1 else ''
     else:
         spec = positional[0] if positional else ''
         if len(positional) > 1:
-            return '', '', None, False, HISTORY_USAGE
-    return spec, session_target, thoughts, tree, ''
+            return '', '', None, False, False, False, HISTORY_USAGE
+    return spec, session_target, thoughts, tree, calls, parts, ''
 
 
-PRINT_USAGE = ('Usage: /print [N|N-O|-O|N-|N.M] '
-               '[session:<name> [N|N-O|-O|N-]] [--full] [--tree]')
+PRINT_USAGE = ('Usage: /print [N|N-O|-O|N-|N.M|N:M] '
+               '[session:<name>|sub:<name>|#<run>|<name>] '
+               '[--full] [--tree] [--calls]')
 
 
-def _parse_print(arg):
-    import shlex
+def _looks_turn_spec(token):
+    text = str(token or '').lstrip('#')
+    if not text:
+        return False
+    if text == 'all':
+        return True
+    if text.startswith('-') and text[1:].isdigit():
+        return True
+    if text.endswith('-') and text[:-1].isdigit():
+        return True
+    pieces = text.replace(':', '.').replace('-', '.').split('.')
+    return bool(pieces) and all(piece.isdigit() for piece in pieces if piece)
+
+
+def _parse_print(arg, chat=None):
     spec = ''
     session_target = ''
     full = False
     tree = False
+    calls = False
     positional: list[str] = []
+    import shlex
     tokens = shlex.split(arg)
     for tok in tokens:
         if tok == '--full':
             full = True
         elif tok == '--tree':
             tree = True
+        elif tok == '--calls':
+            calls = True
         else:
             positional.append(tok)
     if len(positional) > 2:
-        return None, None, None, False, PRINT_USAGE
-    if positional and positional[0].startswith('session:'):
-        session_target = positional[0].split(':', 1)[1].strip()
-        if not session_target:
-            return None, None, None, False, PRINT_USAGE
-        spec = positional[1] if len(positional) > 1 else ''
-    elif positional:
-        spec = positional[0]
-        if len(positional) > 1:
-            return None, None, None, False, PRINT_USAGE
+        return None, None, None, False, False, PRINT_USAGE
+    target_token = ''
+    if len(positional) == 2:
+        first = positional[0]
+        if _looks_turn_spec(first):
+            return None, None, None, False, False, PRINT_USAGE
+        target_token, spec = positional
+    elif len(positional) == 1:
+        token = positional[0]
+        lower = token.lower()
+        if lower.startswith(('session:', 'sub:')):
+            target_token = token
+        elif _looks_turn_spec(token):
+            spec = token
+        elif chat is not None and chat.sessions.read(token) is not None:
+            target_token = token
+        else:
+            spec = token
+    if target_token:
+        if target_token.lower().startswith(('session:', 'sub:')):
+            session_target = target_token.split(':', 1)[1].strip()
+            if not session_target:
+                return None, None, None, False, False, PRINT_USAGE
+        else:
+            session_target = target_token.strip()
     if not spec and not tree:
-        return None, None, None, False, PRINT_USAGE
-    return spec, full, session_target, tree, ''
+        return None, None, None, False, False, PRINT_USAGE
+    return spec, full, session_target, tree, calls, ''
 
 
 def _turn_indices(spec, total):
@@ -187,6 +268,243 @@ def _parse_turn_ref(spec):
             return None, None, f'Invalid part: {spec}'
         m = int(m_str)
     return int(n_str), m, ''
+
+
+def _parse_call_ref(spec):
+    token = spec[1:] if spec.startswith('#') else spec
+    left, sep, right = token.partition(':')
+    if not sep or not left.isdigit() or not right.isdigit():
+        return None, None, f'Invalid call: {spec}'
+    turn, call = int(left), int(right)
+    if turn <= 0 or call <= 0:
+        return None, None, f'Invalid call: {spec}'
+    return turn, call, ''
+
+
+def _parse_timestamp(value):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
+def _clip_text(text, limit):
+    value = ' '.join(str(text or '').split())
+    if len(value) <= limit:
+        return value
+    return value[:limit - 3].rstrip() + '...'
+
+
+def _part_tokens(part):
+    value = part.get('result_tokens')
+    if isinstance(value, int) and value > 0:
+        return value
+    text = ''
+    if part.get('type') in ('text', 'thinking'):
+        text = str(part.get('text') or '')
+    else:
+        text = str(part.get('output') or '')
+    return max(1, len(text) // 4) if text else 0
+
+
+def _segment_stats(parts):
+    tokens = sum(_part_tokens(part) for part in parts)
+    first = None
+    last = None
+    for part in parts:
+        stamp = _parse_timestamp(part.get('timestamp'))
+        if stamp is None:
+            continue
+        if first is None:
+            first = stamp
+        duration = part.get('duration')
+        try:
+            duration = max(0.0, float(duration or 0))
+        except (TypeError, ValueError):
+            duration = 0.0
+        end = stamp + timedelta(seconds=duration) if duration else stamp
+        if last is None or end > last:
+            last = end
+    duration = 0.0
+    if first is not None and last is not None:
+        duration = max(0.0, (last - first).total_seconds())
+    return duration, tokens
+
+
+def _summary_line(counts, duration, tokens, indent=''):
+    text = render_steps(counts)
+    if not text:
+        return ''
+    if tokens:
+        stats = f'({duration:.1f}s, {format_tokens(tokens)} tokens)'
+    else:
+        stats = f'({duration:.1f}s)'
+    return f'{indent}= {text} {stats}'
+
+
+def _part_label(chat, part):
+    name = str(part.get('name') or '?')
+    registry = getattr(chat, '_tool_registry', None)
+    if registry is not None:
+        try:
+            activity = registry.activity(
+                name, part.get('input') or {}, glyphs=glyph_map(chat.config))
+        except Exception:
+            activity = None
+        if activity is not None:
+            mark, verb, label, _ = activity
+            return f'{mark} {verb} {label}'
+    data = part.get('input') or {}
+    if name == 'call':
+        return f'↳ Call {data.get("target") or data.get("task") or ""}'.rstrip()
+    if name == 'delegate':
+        return '↳ Delegate'
+    if name == 'ask':
+        return '? Ask'
+    return name
+
+
+def _call_line(chat, part, index):
+    label = _part_label(chat, part)
+    status = 'error' if part.get('is_error') else 'ok'
+    pieces = [f'{label}  #{index}', status]
+    duration = part.get('duration')
+    if duration is not None:
+        try:
+            pieces.append(f'{float(duration):.1f}s')
+        except (TypeError, ValueError):
+            pass
+    tokens = part.get('result_tokens')
+    if isinstance(tokens, int) and tokens > 0:
+        pieces.append(f'{format_tokens(tokens)} tok')
+    subs = [str(name) for name in (part.get('sub_sessions') or []) if name]
+    if subs:
+        pieces.append('-> ' + ', '.join(subs))
+    return '  '.join(pieces)
+
+
+def _ask_line(part):
+    data = part.get('input') or {}
+    question = _clip_text(data.get('question') or part.get('name') or '?', 80)
+    answer = _clip_text(part.get('output') or '', 60)
+    status = 'error' if part.get('is_error') else ''
+    tail = f'  -> {answer}' if answer else ''
+    if status:
+        tail += f'  ({status})'
+    return f'? {question}{tail}'
+
+
+def _child_lines(chat, part, indent, parts_mode, thoughts, seen):
+    lines = []
+    for name in part.get('sub_sessions') or []:
+        child = chat.sessions.read(str(name))
+        if child is None:
+            continue
+        role = f' [{child.role}]' if child.role else ''
+        lines.append(f'{indent}{child.session_name}{role}')
+        lines.extend(_history_calls(
+            chat, child, child.turns, parts_mode=parts_mode,
+            thoughts=thoughts, indent=indent + '  ', recurse=True,
+            seen=seen))
+    return lines
+
+
+def _detailed_parts(chat, turn, indent, thoughts, recurse, seen):
+    lines = []
+    index_base = turn.get('index', 0)
+    for number, part in enumerate(turn.get('parts') or [], 1):
+        kind = part.get('type')
+        if kind == 'thinking' and not thoughts:
+            continue
+        if kind not in ('tool', 'thinking'):
+            continue
+        rendered = _render._part_lines(
+            part, False, 200, None, index=f'{index_base}.{number}')
+        for line in rendered:
+            lines.append(indent + line)
+        if (kind == 'tool' and recurse
+                and str(part.get('name') or '') in ('call', 'delegate')):
+            lines.extend(_child_lines(
+                chat, part, indent + '  ', True, thoughts, seen))
+    return lines
+
+
+def _compact_parts(chat, turn, indent, recurse, seen, thoughts=False):
+    lines = []
+    segment = []
+    counts = StepCounts()
+
+    def flush():
+        nonlocal segment, counts
+        if counts.render():
+            duration, tokens = _segment_stats(segment)
+            lines.append(_summary_line(
+                counts.to_dict(), duration, tokens, indent))
+        segment = []
+        counts = StepCounts()
+
+    for number, part in enumerate(turn.get('parts') or [], 1):
+        kind = part.get('type')
+        name = str(part.get('name') or '')
+        if kind == 'tool' and name in ('call', 'delegate'):
+            flush()
+            lines.append(indent + _call_line(
+                chat, part, f'{turn.get("index", 0)}.{number}'))
+            if recurse:
+                lines.extend(_child_lines(
+                    chat, part, indent + '  ', False, thoughts, seen))
+        elif kind == 'tool' and name == 'ask':
+            flush()
+            lines.append(indent + _ask_line(part))
+        elif kind == 'thinking' and thoughts:
+            text = _clip_text(part.get('text') or '', 100)
+            if text:
+                flush()
+                lines.append(f'{indent}{DIM}✓ Thought: {text}{RESET}')
+        elif kind == 'tool':
+            category = category_for_part(part)
+            if is_separator(category):
+                continue
+            counts.add(category, name=name)
+            segment.append(part)
+        elif kind in ('text', 'thinking'):
+            segment.append(part)
+    flush()
+    return lines
+
+
+def _history_calls(chat, session, turns, parts_mode=False, thoughts=False,
+                   indent='', recurse=True, seen=None):
+    if seen is None:
+        seen = set()
+    if session.session_name in seen:
+        return []
+    seen.add(session.session_name)
+    lines = []
+    for turn in turns:
+        lines.append(indent + _render._turn_line(turn))
+        if parts_mode:
+            lines.extend(_detailed_parts(
+                chat, turn, indent + '  ', thoughts, recurse, seen))
+        else:
+            lines.extend(_compact_parts(
+                chat, turn, indent + '  ', recurse, seen, thoughts))
+    return lines
+
+
+def _render_calls(turn, full, cap, resolve):
+    index_base = turn.get('index', 0)
+    lines = [_render._turn_header(turn)]
+    for number, part in enumerate(turn.get('parts') or [], 1):
+        if part.get('type') != 'tool':
+            continue
+        lines.append('')
+        lines.extend(_render._part_lines(
+            part, full, cap, resolve, index=f'{index_base}.{number}'))
+    return '\n'.join(lines)
+
 
 
 def register_commands(commands):
@@ -328,7 +646,8 @@ def register_commands(commands):
                                    '[session:<name> ...] [--thoughts [all]] '
                                    '[--tree])')
     def history_cmd(arg=''):
-        spec, session_target, thoughts, tree, error = _parse_history(arg)
+        spec, session_target, thoughts, tree, calls, parts, error = \
+            _parse_history(arg)
         if error:
             print(error)
             return
@@ -348,8 +667,36 @@ def register_commands(commands):
             wanted = set(indices)
             return [t for t in turns if t.get('index') in wanted]
 
+        if calls:
+            if tree:
+                nodes = _tree_nodes(chat, session)
+                for depth, item in nodes:
+                    role = f' [{item.role}]' if item.role else ''
+                    print(f'{"  " * depth}{item.session_name} - '
+                          f'{len(item.turns)} turns{role}')
+                    shown = shown_turns(item.turns)
+                    if isinstance(shown, str):
+                        print(shown)
+                        continue
+                    for line in _history_calls(
+                            chat, item, shown, parts_mode=parts,
+                            thoughts=bool(thoughts), indent='  ' * (depth + 1),
+                            recurse=False):
+                        print(line)
+                return
+            shown = shown_turns(session.turns or [])
+            if isinstance(shown, str):
+                print(shown)
+                return
+            for line in _history_calls(
+                    chat, session, shown, parts_mode=parts,
+                    thoughts=bool(thoughts), recurse=True):
+                print(line)
+            print('/print <n>.<part> reprints a call')
+            return
+
         if tree:
-            for depth, item in chat.sessions.tree(session.session_name):
+            for depth, item in _tree_nodes(chat, session):
                 role = f' [{item.role}]' if item.role else ''
                 print(f'{"  " * depth}{item.session_name} - '
                       f'{len(item.turns)} turns{role}')
@@ -374,10 +721,11 @@ def register_commands(commands):
         print('/print <n> reprints a turn')
 
     @registry.register('print',
-                       description='Reprint turns - /print [N|N-O|-O|N-|N.M] '
-                                   '[session:<name> ...] [--full] [--tree]')
+                       description='Reprint turns - /print [N|N-O|-O|N-|N.M|N:M] '
+                                   '[session:<name>|sub:<name>|#<run>] '
+                                   '[--full] [--tree] [--calls]')
     def print_cmd(arg=''):
-        spec, full, session_target, tree, error = _parse_print(arg)
+        spec, full, session_target, tree, calls, error = _parse_print(arg, chat)
         if error:
             print(error)
             return
@@ -390,15 +738,35 @@ def register_commands(commands):
         cap = 4000
         resolve = getattr(chat, 'resolve_tool_ref', None)
         if tree:
-            for depth, item in chat.sessions.tree(session.session_name):
+            for depth, item in _tree_nodes(chat, session):
                 print(f'\n# Session: {item.session_name} '
                       f'({item.role or "root"})')
                 for turn in item.turns:
-                    print(render_turn(turn, full=full, cap=cap,
-                                      resolve=resolve))
+                    if calls:
+                        print(_render_calls(turn, full, cap, resolve))
+                    else:
+                        print(render_turn(turn, full=full, cap=cap,
+                                          resolve=resolve))
                     print()
             return
         turns_list = session.turns or []
+        if ':' in spec and not spec.startswith('-') and not spec.endswith('-'):
+            n, call, error = _parse_call_ref(spec)
+            if error:
+                print(error)
+                return
+            turn = next((t for t in turns_list if t.get('index') == n), None)
+            if turn is None:
+                print(f'Turn not found: {n}')
+                return
+            tools = [index for index, part in enumerate(turn.get('parts') or [], 1)
+                     if part.get('type') == 'tool']
+            if call > len(tools):
+                print(f'Turn {n} has no call {call} (1-{len(tools)})')
+                return
+            print(render_turn(turn, part=tools[call - 1], full=full, cap=cap,
+                              resolve=resolve))
+            return
         if '.' in spec and not spec.startswith('-') and not spec.endswith('-'):
             n, m, error = _parse_turn_ref(spec)
             if error:
@@ -424,7 +792,10 @@ def register_commands(commands):
             if turn is None:
                 print(f'Turn not found: {n}')
                 continue
-            print(render_turn(turn, full=full, cap=cap, resolve=resolve))
+            if calls:
+                print(_render_calls(turn, full, cap, resolve))
+            else:
+                print(render_turn(turn, full=full, cap=cap, resolve=resolve))
             print()
 
 

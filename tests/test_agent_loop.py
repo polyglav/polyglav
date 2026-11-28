@@ -35,6 +35,23 @@ class TestAgentLoop(unittest.TestCase):
         self.assertEqual(self._texts(), ['Hello world'])
         self.chat.session_auto_save.assert_called()
 
+    def test_turn_records_step_counts(self):
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [{
+                'id': 'call_1',
+                'type': 'function',
+                'function': {'name': 'list_dir',
+                             'arguments': json.dumps({'path': '.'})},
+            }]}],
+            [{'type': 'token', 'content': 'Done'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        self._run()
+        turn = self.chat.current_session.turns[-1]
+        self.assertEqual(turn.get('steps'), {'reads': 1})
+        part = next(p for p in turn['parts'] if p['type'] == 'tool')
+        self.assertEqual(part.get('category'), 'read')
+
     def test_thinking_persisted_as_metadata_not_content(self):
         self.chat.provider.chat.return_value = [
             {'type': 'thinking', 'content': 'reasoning...'},
@@ -299,7 +316,7 @@ class TestAgentLoop(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._agent_loop()
         value = out.getvalue()
-        self.assertIn('✓ Done 0.0s', value)
+        self.assertIn('✓ Done (0.0s)', value)
         self.assertNotIn('tokens', value)
 
     def test_footer_uses_provider_usage(self):
@@ -312,7 +329,7 @@ class TestAgentLoop(unittest.TestCase):
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._agent_loop()
-        self.assertIn('29,243 tokens', out.getvalue())
+        self.assertIn('✓ Done (0.0s, 29.2k tokens)', out.getvalue())
 
     def test_clear_screen_on_repl_start_default(self):
         out = io.StringIO()

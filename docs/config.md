@@ -70,7 +70,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `context_window`            | `0`                    | Context budget in tokens, used for relative compaction thresholds and display. It is not a hard model limit. `0` = unknown, so a relative `compact_at` is skipped. A model entry can carry its own value, and a provider that reports `limit.context` fills it automatically. Set it with `/context window <tokens>` or `/models context <ref> <tokens>` |
 | `cost.rates`                | `{}`                   | Cost model for metric records: USD per 1M tokens, keyed by `provider/model`, then `provider`, then `default` (`{"input": .., "output": .., "cache_read": ..}`). `cache_read` is a subset of the prompt tokens, and a `0` cache rate charges cached tokens at the input rate |
 | `delegate_depth`            | `1`                    | Maximum nested `delegate` siblings. `0` = unlimited. A sibling cannot spawn another until the user raises this. See [modes.md](modes.md) |
-| `glyphs`                    | `{}`                   | Glyph overrides by meaning (`read`, `write`, `search`, `exec`, `ask`, `todo`, `call`, `delegate`, `enter`, `return`, `warning`, `question`, `default`, `spinner`), or `"ascii"` for the ASCII preset. No runtime detection |
+| `glyphs`                    | `{}`                   | Glyph overrides by meaning (`read`, `write`, `search`, `exec`, `ask`, `todo`, `call`, `delegate`, `enter`, `return`, `warning`, `question`, `summary`, `default`, `spinner`), or `"ascii"` for the ASCII preset. No runtime detection |
 | `grant_permission`          | `{}`                   | Optional narrowing of the mode-derived delegation ceiling. In `write` mode the mode itself grants write keys, in `read` mode grants are denied, and this key can only narrow the result (for example `{"bash": "ask"}`). See [Permission authority](#permission-authority) |
 | `hide_confirm_input`        | `true`                 | Hide the typed input for the REPL `[Y/n]` tool confirm prompt (the answer is not echoed). Free-text `ask` answers stay visible |
 | `list_dir_max_entries`      | `200`                  | Cap entries `list_dir` returns (`... (showing first N of M entries)` appended). `0` = unlimited |
@@ -114,8 +114,9 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `verbosity.footer`          | `"inherit"`            | Footer detail: `off`, `summary`, `full`, or `inherit`                   |
 | `verbosity.output`          | `"inherit"`            | Sub-run output scope: `off`, `assistant`, `agent`, `all`, or `inherit`. Default `agent` |
 | `verbosity.status`          | `"inherit"`            | Live status time and approximate tokens: `off`, `on`, or `inherit`      |
+| `verbosity.steps`           | `"inherit"`            | Compact step summary: `off`, `on`, or `inherit`. Default `on`           |
 | `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `assistant`, `agent`, `all`, or `inherit`. `off` hides the text but keeps the `✓ Thought` marker |
-| `verbosity.tools`           | `"inherit"`            | Tool detail: `summary`, `full`, or `inherit`. Legacy `off` maps to `summary` |
+| `verbosity.tools`           | `"inherit"`            | Tool detail: `off`, `summary`, `full`, or `inherit`. Default `off`      |
 | `word_streaming`            | `true`                 | Buffer REPL output to word boundaries so words render fully formed (no mid-word pauses). `false` streams character-by-character |
 
 The reasoning scopes are:
@@ -128,7 +129,7 @@ The reasoning scopes are:
 
 The output scopes are `off`, `assistant`, `agent`, and `all` with the same role rules. `off` hides sub-run output but the run's final status line and footer still print.
 
-`verbosity.status` controls the live elapsed time and approximate token count on sub-run lines. `verbosity.tools` controls tool detail, and `full` adds execution time and parameters. Every tool line shows its own result token estimate, and legacy `off` maps to `summary`. `verbosity.footer` controls the turn footer, which shows the caller's own total tokens as `✓ Done 1.2s (3,456 tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, defaults, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
+`verbosity.status` controls the live elapsed time and approximate token count on sub-run lines. `verbosity.tools` controls per-call detail: `off` shows no individual call lines, `summary` shows one line per call, and `full` adds parameters and result bodies. `verbosity.steps` controls the compact summary in REPL turns. With `steps=on` and `tools=off`, the REPL prints one summary line per run of non-call steps, for example `= 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`, and each Call, Delegate, and question breaks the summary into a new segment. The final footer uses the same parentheses, for example `✓ Done (1484.1s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, defaults, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
 
 ### `modes`
 

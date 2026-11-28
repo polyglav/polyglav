@@ -300,6 +300,10 @@ class ToolRegistry:
             'parameters': tool['schema']['function']['parameters'],
         }
 
+    def category(self, name: str) -> str:
+        canon, tool = self._canonical(name)
+        return str(tool.get('category') or '') if tool else ''
+
     def schema(self) -> list[dict]:
         return list(self._schema)
 

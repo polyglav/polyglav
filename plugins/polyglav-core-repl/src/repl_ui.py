@@ -4,12 +4,27 @@ import threading
 import time
 
 from polyglav.config import verbosity_level
+from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
-    YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, glyph, glyph_map,
-    reasoning_visible, thought_marker_visible, render_markdown, _hidden_input,
-    _key_input, _select_option, _timed_input, is_internal_verdict_line,
+    YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_tokens,
+    glyph, glyph_map, reasoning_visible, thought_marker_visible,
+    render_markdown, _hidden_input, _key_input, _select_option, _timed_input,
+    is_internal_verdict_line,
 )
+
+
+class _StepFrame:
+    def __init__(self, indent: int, label: str = '', name: str = '',
+                 call_indent: int = 0, call_name: str = ''):
+        self.indent = indent
+        self.label = label
+        self.name = name
+        self.call_indent = call_indent
+        self.call_name = call_name
+        self.counts = StepCounts()
+        self.tokens = 0
+        self.started = time.monotonic()
 
 
 class ReplUI:
@@ -29,6 +44,46 @@ class ReplUI:
         self._status_name = ''
         self._status_metrics = None
         self._hints_shown: set[str] = set()
+        self._step_frames: list[_StepFrame] = [_StepFrame(0)]
+        self._turn_steps = StepCounts()
+        self._turn_tokens = 0
+        self._steps_printed = False
+
+    def _compact_mode(self) -> bool:
+        return (verbosity_level(self._loop.config, 'tools') == 'off'
+                and verbosity_level(self._loop.config, 'steps') == 'on')
+
+    def _frame_indent(self) -> str:
+        return '  ' * (self._step_frames[-1].indent
+                       if self._step_frames else 0)
+
+    def _summary_glyph(self) -> str:
+        return glyph(self._loop.config, 'summary', '=')
+
+    def _step_stats(self, duration: float, tokens: int) -> str:
+        if tokens:
+            return f'({duration:.1f}s, {format_tokens(tokens)} tokens)'
+        return f'({duration:.1f}s)'
+
+    def _flush_step(self) -> None:
+        if not self._compact_mode() or not self._step_frames:
+            return
+        frame = self._step_frames[-1]
+        text = frame.counts.render()
+        if not text:
+            return
+        duration = max(0.0, time.monotonic() - frame.started)
+        self.flush()
+        self._stop_spinner()
+        self._ensure_newline()
+        self._emit(
+            f'{self._frame_indent()}{self._summary_glyph()} {text} '
+            f'{self._step_stats(duration, frame.tokens)}', DIM)
+        self.content_newline = True
+        self._steps_printed = True
+        frame.counts.reset()
+        frame.tokens = 0
+        frame.started = time.monotonic()
 
     def _write(self, text, ansi=''):
         self._stop_spinner()
@@ -52,6 +107,8 @@ class ReplUI:
         self.content_newline = True
 
     def token(self, text):
+        if self._compact_mode():
+            self._flush_step()
         if self._loop.config.get('word_streaming', True):
             self._word_buffer += text
             self._flush_words()
@@ -101,6 +158,9 @@ class ReplUI:
         return self.output_visible(role)
 
     def thinking_begin(self):
+        if self._compact_mode():
+            self._start_spinner('Thinking')
+            return
         if not thought_marker_visible(self._loop.config):
             return
         self.flush()
@@ -108,23 +168,72 @@ class ReplUI:
         self._thinking_streamed = False
         self._start_spinner('Thinking')
 
-    def status_begin(self, label: str, name: str = '', metrics=None):
+    def status_begin(self, label: str, name: str = '', metrics=None,
+                     prefix: str = ''):
+        text = str(label or 'Working').rstrip('.').strip()
+        if self._compact_mode():
+            self.flush()
+            self._flush_step()
+            self._ensure_newline()
+            parent_indent = (self._step_frames[-1].indent
+                             if self._step_frames else 0)
+            indent = '  ' * parent_indent
+            mark = glyph(self._loop.config, 'enter', '↳')
+            self._emit(f'{indent}{mark} {text}', BRIGHT_BLUE)
+            self.content_newline = True
+            self._step_frames.append(_StepFrame(
+                parent_indent + 1,
+                label=text,
+                name=(name or text).rstrip('.').strip(),
+                call_indent=parent_indent,
+                call_name=(name or text).rstrip('.').strip()))
+            self._start_spinner()
+            return
         self.flush()
         self._ensure_newline()
-        text = str(label or 'Working').rstrip('.').strip()
         self._status_name = (name or text).rstrip('.').strip()
         self._status_metrics = metrics
         mark = glyph(self._loop.config, 'enter', '↳')
-        self._emit(f'{mark} {text}', BRIGHT_BLUE)
+        self._emit(f'{prefix}{mark} {text}', BRIGHT_BLUE)
         self._start_spinner(text)
 
     def status_end(self, note: str = '', ok: bool = True):
         self._stop_spinner()
+        if self._compact_mode():
+            frame = self._step_frames[-1] if self._step_frames else None
+            self._flush_step()
+            if len(self._step_frames) > 1:
+                self._step_frames.pop()
+            self._status_metrics = None
+            if frame is not None:
+                child = frame.call_name
+                indent = '  ' * frame.call_indent
+                key = 'done' if ok else 'error'
+                mark = glyph(self._loop.config, key, '✓' if ok else '✗')
+                body = (f'{mark} Worked: {child}' if ok else f'{mark} {child}')
+                if note:
+                    body += f' {note}'
+                self._emit(indent + body, DIM if ok else RED)
+                self.content_newline = True
+                if self._step_frames:
+                    self._step_frames[-1].started = time.monotonic()
+            return
         name = self._status_name
         self._status_metrics = None
         self.worked(name, note, ok=ok)
 
     def worked(self, name: str, note: str = '', ok: bool = True):
+        if self._compact_mode():
+            self._flush_step()
+            self.flush()
+            self._ensure_newline()
+            key = 'done' if ok else 'error'
+            mark = glyph(self._loop.config, key, '✓' if ok else '✗')
+            body = f'{mark} Worked: {name}' if ok else f'{mark} {name}'
+            if note:
+                body += f' {note}'
+            self._emit(self._frame_indent() + body, DIM if ok else RED)
+            return
         self.flush()
         self._ensure_newline()
         key = 'done' if ok else 'error'
@@ -133,6 +242,48 @@ class ReplUI:
         if note:
             body += f' {note}'
         self._emit(body, DIM if ok else RED)
+
+    def turn_begin(self):
+        self._step_frames = [_StepFrame(0)]
+        self._turn_steps = StepCounts()
+        self._turn_tokens = 0
+        self._steps_printed = False
+
+    def turn_end(self, status: str = ''):
+        if self._compact_mode():
+            self._flush_step()
+        self._stop_spinner()
+        self._step_frames = [_StepFrame(0)]
+        self._turn_steps = StepCounts()
+        self._turn_tokens = 0
+        self._steps_printed = False
+
+    def step_counts(self) -> dict:
+        return self._turn_steps.to_dict()
+
+    def tool_begin(self, name, category=''):
+        if not self._compact_mode():
+            return
+        bucket = bucket_for_tool(name, category)
+        if not bucket:
+            return
+        frame = self._step_frames[-1] if self._step_frames else None
+        if frame is not None:
+            frame.counts.add(category, name=name)
+        self._turn_steps.add(category, name=name)
+        self._start_spinner()
+
+    def tool_end(self, name, category='', tokens=0, ok=True):
+        if not self._compact_mode() or is_separator(category):
+            return
+        try:
+            amount = max(0, int(tokens or 0))
+        except (TypeError, ValueError):
+            amount = 0
+        if self._step_frames:
+            self._step_frames[-1].tokens += amount
+        self._turn_tokens += amount
+        self._start_spinner()
 
     def _spinner_frames(self):
         raw = glyph_map(self._loop.config).get('spinner')
@@ -157,6 +308,13 @@ class ReplUI:
             time.sleep(SPINNER_INTERVAL)
 
     def _spinner_text(self) -> str:
+        if self._compact_mode():
+            frame = self._step_frames[-1] if self._step_frames else None
+            text = frame.counts.render() if frame is not None else ''
+            if not text:
+                text = frame.label if frame is not None and frame.label else 'Thinking'
+            indent = '  ' * (frame.indent if frame is not None else 0)
+            return indent + text
         label = self._spinner_label
         if (self._status_metrics is not None
                 and verbosity_level(self._loop.config, 'status') == 'on'):
@@ -193,6 +351,8 @@ class ReplUI:
             sys.stdout.flush()
 
     def thinking(self, text):
+        if self._compact_mode():
+            self._flush_step()
         if not self._thinking_visible():
             return
         self.flush()
@@ -203,6 +363,16 @@ class ReplUI:
         self.content_newline = text.endswith('\n')
 
     def thinking_end(self, duration):
+        if self._compact_mode():
+            self._stop_spinner()
+            if thought_marker_visible(self._loop.config):
+                self.flush()
+                self._ensure_newline()
+                mark = glyph(self._loop.config, 'done', '✓')
+                indent = self._frame_indent()
+                self._emit(f'{indent}{mark} Thought {duration:.1f}s', DIM)
+                self.content_newline = True
+            return
         if not thought_marker_visible(self._loop.config):
             return
         self.flush()
@@ -213,32 +383,45 @@ class ReplUI:
         self.content_newline = True
 
     def warning(self, msg):
+        indent = ''
+        if self._compact_mode():
+            self._flush_step()
+            indent = self._frame_indent()
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'warning', '!')
-        self._emit(f'{mark} {msg}', YELLOW)
+        self._emit(f'{indent}{mark} {msg}', YELLOW)
 
     def error(self, code, msg):
+        indent = ''
+        if self._compact_mode():
+            self._flush_step()
+            indent = self._frame_indent()
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'error', '✗')
         text = f'{mark} [{code}] {msg}' if code else f'{mark} {msg}'
-        self._emit(text, RED)
+        self._emit(f'{indent}{text}', RED)
 
     def tool_call_progress(self, name, chars):
+        if self._compact_mode():
+            self._start_spinner(str(name))
+            return
         self.flush()
         self._ensure_newline()
         self._start_spinner(str(name))
 
-    def tool_status(self, name, value, body):
+    def tool_status(self, name, value, body, prefix: str = ''):
         self._stop_spinner()
+        if self._compact_mode():
+            return
         level = verbosity_level(self._loop.config, 'tools')
         if level == 'off':
             return
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'default', '*')
-        self._emit(f'{mark} {name} {value}', DIM)
+        self._emit(f'{prefix}{mark} {name} {value}', DIM)
         if level == 'full':
             for line in body:
                 if not is_internal_verdict_line(line):
@@ -246,8 +429,10 @@ class ReplUI:
         elif body:
             self._tool_output_hint()
 
-    def activity(self, glyph, verb, label, body):
+    def activity(self, glyph, verb, label, body, prefix: str = ''):
         self._stop_spinner()
+        if self._compact_mode():
+            return
         level = verbosity_level(self._loop.config, 'tools')
         if level == 'off':
             return
@@ -255,11 +440,11 @@ class ReplUI:
         self._ensure_newline()
         if verb in ('Call', 'Delegate'):
             color = BRIGHT_BLUE
-        elif glyph == '$' or verb == 'Run':
+        elif glyph == '$' or verb in ('Run', 'Shell'):
             color = GREEN
         else:
             color = DIM
-        self._emit(f'{glyph} {verb} {label}', color)
+        self._emit(f'{prefix}{glyph} {verb} {label}', color)
         if level == 'full':
             for line in body:
                 if not is_internal_verdict_line(line):
@@ -271,7 +456,8 @@ class ReplUI:
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'error', '✗')
-        self._emit(f'{mark} {msg.split(chr(10), 1)[0]}', RED)
+        indent = self._frame_indent() if self._compact_mode() else ''
+        self._emit(f'{indent}{mark} {msg.split(chr(10), 1)[0]}', RED)
 
     def tool_error_result(self, output):
         self.flush()
@@ -280,6 +466,9 @@ class ReplUI:
         if not lines:
             return
         mark = glyph(self._loop.config, 'error', '✗')
+        if self._compact_mode():
+            self._emit(f'{self._frame_indent()}{mark} {lines[0]}', RED)
+            return
         self._emit(f'{mark} {lines[0]}', RED)
         for line in lines[1:]:
             self._emit(f'  {line}', DIM)
@@ -306,6 +495,8 @@ class ReplUI:
                 self._emit(line, DIM)
 
     def sub_result(self, text, role: str = ''):
+        if self._compact_mode():
+            return
         if not self._output_visible(role):
             return
         lines = []
@@ -344,26 +535,37 @@ class ReplUI:
 
     def footer(self, duration, counts, note=''):
         level = verbosity_level(self._loop.config, 'footer')
+        if self._compact_mode():
+            self._flush_step()
         if level == 'off':
             return
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'done', '✓')
-        body = f'{mark} Done {duration:.1f}s'
         total = counts.get('total')
-        if total:
-            body += f' ({int(total):,} tokens)'
+        stats = (f'({duration:.1f}s, {format_tokens(total)} tokens)'
+                 if total else f'({duration:.1f}s)')
+        body = f'{mark} Done {stats}'
         if note:
             body += f'  {note}'
         self._emit(body, DIM)
         self.content_newline = True
 
     def info(self, msg):
+        if self._compact_mode():
+            self._flush_step()
+            self.flush()
+            self._ensure_newline()
+            self._emit(self._frame_indent() + str(msg), DIM)
+            return
         self.flush()
         self._ensure_newline()
         self._emit(msg, DIM)
 
     def confirm(self, name, label):
+        if self._compact_mode():
+            self._flush_step()
+        indent = self._frame_indent() if self._compact_mode() else ''
         self.flush()
         self._ensure_newline()
         timeout = self._confirm_timeout()
@@ -371,7 +573,7 @@ class ReplUI:
         mark = glyph(self._loop.config, 'question', '?')
         done = glyph(self._loop.config, 'done', '✓')
         question_color = ORANGE if colors_enabled() else ''
-        prompt = (f'\001{question_color}\002{mark} {label} - approve? '
+        prompt = (f'\001{question_color}\002{indent}{mark} {label} - approve? '
                   f'[Y/n] \001{RESET}\002')
         self._prompting.set()
         self._clear_spinner_line()
@@ -400,6 +602,8 @@ class ReplUI:
                 self._emit(f'{mark} please answer y or n', YELLOW)
         finally:
             self._prompting.clear()
+            if self._compact_mode() and self._step_frames:
+                self._step_frames[-1].started = time.monotonic()
 
     def confirm_text(self, prompt, default='y'):
         timeout = self._confirm_timeout()
@@ -439,6 +643,10 @@ class ReplUI:
         return max(0.0, float(config.get('confirm_timeout', 0) or 0))
 
     def ask(self, question, context='', options=None, origin=''):
+        compact = self._compact_mode()
+        if compact:
+            self._flush_step()
+        indent = self._frame_indent() if compact else ''
         self.flush()
         self._prompting.set()
         self._clear_spinner_line()
@@ -450,13 +658,13 @@ class ReplUI:
         options = list(options or [])
         mark = glyph(self._loop.config, 'question', '?')
         question_color = ORANGE if colors_enabled() else ''
-        self._emit(f'{mark} {prefix}{question}', question_color)
+        self._emit(f'{indent}{mark} {prefix}{question}', question_color)
         if context:
             for line in str(context).splitlines():
-                self._emit(f'  {line}')
+                self._emit(f'{indent}  {line}')
         for i, opt in enumerate(options, 1):
             suffix = '  (default)' if i == 1 else ''
-            self._emit(f'  {i}) {opt}{suffix}')
+            self._emit(f'{indent}  {i}) {opt}{suffix}')
         prompt = '> '
         try:
             answer = _timed_input(prompt, timeout)
@@ -468,8 +676,10 @@ class ReplUI:
             raise
         finally:
             self._prompting.clear()
+            if compact and self._step_frames:
+                self._step_frames[-1].started = time.monotonic()
         if answer is None:
-            self._emit(f'{mark} no answer given', YELLOW)
+            self._emit(f'{indent}{mark} no answer given', YELLOW)
             return None
         text = answer.strip()
         if not text:
@@ -501,6 +711,9 @@ class SubRunUI:
 
     def _enabled(self) -> bool:
         return self.parent.output_visible(self.role)
+
+    def _compact(self) -> bool:
+        return self.parent._compact_mode()
 
     def _thinking_visible(self) -> bool:
         return reasoning_visible(
@@ -547,25 +760,29 @@ class SubRunUI:
             self._stream(text, DIM)
 
     def thinking_begin(self):
-        pass
+        if self._compact():
+            self.parent._start_spinner('Thinking')
 
     def thinking_end(self, duration):
+        if self._compact():
+            self.parent._stop_spinner()
+            return
         if self._enabled() and thought_marker_visible(self._loop.config):
             mark = glyph(self._loop.config, 'done', '✓')
             self._line(f'{mark} Thought {duration:.1f}s', DIM)
 
     def status_begin(self, label, name='', metrics=None):
-        if not self._enabled() or self.depth > 0:
-            return
-        self.parent.status_begin(self._prefix + str(label), name=name,
-                                 metrics=metrics)
+        self.parent.status_begin(
+            label, name=name, metrics=metrics,
+            prefix='' if self._compact() else self._prefix)
 
     def status_end(self, note='', ok=True):
-        if not self._enabled() or self.depth > 0:
-            return
         self.parent.status_end(note, ok=ok)
 
     def worked(self, name, note='', ok=True):
+        if self._compact():
+            self.parent.worked(name, note, ok=ok)
+            return
         if self._enabled():
             self.parent.worked(self._prefix + str(name), note, ok=ok)
 
@@ -577,44 +794,50 @@ class SubRunUI:
             self.parent.sub_result(text, role=role)
 
     def warning(self, msg):
+        if self._compact():
+            self.parent.warning(msg)
+            return
         if self._enabled():
             self._line(f'{glyph(self._loop.config, "warning", "!")} {msg}',
                        YELLOW)
 
     def error(self, code, msg):
+        if self._compact():
+            self.parent.error(code, msg)
+            return
         if self._enabled():
             mark = glyph(self._loop.config, 'error', '✗')
             text = f'{mark} [{code}] {msg}' if code else f'{mark} {msg}'
             self._line(text, RED)
 
     def tool_call_progress(self, name, chars):
-        if self._enabled():
-            self.parent.tool_call_progress(name, chars)
+        self.parent.tool_call_progress(name, chars)
+
+    def tool_begin(self, name, category=''):
+        self.parent.tool_begin(name, category)
+
+    def tool_end(self, name, category='', tokens=0, ok=True):
+        self.parent.tool_end(name, category, tokens, ok)
 
     def tool_status(self, name, value, body):
-        if not self._enabled():
-            return
-        self.parent.tool_status(name, self._prefix + str(value), body)
+        self.parent.tool_status(name, str(value), body, prefix=self._prefix)
 
     def activity(self, glyph_value, verb, label, body):
-        if not self._enabled():
-            return
-        self.parent.activity(glyph_value, verb, self._prefix + str(label), body)
+        self.parent.activity(glyph_value, verb, label, body,
+                             prefix=self._prefix)
 
     def tool_error(self, msg):
-        if self._enabled():
-            self.parent.tool_error(msg)
+        self.parent.tool_error(msg)
 
     def tool_error_result(self, output):
-        if self._enabled():
-            self.parent.tool_error_result(output)
+        self.parent.tool_error_result(output)
 
     def tool_note(self, output):
-        if self._enabled():
+        if self._enabled() or self._compact():
             self.parent.tool_note(output)
 
     def tool_result(self, output):
-        if not self._enabled():
+        if not self._enabled() or self._compact():
             return
         level = verbosity_level(self._loop.config, 'tools')
         if level == 'full':
@@ -630,7 +853,19 @@ class SubRunUI:
     def footer(self, duration, counts, note=''):
         pass
 
+    def turn_begin(self):
+        pass
+
+    def turn_end(self, status=''):
+        pass
+
+    def step_counts(self):
+        return {}
+
     def info(self, msg):
+        if self._compact():
+            self.parent.info(msg)
+            return
         if self._enabled():
             self._line(str(msg), DIM)
 

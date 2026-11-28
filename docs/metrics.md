@@ -171,7 +171,7 @@ OpenAI-compatible usage reports `prompt_tokens` as the total input, with cache r
 
 Observer events carry `role`, `sub`, and `session` from `Engine._emit`. The root has an empty `role` with `sub: false`. A delegated role has its role name with `sub: true`, and a role-less sibling has an empty `role` with `sub: true`. `session` separates two sibling runs. Compaction records copy those event fields.
 
-The instrument does not compute CRR, CEF, GSD, CTx, or PER. It writes the inputs: `goal_evidence` and the probe oracle come from the task description, and the context composition comes from the engine observer. `GSD` compares `baseline` with `final`; `GSD_c` compares `compaction_before` with `compaction_after` at the same `compaction_index`.
+The instrument does not compute CRR, CEF, GSD, CTx, or PER. It writes the inputs: `goal_evidence` and the probe oracle come from the task description, and the context composition comes from the engine observer. `GSD` compares `baseline` with `final`. `GSD_c` compares `compaction_before` with `compaction_after` at the same `compaction_index`.
 
 ## Testing
 

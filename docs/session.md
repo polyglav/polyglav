@@ -46,8 +46,8 @@ The active session is handled by `/session` (like `/model` for the model). The c
 
 | Command | Purpose |
 |---------|---------|
-| `/history [N\|N-O\|-O\|N-\|all] [session:<name> ...] [--thoughts [all]] [--tree]` | Numbered turn index of the active session (default last 10), with an optional dim thinking excerpt and a whole-tree view |
-| `/print [N\|N-O\|-O\|N-\|N.M] [session:<name> ...] [--full] [--tree]` | Reprint a turn in full, or only its m-th part, capped per part at 4000 characters. `--tree` renders the whole run tree |
+| `/history [N\|N-O\|-O\|N-\|all] [session:<name>\|sub:<name> ...] [--thoughts [all]] [--tree] [--calls [--parts]]` | Numbered turn index of the active session (default last 10), with an optional dim thinking excerpt, a whole-tree view, and a call tree |
+| `/print [N\|N-O\|-O\|N-\|N.M\|N:M] [session:<name>\|sub:<name>\|#<run>] [--full] [--tree] [--calls]` | Reprint a turn in full, its m-th part, its nth tool call, or only its tool calls, capped per part at 4000 characters. `--tree` renders the whole run tree |
 | `/session` | Show the active session (name, provider-context message count, context tokens and window) |
 | `/session new <name>` | Create and switch to a new session |
 | `/session load <name>` | Load a session (with compaction offer if it has a summary) |
@@ -67,9 +67,11 @@ Sessions are kept until you delete them. There is no background timer and no aut
 
 This is the deletion half of a data-protection story. The other half is encryption at rest, which is a backlog idea: it would cost full-text search over the logs, so it follows retention rather than replacing it.
 
-`/history` lists the active session's turns as a numbered index, one line per turn: `#<index>  [<status>]  <duration>  <tool count>  <prompt>`. The index is the turn's absolute `index`, so a turn can be named later regardless of the listing limit. `/history 3` shows the last three turns, `/history all` every turn, and `--thoughts` adds a dim first-line excerpt of the turn's thinking (`--thoughts all` prints the full thinking text). `/history session:<name>` reads another saved session without changing the current session. `--tree` lists the root and every sub-run with its depth.
+`/history` lists the active session's turns as a numbered index, one line per turn: `#<index>  [<status>]  <duration>  <step summary>  <prompt>`. The step summary uses the same `commands`, `edits`, `reads`, `searches`, and `tools` buckets as the compact REPL display. The index is the turn's absolute `index`, so a turn can be named later regardless of the listing limit. `/history 3` shows the last three turns, `/history all` every turn, and `--thoughts` adds a dim first-line excerpt of the turn's thinking (`--thoughts all` prints the full thinking text). `/history session:<name>` and `/history sub:<name>` read another saved session without changing the current session. `--tree` lists the root and every sub-run with its depth.
 
-`/print <n>` reprints the turn with that absolute index: the full turn metadata block (`#index`, status, duration, tool count, `started`/`ended`, model, provider, mode, reasoning, with empty values shown as `-`, so even a command turn is self-describing), then each part: the user prompt, thinking (dim), every tool call with `input` JSON, `output`, `is_error`, and `analysis`, the answer, command records (a compaction summary included), and system notes. `/print <n>.<m>` prints only the m-th part of turn n. Each part's text is capped at 4000 characters with `... (N more chars, use --full)` appended, and `--full` removes the cap. `/print` takes the same `session:<name>` selector as `/history`, so it can read another saved session without changing the current session. `--tree` renders the whole run tree.
+`/history --calls` prints the compact call tree: `= ... (duration, tokens)` segments, each `Call`/`Delegate` with its sub-run, and each question on its own line. `--calls --parts` prints every tool and thinking part with its absolute `#turn.part` index for `/print`. `--tree --calls` combines the session tree with the call tree.
+
+`/print <n>` reprints the turn with that absolute index: the full turn metadata block (`#index`, status, duration, step summary, `started`/`ended`, model, provider, mode, reasoning, with empty values shown as `-`, so even a command turn is self-describing), then each part: the user prompt, thinking (dim), every tool call with `input` JSON, `output`, `is_error`, and `analysis`, the answer, command records (a compaction summary included), and system notes. Part labels carry their `#turn.part` index. `/print <n>.<m>` prints only the m-th part of turn n, `/print <n>:<m>` prints the m-th tool call, and `/print <n> --calls` prints only the tool calls. Each part's text is capped at 4000 characters with `... (N more chars, use --full)` appended, and `--full` removes the cap. `/print` accepts `session:<name>`, `sub:<name>`, `#<run>`, and a bare saved session name, so it can read a sub-agent without changing the current session. `--tree` renders the whole run tree.
 
 ## Exporting to Markdown
 
@@ -144,6 +146,7 @@ A turn is one user prompt (or one slash command) and the agent's response to it.
 | `usage` | Provider usage summed across every request in the turn (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`, `total_tokens`, `requests`) plus the last request's `context_tokens`, when the provider reported it. Recorded on agent turns |
 | `context_tokens` | Context/input token count the turn ran with (`prompt_tokens`, else a chars/4 fallback). Recorded on agent turns |
 | `finish_reason` | The provider's raw stop reason (`stop`, `length`, `tool_calls`, ...) when the provider reported one. Recorded on agent turns |
+| `steps` | Optional compact step counts for the root turn (`commands`, `edits`, `reads`, `searches`, `tools`), including delegated work |
 | `parts` | Ordered list of parts (below) |
 
 Every part has `type` and `timestamp`. Fields beyond those depend on the type:
@@ -153,7 +156,7 @@ Every part has `type` and `timestamp`. Fields beyond those depend on the type:
 | `user` | `text`, `origin` | A user prompt. `origin` records who sent it: absent or `user` for the person, a role name for a delegated prompt |
 | `text` | `text` | Assistant answer text |
 | `thinking` | `text` | Reasoning that preceded the answer or the tool call |
-| `tool` | `name`, `input`, `output`, `is_error`, `analysis`, `call_id`, `duration`, `usage`, `result_tokens` | One tool call and its result, co-located. `usage` is the assistant round that issued the call, recorded once per round. `input` is the parsed argument object, `is_error` marks an `Error` result, `analysis` is reserved for a one-line insight, `call_id` is the provider's tool-call id, `duration` is the wall-clock seconds the call took, and `result_tokens` is the chars/4 estimate of the full result before truncation |
+| `tool` | `name`, `input`, `output`, `is_error`, `analysis`, `call_id`, `duration`, `usage`, `result_tokens`, `category`, `sub_sessions` | One tool call and its result, co-located. `usage` is the assistant round that issued the call, recorded once per round. `input` is the parsed argument object, `is_error` marks an `Error` result, `analysis` is reserved for a one-line insight, `call_id` is the provider's tool-call id, `duration` is the wall-clock seconds the call took, `result_tokens` is the chars/4 estimate of the full result before truncation, `category` feeds the compact step summary, and `sub_sessions` lists the sessions a `call` or `delegate` spawned |
 | `command` | `text` | A slash command. `summary`, `compact_from`, `compact_from_part`, `compaction_index`, `auto`, `reason`, `usage`, `context_before`, `context_after`, `rounds_summarized`, and `tokens_summarized` are set on a `/compact` record |
 | `system` | `text` | An injected note |
 

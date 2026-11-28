@@ -67,6 +67,10 @@
         "default": "inherit",
         "description": "Live status time and approximate tokens: off, on, or inherit"
       },
+      "verbosity.steps": {
+        "default": "inherit",
+        "description": "Compact step summary: off, on, or inherit"
+      },
       "verbosity.thinking": {
         "default": "inherit",
         "description": "Reasoning scope: off, assistant, agent, all, or inherit"

@@ -13,7 +13,7 @@ from .sessions import turns
 from .commands.registry import CommandRegistry
 from .commands.builtins import register_builtins
 from .plugins.manager import PluginManager
-from .ui import NullUI, StatusMetrics, glyph, glyph_map
+from .ui import NullUI, StatusMetrics, format_tokens, glyph, glyph_map
 from . import tool_log
 
 
@@ -744,6 +744,7 @@ class Engine:
             sub.compact_session()
         label = getattr(self, '_stage_label', '') or (role_name or 'sibling')
         name = getattr(self, '_stage_name', '') or (role_name or 'sibling')
+        verb = 'Call' if role_name else 'Delegate'
         is_sub = getattr(self.ui, 'is_sub_run', False)
         parent_ui = self.ui.parent if is_sub else self.ui
         depth = self.ui.depth + 1 if is_sub else 0
@@ -752,7 +753,7 @@ class Engine:
                 sub, role=role_name, label=name, depth=depth)
         metrics = StatusMetrics()
         sub._stream_metrics = metrics
-        self.ui.status_begin(f'Call {label}', name=name, metrics=metrics)
+        self.ui.status_begin(f'{verb} {label}', name=name, metrics=metrics)
         try:
             result = sub.chat(task, origin=self.role or 'root')
         except Exception:
@@ -762,6 +763,7 @@ class Engine:
         ok = result.status in ('ok', 'truncated')
         result.streamed = bool(getattr(sub.ui, 'streamed', False))
         self.ui.status_end(self._run_stats(result), ok=ok)
+        self._last_sub_session = result.session
         status = 'done' if result.status in ('ok', 'truncated') else 'error'
         self.runs.finish(sub.current_run.id, status, usage=result.usage,
                          duration=result.duration)
@@ -790,8 +792,8 @@ class Engine:
                 (usage.get('completion_tokens') or 0)
         parts = [f'{duration:.1f}s']
         if total:
-            parts.append(f'({int(total):,} tokens)')
-        return ' '.join(parts)
+            parts.append(f'{format_tokens(total)} tokens')
+        return '(' + ', '.join(parts) + ')'
 
     def _update_role_memory(self, role: str, session_name: str):
         memory_store = self.memory
@@ -891,6 +893,9 @@ class Engine:
         self._request_round = 0
         self._turn_deny_tools = {str(name) for name in (deny_tools or [])}
         self._round_weights, self._last_prompt_tokens = self._compact_history()
+        turn_begin = getattr(self.ui, 'turn_begin', None)
+        if not getattr(self, '_sub_run', False) and callable(turn_begin):
+            turn_begin()
         if self.current_session.open_turn() is None:
             self.current_session.start_turn(**self._turn_meta())
         tools_schema = self._init_tooling()
@@ -1220,6 +1225,17 @@ class Engine:
                     self.current_session.add_text(content, stamp)
                 counts = self._usage_counts(usage_total)
                 self.ui.footer(duration, counts)
+            steps = {}
+            if not getattr(self, '_sub_run', False):
+                count_steps = getattr(self.ui, 'step_counts', None)
+                steps = count_steps() if callable(count_steps) else {}
+                turn = self.current_session.open_turn()
+                if turn is not None and steps:
+                    prior = turn.get('steps') if isinstance(turn.get('steps'), dict) else {}
+                    merged = dict(prior)
+                    for key, value in steps.items():
+                        merged[key] = merged.get(key, 0) + value
+                    turn['steps'] = merged
             if paused:
                 turn = self.current_session.open_turn()
                 if turn is not None:
@@ -1232,6 +1248,9 @@ class Engine:
                     finish_reason=reason)
                 self._record_model_outcome(status)
             self.session_auto_save()
+            turn_end = getattr(self.ui, 'turn_end', None)
+            if not getattr(self, '_sub_run', False) and callable(turn_end):
+                turn_end(status)
 
         usage = usage_total
         duration = round((datetime.now(timezone.utc) - turn_start).total_seconds(), 1)
@@ -1272,11 +1291,28 @@ class Engine:
                     self.ui.tool_refine(original, args['query'])
             part = self.current_session.add_tool(name, args,
                                                  call_id=tc.get('id', ''))
+            category = self._tool_registry.category(name)
+            part['category'] = category
             if index == 0 and isinstance(usage, dict):
                 part['usage'] = dict(usage)
             tool_start = time.monotonic()
+            tool_begin = getattr(self.ui, 'tool_begin', None)
+            if callable(tool_begin):
+                tool_begin(name, category)
+            before_subs = len(self.current_session.sub_sessions)
+            self._last_sub_session = ''
             output = self._run_tool(name, args)
+            new_subs = list(self.current_session.sub_sessions[before_subs:])
+            last_sub = str(getattr(self, '_last_sub_session', '') or '')
+            if last_sub and last_sub not in new_subs:
+                new_subs.append(last_sub)
+            if new_subs:
+                part['sub_sessions'] = list(dict.fromkeys(new_subs))
             result_tokens = self._result_tokens(output)
+            tool_end = getattr(self.ui, 'tool_end', None)
+            if callable(tool_end):
+                tool_end(name, category, result_tokens,
+                         not output.startswith('Error'))
             refs = self._tool_registry.refs_for(name, args, output)
             if refs:
                 part['refs'] = refs

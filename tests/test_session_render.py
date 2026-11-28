@@ -292,7 +292,7 @@ class TestRenderTurn(unittest.TestCase):
 
     def test_header_and_metadata(self):
         out = render_turn(self._turn())
-        self.assertIn('#1  [ok]  0.0s  1 tool', out)
+        self.assertIn('#1  [ok]  0.0s  1 search', out)
         self.assertIn('model:     llama3.2', out)
         self.assertIn('provider:  ollama', out)
         self.assertIn('mode:      build', out)
