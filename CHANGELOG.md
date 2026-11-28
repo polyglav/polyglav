@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.57.0
+## v0.57.0 - 2026-11-28
 
 - Added installer dependencies - `install.sh` now finds a Python 3.11+ command, installs pip through ensurepip or the system package manager when missing, and adds `pyreadline3` on Windows so the REPL has line editing. Docs (`INSTALL.md`, `README.md`, `site/overview.md`).
 - Fixed MCP policy arguments - `tools/call` now passes the cleaned tool arguments into `ToolPolicy`, so per-invocation resolvers such as catalog write actions, `call` target permissions, and the `run_command` allowlist are enforced for MCP clients. Docs (`mcp.md`, `api.md`). Tests: `polyglav-core-mcp`
