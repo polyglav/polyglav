@@ -1205,11 +1205,8 @@
 <h1 id="todo">TODO<a class="headerlink" href="#todo" title="Permanent link">&para;</a></h1>
 <ul>
 <li>Per-agent todo lists - view a delegated agent's tasks, mark items done, jump into its session, and ask for the current state (OpenCode-style)</li>
-<li>Recurring tasks carry their own role - each job carries its own role and skills, so behavior like "make doc changes per AGENTS.md" is encoded once instead of re-prompted every time</li>
 <li>Runtime pluginization - make models, tools, skills, sessions, sandboxes, storage, loops, scheduling, and the UI replaceable plugins, and move the REPL to a plugin. Five replaceable layers: access, orchestration, capability, model, storage</li>
-<li>One runtime, many agents - position Polyglav as an agent harness for fleets, not a single assistant</li>
 <li>ACP inward and outward - speak the Agent Client Protocol so Polyglav can host and be hosted by other harnesses, alongside MCP</li>
-<li>Commands as tools - expose slash commands to the model as permission-gated tools to configure roles, teams, and skills, with command access limited per permission</li>
 <li>Markdown catalogue for teams and skills - store them as Markdown (front matter) referenced from JSON, with roles already done, in one catalogue directory</li>
 <li>Hidden files and allowed paths - hide secrets and config from tools by default, and restrict visible paths to allowed roots</li>
 <li>Context policy - keep user prompts until the task is done, cut unused references and tool results immediately, add a recall tool for role and team memory, enforce a configurable context limit, and offload large tool results to <code>.polyglav/tmp/</code> referenced from the session log</li>
@@ -1217,7 +1214,6 @@
 <li>Open WebUI and OpenTUI connectors - drive Polyglav from external chat and terminal UIs</li>
 <li>Tool-call quality enhancer - steer tool calling toward correct, cheaper calls (for example web-search parameters that find the right references) and better results</li>
 <li>PlantUML plugin - an external plugin that draws configurations and workflows as node diagrams instead of ASCII</li>
-<li>UI commands - keep <code>/clear</code> and <code>/new</code>, and persist error logs</li>
 <li>Feedback - capture operator feedback on a run or answer and feed it back into memory and skills</li>
 <li>Plugin management UI - list, enable, disable, install, and update plugins from a UI surface, not only slash commands</li>
 <li>Model picker - <code>/models</code> autocomplete and a direct numeric selection of a model</li>
@@ -1226,8 +1222,6 @@
 <li>Edge / offline store-and-forward buffering - offline-capable agents with local buffering for unreliable connectivity (enterprise use case)</li>
 <li>Immutable agent config - <code>polyglav serve</code> agents must never be able to change their own configuration, permissions, or tool list (control-plane rule from the use-case reference architecture)</li>
 <li>Hash-chained / tamper-evident audit log - additive on session logs (enterprise.md recommendation), hash-chained append or WORM storage</li>
-<li>Single-purpose agent fleet with "one agent per process, scoped to a folder" as the headline pattern. README + <code>docs/fleet.md</code> set the niche</li>
-<li>Fleet and swarm orchestration - fleet: supervisor running many scoped <code>polyglav serve</code> instances with port allocation, health checks, restart policy, and per-agent config generation. Swarm: <code>/agent</code> types, auditor agents, and generate &gt; check &gt; correct</li>
 <li>Add ReadTheDocs documentation</li>
 <li>Citations / source attribution - return URL + snippet with every answer</li>
 <li>Bookmarks - <code>/bookmark add/remove/list</code> for session pinning</li>
@@ -1257,7 +1251,6 @@
 <li>[ ] <code>apple-fm</code> chat provider - <code>BaseProvider</code> subclass named <code>apple-fm</code> with model <code>on-device</code> and base URL <code>local://apple-fm</code>, streaming cumulative SDK snapshots as deltas, trimming the prompt to the 4096-token window, ignoring <code>tools</code> and <code>reasoning</code>, mapping <code>temperature</code> and <code>max_tokens</code> to <code>GenerationOptions</code>, and answering <code>_fetch_models</code>, <code>list_models</code>, and <code>check_connection</code> from <code>is_available()</code></li>
 <li>[ ] <code>on_device</code> tool - bundled <code>polyglav-core-apple-fm</code> plugin (lazy <code>apple-fm-sdk</code> import) with an <code>on_device</code> tool that takes <code>prompt</code>, optional <code>text</code>, and optional <code>max_tokens</code>, runs a fresh SDK session, caps the input, and returns the unavailability reason when Apple Intelligence is off or the model is not ready</li>
 <li>[ ] Apple FM docs and tests - <code>docs/providers.md</code> row and section, <code>docs/plugins.md</code> bundled list, <code>docs/testing.md</code> row, the default <code>plugins</code> entry in <code>config.py</code>, and mocked <code>apple_fm_sdk</code> tests for snapshot diffing, trimming, availability errors, and the tool result shape</li>
-<li>[ ] Composer plugin (nice-to-have) - a bundled plugin role that turns an under-specified request into a team by asking clarifying questions and saving it, per VISION.md</li>
 <li>[ ] Ordered resource-scoped permission rules - replace the category-only permission map with an ordered list of <code>{action, resource, effect}</code> rules. <code>action</code> is a permission category (edit, read, bash, web, call, delegate, skill, ask, mcp, vcs), <code>resource</code> is a path, command prefix, URL, query, skill id, or role id, <code>effect</code> is allow/ask/deny, resources accept <code>*</code>/<code>?</code> wildcards, and the last matching rule wins so a broad rule precedes its exceptions. <code>ToolPolicy</code> evaluates the rules per call after grants and before the mode cap, and an action that touches several files is denied if any file is denied. A role declares its own rule list, so file, folder, command, and URL access is enforced by policy rather than a prompt</li>
 <li>[ ] Agent kind and default agent - a role declares whether it may run as the root or managed agent, be delegated to, or both, and a <code>default_agent</code> config names the role a fresh session starts as. The mode stays root-only, and the kind governs role selection, listing, and whether a sub-agent may be called</li>
 <li>[ ] Agent presentation and limits - a role carries <code>color</code> (prompt and status accent), <code>hidden</code> (omit from listings and the delegation catalog), and <code>disabled</code> (remove a lower-layer role), plus a per-role step cap that drops the tool schema on the final step and asks the model to summarize</li>
@@ -1266,19 +1259,12 @@
 <li>[ ] Per-agent request overlays - a role sets request headers and a JSON body overlay applied to its provider calls, for per-agent temperature or routing, with providers that ignore them degrading gracefully</li>
 <li>[ ] Dev tool fallback - <code>code_lint</code>/<code>code_format</code> report a clear setup hint when the configured linter/formatter (<code>ruff</code>) is absent, and honor the <code>dev.lint_cmd</code>/<code>dev.format_cmd</code> overrides</li>
 <li>[ ] Shared codebase research across roles - a role consults a shared research note (or memory) so roles do not re-read the same files</li>
-<li>[ ] Tester loop scope - the tester runs only the related tests during the loop and the whole suite once, as a role-prompt change</li>
 <li>[ ] Prompt brevity budget - every role prompt states a short output budget and a fixed report shape, so a report is a few lines instead of an essay</li>
 <li>[ ] Docs writer commits each added task - the docs writer commits the tasks right after the operator's prompt and then works through the single points one at a time</li>
-<li>[ ] Committer as a callable stage - a run calls the committer to land the current state as one commit with a correct message, so a long run does not accumulate uncommitted work</li>
-<li>[ ] Researcher role with fresh context - a researcher role template with web access, started fresh for every task so research never inherits stale context</li>
 <li>[ ] <code>.polyglav</code> directory layout - decide and document the reserved subfolders and file names under <code>.polyglav/</code></li>
-<li>[ ] Skill definition - a skill holds tool, language, or framework instructions, not a project description</li>
-<li>[ ] Skill catalog review - rework the project and local skills against that definition, add a <code>python</code> skill and a <code>polyglav</code> skill, and move project-description text into <code>AGENTS.md</code></li>
-<li>[ ] <code>AGENTS.md</code> as the project description - keep it the single project description and update it when the structure, conventions, or extension points change</li>
-<li>[ ] Leader PM posture - the leader holds the whole picture, pushes back on a request that breaks the project, and concretizes an ambiguous prompt until the requirement is synced instead of guessing</li>
+<li>[ ] Skill catalog review - add a <code>python</code> skill and keep each skill tool, language, or framework centered</li>
 <li>[ ] <code>memorize</code> as a tool - memory writes happen through a tool an agent calls, triggered by the operator's prompt, not only through the slash command</li>
 <li>[ ] Add memory references and self-improvement - bounded summaries point at full artifacts, and a write-scoped conclusion stage distills finished runs into role memory and skills</li>
-<li>[ ] Saved-session catalog in <code>/load</code> - <code>/load</code> lists and loads saved sessions so an operator can reattach to a prior agent after a restart, while <code>/runs</code> stays a read-only history</li>
 <li>[ ] Fix the PyPI long-description screenshot - the image fails to load on the package page</li>
 <li>[ ] Fix opencode permission rejection - the provider stops when a permission is rejected instead of continuing</li>
 <li>[ ] Exact-args permission grants - approve the specific command (not just the tool), and let an <code>always</code> grant live beyond the current sub-agent run</li>
@@ -1291,8 +1277,6 @@
 <li>[ ] Add job notifications and outbound connectors - one event stream over a stdlib webhook, then email and Telegram, with approve, reject, run, and disable routed to the jobs API</li>
 <li>[ ] Add the jobs and fleet control surface - GET /jobs and POST /jobs/<name>/approve|reject|run|disable on polyglav serve, a fleet-wide list --root, and a stdlib web Control UI on the same API</li>
 <li>[ ] Role directory scan for export/import - read <code>.polyglav/roles/*.md</code> (front-matter roles) to import and export roles to Markdown, paralleling the sessions Markdown export/import</li>
-<li>[ ] Auto team selection - the assistant picks roles, teams, and skills from the registries for a task and delegates in sequence (team orchestration as a user-facing pattern, e.g. "compare with competitors" -&gt; Researcher &gt; Writer &gt; Referencer &gt; Editor)</li>
-<li>[ ] Add agent status - one /status surface for sessions, runs, jobs, fleet health, and configured agents across machines</li>
 <li>[ ] Remote channels - command agents from messaging apps (OpenClaw channels parity):</li>
 <li>[ ] Channel gateway - one adapter surface over the engine/serve API</li>
 <li>[ ] Telegram adapter - long-polling bot, send + receive</li>
@@ -1309,8 +1293,6 @@
 <li>[ ] PyPI plugin source - discover installed plugin packages via <code>importlib.metadata</code> entry points (<code>polyglav.plugins</code> group)</li>
 <li>[ ] Shared plugin virtualenv - one venv for all plugin dependencies, injected at import</li>
 <li>[ ] Per-plugin virtualenv isolation - <code>~/.config/polyglav/plugins/&lt;name&gt;/.venv</code>. The loader injects its site-packages at import (strongest dependency separation)</li>
-<li>[ ] Auditor agents - sub-agents that review/check a produced output (tests, code review, fact-check)</li>
-<li>[ ] Generate &gt; check &gt; correct orchestration - run a main agent, an auditor, and a fix pass in a loop until passing</li>
 <li>[ ] Custom system prompts per session</li>
 <li>[ ] <code>code_debug</code> / <code>compile</code> - pdb/gcc/rustc wrappers (test/lint/format landed as <code>code_test</code>/<code>code_lint</code>/<code>code_format</code>)</li>
 <li>[ ] <code>docs_search</code> - local grep + DuckDuckGo for documentation lookups</li>
@@ -1330,7 +1312,6 @@
 <li>[ ] Onboarding wizard (<code>polyglav wizard</code>) for data-source / MES interface setup</li>
 <li>[ ] RBAC - role-based access control for enterprise deployments</li>
 <li>[ ] Queue-based scaling - many sensor and chat feeds without blocking the loop</li>
-<li>[ ] Add session interchange - Markdown import and shareable or published sessions</li>
 </ul>
 
 
