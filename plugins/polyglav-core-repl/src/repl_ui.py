@@ -302,7 +302,7 @@ class ReplUI:
     def _spinner_run(self):
         while not self._spinner_stop.is_set():
             if self._prompting.is_set():
-                time.sleep(SPINNER_INTERVAL)
+                self._spinner_stop.wait(SPINNER_INTERVAL)
                 continue
             frames = self._spinner_frames()
             frame = frames[self._spinner_frame % len(frames)]
@@ -313,7 +313,7 @@ class ReplUI:
                 sys.stdout.write(
                     f'\0338\r\033[K{frame} {self._spinner_text()}')
                 sys.stdout.flush()
-            time.sleep(SPINNER_INTERVAL)
+            self._spinner_stop.wait(SPINNER_INTERVAL)
 
     def _spinner_text(self) -> str:
         if self._compact_mode():
@@ -357,6 +357,13 @@ class ReplUI:
         with self._spinner_lock:
             sys.stdout.write('\0338\r\033[J')
             sys.stdout.flush()
+
+    def request_begin(self, label: str = 'Waiting'):
+        self.flush()
+        self._start_spinner(None if self._status_metrics is not None else label)
+
+    def request_end(self):
+        self._stop_spinner()
 
     def thinking(self, text):
         if self._compact_mode():
@@ -776,6 +783,12 @@ class SubRunUI:
         if self._enabled() and thought_marker_visible(self._loop.config):
             mark = glyph(self._loop.config, 'done', '✓')
             self._line(f'{mark} Thought {duration:.1f}s', DIM)
+
+    def request_begin(self, label='Waiting'):
+        self.parent.request_begin(label)
+
+    def request_end(self):
+        self.parent.request_end()
 
     def status_begin(self, label, name='', metrics=None):
         self.parent.status_begin(

@@ -244,6 +244,16 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIn('~0 tokens', self.chat._ui._spinner_text())
         self.chat._ui._status_metrics = None
 
+    def test_request_spinner_starts_and_stops(self):
+        self.chat.config.set('verbosity.tools', 'summary')
+        ui = self.chat._ui
+        ui.request_begin()
+        self.assertIsNotNone(ui._spinner_thread)
+        self.assertTrue(ui._spinner_thread.is_alive())
+        self.assertEqual(ui._spinner_label, 'Waiting')
+        ui.request_end()
+        self.assertIsNone(ui._spinner_thread)
+
     def test_status_line_ignores_output_scope(self):
         self.chat.config.set('verbosity.output', 'off')
         self.chat._ui.status_begin('Delegating...')

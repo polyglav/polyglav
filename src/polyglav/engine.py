@@ -1039,6 +1039,10 @@ class Engine:
                     tool_calls_detected = False
                     got_done = False
                     aborted = False
+                    begin_request = getattr(self.ui, 'request_begin', None)
+                    if callable(begin_request):
+                        begin_request()
+                    end_request = getattr(self.ui, 'request_end', None)
                     try:
                         for event in self.provider.chat(stream_messages, tools=tools_schema):
                             t = event.get('type', '')
@@ -1144,6 +1148,9 @@ class Engine:
                         self.ui.error(0, str(e))
                         status = 'error'
                         aborted = True
+                    finally:
+                        if callable(end_request):
+                            end_request()
                     if self._has_observers():
                         request_ended = time.monotonic()
                         usage = request_usage or {}
@@ -1557,14 +1564,28 @@ class Engine:
             status if status is not None
             else self._prepare_tool_status(name, arguments), tokens)
 
+    def _activity_call(self, label: str, fn):
+        begin = getattr(self.ui, 'request_begin', None)
+        if callable(begin):
+            begin(label)
+        try:
+            return fn()
+        finally:
+            end = getattr(self.ui, 'request_end', None)
+            if callable(end):
+                end()
+
     def _refine_query(self, query: str) -> str:
         context_count = self.config.get('query_refine_context', 4)
         context_msgs = self._provider_messages()[-context_count:] if context_count > 0 else []
         refine_sys = "You are a search query optimizer. Rewrite the user's query to be more specific and standalone based on the conversation context. Return ONLY the rewritten query, nothing else."
-        refined = self.provider.chat_nonstreaming(
-            [{'role': 'system', 'content': refine_sys}] + context_msgs + [{'role': 'user', 'content': query}],
-            tools=None,
-        )
+        refined = self._activity_call(
+            'Refining', lambda: self.provider.chat_nonstreaming(
+                [{'role': 'system', 'content': refine_sys}]
+                + context_msgs
+                + [{'role': 'user', 'content': query}],
+                tools=None,
+            ))
         refined_query = (refined.get('content') or query).strip().strip('"\'')
         return refined_query if refined_query else query
 
@@ -1760,10 +1781,11 @@ class Engine:
                        "\n\nMerge the previous summary and the new messages into "
                        "one updated summary.")
         try:
-            result = self.provider.chat_nonstreaming(
-                [{'role': 'system', 'content': prompt}] + clean,
-                tools=None,
-            )
+            result = self._activity_call(
+                'Compacting', lambda: self.provider.chat_nonstreaming(
+                    [{'role': 'system', 'content': prompt}] + clean,
+                    tools=None,
+                ))
         except Exception:
             result = {'error': {'code': 0, 'message': 'Compaction request failed'}}
         if isinstance(result, dict) and result.get('error'):

@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Added request spinner - the REPL shows the activity spinner from the moment a provider request is sent until the first token, so a long pre-token wait no longer looks idle. The spinner stop is interruptible, so stopping it costs no frame delay. Docs (`config.md`)
 - Changed sub-run output scope - `verbosity.output` takes `off` or `on`, `off` keeps the activity line and step summary instead of hiding the run, the role gating is gone, and any legacy value falls back to `off`. Sub-runs name their task and print a `~ steps` line at every tool detail level. Docs (`config.md`, `tools.md`, `architecture.md`, `swarm.md`, `jobs.md`)
 - Removed step summary toggle - the compact step summary always prints, `verbosity.steps` is gone, and `verbosity.tools=off` alone selects the compact view. Docs (`config.md`, `tools.md`)
 - Changed step summary glyph - step summary lines use `~` instead of `=`, for example `~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`. Docs (`config.md`, `tools.md`)

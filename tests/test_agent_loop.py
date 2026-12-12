@@ -35,6 +35,20 @@ class TestAgentLoop(unittest.TestCase):
         self.assertEqual(self._texts(), ['Hello world'])
         self.chat.session_auto_save.assert_called()
 
+    def test_request_animation_wraps_provider_call(self):
+        events = []
+        ui = self.chat._ui
+        with patch.object(ui, 'request_begin',
+                          side_effect=lambda *a, **k: events.append('begin')), \
+             patch.object(ui, 'request_end',
+                          side_effect=lambda *a, **k: events.append('end')):
+            self.chat.provider.chat.return_value = [
+                {'type': 'token', 'content': 'Hello'},
+                {'type': 'done', 'reason': 'stop'},
+            ]
+            self._run()
+        self.assertEqual(events, ['begin', 'end'])
+
     def test_turn_records_step_counts(self):
         self.chat.provider.chat.side_effect = [
             [{'type': 'tool_calls', 'tool_calls': [{

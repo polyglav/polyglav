@@ -444,6 +444,12 @@ class NullUI:
     def thinking_end(self, duration):
         pass
 
+    def request_begin(self, label='Waiting'):
+        pass
+
+    def request_end(self):
+        pass
+
     def status_begin(self, label, name='', metrics=None):
         pass
 
@@ -565,6 +571,12 @@ class HeadlessUI:
             return
         if self.show_thought_duration:
             sys.stderr.write(f'✓ Thought {duration:.1f}s\n')
+
+    def request_begin(self, label='Waiting'):
+        pass
+
+    def request_end(self):
+        pass
 
     def status_begin(self, label, name='', metrics=None):
         pass
