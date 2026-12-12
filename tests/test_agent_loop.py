@@ -212,6 +212,7 @@ class TestAgentLoop(unittest.TestCase):
         self.assertEqual(result.errors, [])
         self.assertEqual(result.content, 'Partial')
         self.assertIn('interrupted - type to steer', out.getvalue())
+        self.assertIn('… Interrupted', out.getvalue())
 
     def test_steer_turn_keeps_paused_context(self):
         self.chat.provider.chat.side_effect = [

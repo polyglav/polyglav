@@ -1258,7 +1258,7 @@ class Engine:
                 if content:
                     self.current_session.add_text(content, stamp)
                 counts = self._usage_counts(usage_total)
-                self.ui.footer(duration, counts)
+                self.ui.footer(duration, counts, status=status)
             steps = {}
             if not getattr(self, '_sub_run', False):
                 count_steps = getattr(self.ui, 'step_counts', None)

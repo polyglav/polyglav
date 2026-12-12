@@ -439,6 +439,13 @@ class TestWordStreaming(unittest.TestCase):
         self.assertEqual(value, 'line1\n')
         self.assertEqual(self.ui._word_buffer, 'par')
 
+    def test_footer_paused_status(self):
+        def run():
+            self.ui.footer(3.0, {'total': 10}, status='paused')
+        value = self._capture(run)
+        self.assertIn('… Interrupted (3s, 10 tokens)', value)
+        self.assertNotIn('Done', value)
+
     def test_footer_flushes_tail(self):
         def run():
             self.ui.token('hard')

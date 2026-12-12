@@ -556,7 +556,7 @@ class ReplUI:
         self._ensure_newline()
         self._emit(f'  Refine query to: {new}', DIM)
 
-    def footer(self, duration, counts, note=''):
+    def footer(self, duration, counts, note='', status=''):
         level = verbosity_level(self._loop.config, 'footer')
         if self._compact_mode():
             self._flush_step()
@@ -564,15 +564,34 @@ class ReplUI:
             return
         self.flush()
         self._ensure_newline()
-        mark = glyph(self._loop.config, 'done', '✓')
+        if status == 'paused':
+            mark = '…'
+            label = 'Interrupted'
+            color = YELLOW
+        elif status == 'error':
+            mark = glyph(self._loop.config, 'error', '✗')
+            label = 'Failed'
+            color = RED
+        elif status == 'truncated':
+            mark = glyph(self._loop.config, 'warning', '!')
+            label = 'Truncated'
+            color = YELLOW
+        elif status == 'empty':
+            mark = glyph(self._loop.config, 'warning', '!')
+            label = 'Empty'
+            color = YELLOW
+        else:
+            mark = glyph(self._loop.config, 'done', '✓')
+            label = 'Done'
+            color = DIM
         total = counts.get('total')
         stats = (f'({format_duration(duration)}, '
                  f'{format_tokens(total)} tokens)'
                  if total else f'({format_duration(duration)})')
-        body = f'{mark} Done {stats}'
+        body = f'{mark} {label} {stats}'
         if note:
             body += f'  {note}'
-        self._emit(body, DIM)
+        self._emit(body, color)
         self.content_newline = True
 
     def info(self, msg):
@@ -876,7 +895,7 @@ class SubRunUI:
     def tool_refine(self, old, new):
         self.parent.tool_refine(old, new)
 
-    def footer(self, duration, counts, note=''):
+    def footer(self, duration, counts, note='', status=''):
         pass
 
     def turn_begin(self):

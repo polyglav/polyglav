@@ -527,7 +527,7 @@ class NullUI:
     def tool_refine(self, old, new):
         pass
 
-    def footer(self, duration, counts, note=''):
+    def footer(self, duration, counts, note='', status=''):
         pass
 
     def info(self, msg):
@@ -705,13 +705,20 @@ class HeadlessUI:
         if self.verbose:
             sys.stderr.write(f'[refine: "{old}" → "{new}"]\n')
 
-    def footer(self, duration, counts, note=''):
+    def footer(self, duration, counts, note='', status=''):
         if not self.stream or self.footer_level == 'off':
             return
         tail = f'  {note}' if note else ''
         total = counts.get('total')
         seg = f' ({int(total):,} tokens)' if total else ''
-        sys.stderr.write(f'✓ Done {format_duration(duration)}{seg}{tail}\n')
+        if status == 'paused':
+            label = '! Interrupted'
+        elif status in ('error', 'truncated', 'empty'):
+            label = '✗ Failed'
+        else:
+            label = '✓ Done'
+        sys.stderr.write(
+            f'{label} {format_duration(duration)}{seg}{tail}\n')
 
     def info(self, msg):
         if self.verbose:
