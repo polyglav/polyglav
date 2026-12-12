@@ -256,6 +256,21 @@ class TestSubAgentEngine(unittest.TestCase):
         self.assertTrue(tools[0]['is_error'])
         self.assertEqual(result.content, 'final')
 
+    def _interrupt_stream(self):
+        def gen():
+            yield {'type': 'token', 'content': 'Partial'}
+            raise KeyboardInterrupt()
+        return gen()
+
+    def test_interrupt_pauses_sub_run(self):
+        self.chat.provider.chat.return_value = self._interrupt_stream()
+        result = self.chat.run_subagent('', 'do work')
+        self.assertEqual(result.status, 'paused')
+        self.assertTrue(result.session.startswith('sub_'))
+        data = self._delegate_log('')
+        self.assertEqual(data['turns'][-1]['status'], 'paused')
+        self.assertEqual(self.chat.runs.runs()[-1].status, 'paused')
+
     def test_subagent_stops_after_repeated_denials(self):
         self.chat.config.set('mode', 'write')
         self.chat.roles.put(

@@ -53,6 +53,36 @@ class TestDelegateTool(unittest.TestCase):
         self.assertIn('↳ Delegate list files', value)
         self.assertIn('~ 1 read', value)
 
+    def test_paused_result_names_session_and_pauses_parent(self):
+        from polyglav.engine import TurnResult
+        res = TurnResult(status='paused', session='sub_test', duration=1.5)
+        with patch.object(self.chat, 'run_subagent', return_value=res):
+            out = self.chat._run_tool('delegate', {'task': 'work'})
+        self.assertIn('[delegate] paused after 1.5s', out)
+        self.assertIn('session sub_test', out)
+        self.assertIn('resume="sub_test"', out)
+        self.assertTrue(self.chat._pause_after_tool)
+
+    def test_child_pause_pauses_parent(self):
+        call = {
+            'id': 'call_1',
+            'type': 'function',
+            'function': {'name': 'delegate', 'arguments': '{"task": "work"}'},
+        }
+
+        def interrupt():
+            yield {'type': 'token', 'content': 'Partial'}
+            raise KeyboardInterrupt()
+
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [call]}],
+            interrupt(),
+        ]
+        with patch('sys.stdout', new=io.StringIO()):
+            result = self.chat._agent_loop()
+        self.assertEqual(result.status, 'paused')
+        self.assertEqual(self.chat.provider.chat.call_count, 2)
+
     def test_delegate_depth_guard(self):
         self.chat._delegate_depth = 1
         out = self.chat._run_tool('delegate', {'task': 'again'})

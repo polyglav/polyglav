@@ -125,6 +125,13 @@ def _team_result_role(engine, name: str) -> str:
     return ''
 
 
+def _elapsed(res) -> str:
+    try:
+        return f'{float(getattr(res, "duration", 0.0) or 0.0):.1f}s'
+    except (TypeError, ValueError):
+        return '0.0s'
+
+
 def _format_result(engine, kind: str, name: str, res) -> str:
     label = name or 'target'
     if res.status == 'error':
@@ -134,6 +141,13 @@ def _format_result(engine, kind: str, name: str, res) -> str:
         if kind == 'team':
             return f'Error: team "{label}" failed: {msgs or "unknown error"}'
         return f'Error: call to "{label}" failed: {msgs or "unknown error"}'
+    if res.status == 'paused':
+        return (f'[call {label}] paused after {_elapsed(res)} '
+                f'(session {res.session}) - resume with '
+                f'resume="{res.session}"')
+    if res.status == 'cancelled':
+        return (f'[call {label}] cancelled after {_elapsed(res)} '
+                f'(session {res.session})')
     content = (res.content or '').strip()
     if content:
         return f'[call {label}] {content}'
@@ -231,6 +245,8 @@ def register_call_tool(registry, engine) -> Callable:
                 return f'Error: unknown call target "{target}"'
         except ValueError as e:
             return f'Error: {e}'
+        if res.status == 'paused':
+            engine._pause_after_tool = True
         result = _format_result(engine, resolved, name, res)
         if (_echo and not result.startswith('Error')
                 and not getattr(res, 'streamed', False)):

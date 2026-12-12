@@ -205,7 +205,8 @@ class ReplUI:
         self._emit(f'{prefix}{mark} {text}', BRIGHT_BLUE)
         self._start_spinner(text)
 
-    def status_end(self, note: str = '', ok: bool = True):
+    def status_end(self, note: str = '', ok: bool = True,
+                   paused: bool = False):
         self._stop_spinner()
         if self._compact_mode():
             frame = self._step_frames[-1] if self._step_frames else None
@@ -216,18 +217,30 @@ class ReplUI:
             if frame is not None:
                 child = frame.call_name
                 indent = '  ' * frame.call_indent
-                key = 'done' if ok else 'error'
-                mark = glyph(self._loop.config, key, '✓' if ok else '✗')
-                body = (f'{mark} Worked: {child}' if ok else f'{mark} {child}')
+                if paused:
+                    body = f'… {child}'
+                    color = YELLOW
+                else:
+                    key = 'done' if ok else 'error'
+                    mark = glyph(self._loop.config, key, '✓' if ok else '✗')
+                    body = (f'{mark} Worked: {child}' if ok
+                            else f'{mark} {child}')
+                    color = DIM if ok else RED
                 if note:
                     body += f' {note}'
-                self._emit(indent + body, DIM if ok else RED)
+                self._emit(indent + body, color)
                 self.content_newline = True
                 if self._step_frames:
                     self._step_frames[-1].started = time.monotonic()
             return
         name = self._status_name
         self._status_metrics = None
+        if paused:
+            body = f'… {name}'
+            if note:
+                body += f' {note}'
+            self._emit(body, YELLOW)
+            return
         self.worked(name, note, ok=ok)
 
     def worked(self, name: str, note: str = '', ok: bool = True):
@@ -808,8 +821,8 @@ class SubRunUI:
             label, name=name, metrics=metrics,
             prefix='' if self._compact() else self._prefix)
 
-    def status_end(self, note='', ok=True):
-        self.parent.status_end(note, ok=ok)
+    def status_end(self, note='', ok=True, paused=False):
+        self.parent.status_end(note, ok=ok, paused=paused)
 
     def worked(self, name, note='', ok=True):
         if self._compact():

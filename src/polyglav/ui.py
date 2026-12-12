@@ -456,7 +456,7 @@ class NullUI:
     def status_begin(self, label, name='', metrics=None):
         pass
 
-    def status_end(self, note='', ok=True):
+    def status_end(self, note='', ok=True, paused=False):
         pass
 
     def worked(self, name, note='', ok=True):
@@ -588,8 +588,16 @@ class HeadlessUI:
     def status_begin(self, label, name='', metrics=None):
         pass
 
-    def status_end(self, note='', ok=True):
-        if self.verbose and note:
+    def status_end(self, note='', ok=True, paused=False):
+        if not self.verbose:
+            return
+        if paused:
+            body = '… paused'
+            if note:
+                body += f' {note}'
+            sys.stderr.write(body + '\n')
+            return
+        if note:
             sys.stderr.write(f'{note}\n')
 
     def worked(self, name, note='', ok=True):

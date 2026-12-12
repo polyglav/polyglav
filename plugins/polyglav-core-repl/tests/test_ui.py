@@ -276,7 +276,7 @@ class TestThinkingSpinner(unittest.TestCase):
         ]
         calls = []
         self.chat._ui.status_begin = lambda label, name='', metrics=None: calls.append(('begin', label))
-        self.chat._ui.status_end = lambda note='', ok=True: calls.append(('end', note))
+        self.chat._ui.status_end = lambda note='', ok=True, paused=False: calls.append(('end', note, paused))
         with patch('sys.stdout', new=io.StringIO()):
             self.chat.run_subagent('writer', 'draft it')
         self.assertEqual(calls[0][0], 'begin')

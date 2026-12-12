@@ -2,14 +2,30 @@ from typing import Callable
 
 
 
+def _elapsed(res) -> str:
+    try:
+        return f'{float(getattr(res, "duration", 0.0) or 0.0):.1f}s'
+    except (TypeError, ValueError):
+        return '0.0s'
+
+
 def _format_result(res) -> str:
     if res.status == 'error':
         msgs = '; '.join(e.get('message', '') for e in (res.errors or [])
                          if isinstance(e, dict) and e.get('message'))
         return f'Error: delegate failed: {msgs or "unknown error"}'
+    if res.status == 'paused':
+        return (f'[delegate] paused after {_elapsed(res)} '
+                f'(session {res.session}) - resume with '
+                f'resume="{res.session}"')
+    if res.status == 'cancelled':
+        return (f'[delegate] cancelled after {_elapsed(res)} '
+                f'(session {res.session})')
     content = (res.content or '').strip()
     if content:
         return f'[delegate] {content}'
+    if res.session:
+        return f'[delegate] (no content; session {res.session})'
     return '[delegate] (no content)'
 
 
@@ -71,6 +87,8 @@ def register_delegate_tool(registry, engine) -> Callable:
                                       context=context)
         except ValueError as e:
             return f'Error: {e}'
+        if res.status == 'paused':
+            engine._pause_after_tool = True
         result = _format_result(res)
         if (_echo and not result.startswith('Error')
                 and not getattr(res, 'streamed', False)):

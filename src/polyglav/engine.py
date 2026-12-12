@@ -772,11 +772,12 @@ class Engine:
             self.runs.finish(sub.current_run.id, 'error')
             raise
         ok = result.status in ('ok', 'truncated')
+        paused = result.status == 'paused'
         result.streamed = bool(getattr(sub.ui, 'streamed', False))
         self._report_sub_summary(result)
-        self.ui.status_end(self._run_stats(result), ok=ok)
+        self.ui.status_end(self._run_stats(result), ok=ok, paused=paused)
         self._last_sub_session = result.session
-        status = 'done' if result.status in ('ok', 'truncated') else 'error'
+        status = 'paused' if paused else ('done' if ok else 'error')
         self.runs.finish(sub.current_run.id, status, usage=result.usage,
                          duration=result.duration)
         if result.session and result.session not in self.current_session.sub_sessions:
@@ -919,6 +920,7 @@ class Engine:
     def _agent_loop(self, seed_tool: tuple[str, dict] | None = None,
                     deny_tools: list[str] | None = None) -> TurnResult:
         self._denied_streak = 0
+        self._pause_after_tool = False
         self._auto_compact_done = False
         self._turn_compactions: list[dict] = []
         self._request_round = 0
@@ -1138,8 +1140,9 @@ class Engine:
                         content += s_content
                         thinking += s_thinking
                         if getattr(self, '_sub_run', False):
-                            self.ui.info('(cancelled)')
-                            status = 'cancelled'
+                            self.ui.info('(paused)')
+                            status = 'paused'
+                            paused = True
                         else:
                             self.ui.interrupted()
                             status = 'paused'
@@ -1247,8 +1250,9 @@ class Engine:
                     break
         except KeyboardInterrupt:
             if getattr(self, '_sub_run', False):
-                self.ui.info('(cancelled)')
-                status = 'cancelled'
+                self.ui.info('(paused)')
+                status = 'paused'
+                paused = True
             else:
                 self.ui.interrupted()
                 status = 'paused'
@@ -1396,6 +1400,10 @@ class Engine:
                     'is_error': is_error,
                     'duration': duration,
                 })
+            if getattr(self, '_pause_after_tool', False):
+                self._pause_after_tool = False
+                self.session_auto_save()
+                raise KeyboardInterrupt
         return executed
 
     @staticmethod
