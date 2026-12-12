@@ -870,16 +870,21 @@ class Engine:
             return turn
         return None
 
-    def continue_turn(self) -> TurnResult | None:
+    def steer_turn(self, text: str = '') -> TurnResult | None:
         turn = self.paused_turn()
         if turn is None:
             self.ui.info('No paused turn to continue')
             return None
-        self.current_session.add_part(turns.user_part(CONTINUE_INSTRUCTION))
+        message = str(text or '')
+        if message:
+            self.current_session.add_part(turns.user_part(message))
         turn['status'] = 'running'
         self.current_run.status = 'running'
         self.session_auto_save()
         return self._agent_loop()
+
+    def continue_turn(self) -> TurnResult | None:
+        return self.steer_turn(CONTINUE_INSTRUCTION)
 
     def cancel_turn(self) -> bool:
         turn = self.paused_turn()
@@ -1136,7 +1141,7 @@ class Engine:
                             self.ui.info('(cancelled)')
                             status = 'cancelled'
                         else:
-                            self.ui.info('(paused)')
+                            self.ui.interrupted()
                             status = 'paused'
                             paused = True
                         aborted = True
@@ -1245,7 +1250,7 @@ class Engine:
                 self.ui.info('(cancelled)')
                 status = 'cancelled'
             else:
-                self.ui.info('(paused)')
+                self.ui.interrupted()
                 status = 'paused'
                 paused = True
         finally:
@@ -1334,7 +1339,12 @@ class Engine:
                 tool_begin(name, category)
             before_subs = len(self.current_session.sub_sessions)
             self._last_sub_session = ''
-            output = self._run_tool(name, args)
+            try:
+                output = self._run_tool(name, args)
+            except KeyboardInterrupt:
+                turns.finish_tool(part, '[interrupted]', is_error=False)
+                self.session_auto_save()
+                raise
             new_subs = list(self.current_session.sub_sessions[before_subs:])
             last_sub = str(getattr(self, '_last_sub_session', '') or '')
             if last_sub and last_sub not in new_subs:

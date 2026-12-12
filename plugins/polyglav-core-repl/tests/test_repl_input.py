@@ -10,6 +10,30 @@ _open_delim = _chat._open_delim
 _strip_framing = _chat._strip_framing
 
 
+class TestPausedPrompt(unittest.TestCase):
+
+    def setUp(self):
+        self.chat = make_chat()
+        self.ui = self.chat._ui
+
+    def tearDown(self):
+        self.ui._stop_spinner()
+        self.chat._tmp.cleanup()
+
+    def test_plain_prompt_steers_paused_turn(self):
+        self.chat.current_session.add_user('first')
+        self.chat.current_session.open_turn()['status'] = 'paused'
+        steer = MagicMock(return_value=None)
+        with patch.object(self.chat, 'steer_turn', steer), \
+             patch.object(self.chat, 'chat') as chat_mock, \
+             patch('polyglav_core_repl_chat.input',
+                   side_effect=['new info', EOFError]), \
+             patch('sys.stdout', new=io.StringIO()):
+            self.chat.run()
+        steer.assert_called_once_with('new info')
+        chat_mock.assert_not_called()
+
+
 class TestOpenDelim(unittest.TestCase):
 
     def test_plain_text_balanced(self):

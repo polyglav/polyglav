@@ -435,19 +435,9 @@ class ChatLoop(Engine):
                     self._sync_output_log()
                 else:
                     if engine.paused_turn() is not None:
-                        try:
-                            answer = input(
-                                'Paused turn is open. Cancel it and start a new turn? [Y/n] '
-                            ).strip().lower()
-                        except (EOFError, KeyboardInterrupt):
-                            print()
-                            continue
-                        if answer not in ('n', 'no'):
-                            engine.cancel_turn()
-                        else:
-                            print('Use /continue to resume or /cancel to close the paused turn')
-                            continue
-                    engine.chat(line)
+                        engine.steer_turn(line)
+                    else:
+                        engine.chat(line)
             except Exception as e:
                 engine.current_session.add_error(0, str(e))
                 print(f'\001\033[91m\002[Error]\001\033[0m\002 {e}')

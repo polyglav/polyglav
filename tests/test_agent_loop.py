@@ -211,7 +211,39 @@ class TestAgentLoop(unittest.TestCase):
         self.assertEqual(result.status, 'paused')
         self.assertEqual(result.errors, [])
         self.assertEqual(result.content, 'Partial')
-        self.assertIn('(paused)', out.getvalue())
+        self.assertIn('interrupted - type to steer', out.getvalue())
+
+    def test_steer_turn_keeps_paused_context(self):
+        self.chat.provider.chat.side_effect = [
+            self._interrupt_stream(),
+            [{'type': 'token', 'content': 'Answer'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        result = self.chat.chat('first')
+        self.assertEqual(result.status, 'paused')
+        resumed = self.chat.steer_turn('new information')
+        self.assertEqual(resumed.status, 'ok')
+        self.assertEqual(len(self.chat.current_session.turns), 1)
+        turn = self.chat.current_session.turns[0]
+        prompts = [p.get('text') for p in turn['parts'] if p['type'] == 'user']
+        self.assertEqual(prompts, ['first', 'new information'])
+
+    def test_interrupted_tool_keeps_result(self):
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [
+                {'id': 'call_1', 'type': 'function',
+                 'function': {'name': 'list_dir',
+                              'arguments': json.dumps({'path': '.'})}},
+            ]}],
+        ]
+        out = io.StringIO()
+        with patch.object(self.chat, '_run_tool',
+                          side_effect=KeyboardInterrupt), \
+             patch('sys.stdout', new=out):
+            result = self.chat._agent_loop()
+        self.assertEqual(result.status, 'paused')
+        tools = self._parts('tool')
+        self.assertEqual(tools[0]['output'], '[interrupted]')
 
     def test_keyboard_interrupt_after_tool_call_pauses_turn(self):
         target = self.chat.config.local_path.parent

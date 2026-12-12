@@ -450,6 +450,9 @@ class NullUI:
     def request_end(self):
         pass
 
+    def interrupted(self):
+        pass
+
     def status_begin(self, label, name='', metrics=None):
         pass
 
@@ -577,6 +580,10 @@ class HeadlessUI:
 
     def request_end(self):
         pass
+
+    def interrupted(self):
+        if self.verbose:
+            sys.stderr.write('! interrupted\n')
 
     def status_begin(self, label, name='', metrics=None):
         pass

@@ -362,6 +362,16 @@ class ReplUI:
         self.flush()
         self._start_spinner(None if self._status_metrics is not None else label)
 
+    def interrupted(self):
+        if self._compact_mode():
+            self._flush_step()
+        self.flush()
+        self._ensure_newline()
+        mark = glyph(self._loop.config, 'warning', '!')
+        self._emit(f'{mark} interrupted - type to steer, /continue to '
+                   f'resume, /cancel to stop', DIM)
+        self.content_newline = True
+
     def request_end(self):
         self._stop_spinner()
 
@@ -786,6 +796,9 @@ class SubRunUI:
 
     def request_begin(self, label='Waiting'):
         self.parent.request_begin(label)
+
+    def interrupted(self):
+        self.parent.interrupted()
 
     def request_end(self):
         self.parent.request_end()
