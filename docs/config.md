@@ -120,8 +120,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 
 The reasoning scopes are:
 
-- `off` - no reasoning output and no Thought line.
-- `summary` - a `✓ Thought <duration>` line, with the reasoning text hidden. This is the normal default.
+- `off` - the reasoning text is hidden and the `✓ Thought <duration>` marker still prints. This is the normal default, and `summary` is accepted as an alias.
 - `assistant` - the top-level assistant only.
 - `agent` - the assistant plus every role-bearing sub-run at any depth. Role-less `delegate` siblings are excluded.
 - `all` - the assistant plus every sub-run, including role-less siblings.
