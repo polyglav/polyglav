@@ -271,6 +271,23 @@ class TestSubAgentEngine(unittest.TestCase):
         self.assertEqual(data['turns'][-1]['status'], 'paused')
         self.assertEqual(self.chat.runs.runs()[-1].status, 'paused')
 
+    def test_resume_continues_paused_run(self):
+        self.chat.provider.chat.side_effect = [
+            self._interrupt_stream(),
+            [{'type': 'token', 'content': 'Answer'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        first = self.chat.run_subagent('', 'start')
+        self.assertEqual(first.status, 'paused')
+        second = self.chat.run_subagent('', 'more info', resume=first.session)
+        self.assertEqual(second.status, 'ok')
+        data = json.loads(
+            (self.sessions_dir / f'{first.session}.json').read_text())
+        self.assertEqual(len(data['turns']), 1)
+        prompts = [p['text'] for p in data['turns'][0]['parts']
+                   if p['type'] == 'user']
+        self.assertEqual(prompts, ['start', 'more info'])
+
     def test_subagent_stops_after_repeated_denials(self):
         self.chat.config.set('mode', 'write')
         self.chat.roles.put(

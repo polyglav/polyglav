@@ -765,8 +765,13 @@ class Engine:
         metrics = StatusMetrics()
         sub._stream_metrics = metrics
         self.ui.status_begin(f'{verb} {label}', name=name, metrics=metrics)
+        resume_paused = (bool(session_name) and ctx != 'new'
+                         and sub.paused_turn() is not None)
         try:
-            result = sub.chat(task, origin=self.role or 'root')
+            if resume_paused:
+                result = sub.steer_turn(task, origin=self.role or 'root')
+            else:
+                result = sub.chat(task, origin=self.role or 'root')
         except Exception:
             self.ui.status_end(ok=False)
             self.runs.finish(sub.current_run.id, 'error')
@@ -871,14 +876,16 @@ class Engine:
             return turn
         return None
 
-    def steer_turn(self, text: str = '') -> TurnResult | None:
+    def steer_turn(self, text: str = '',
+                   origin: str = '') -> TurnResult | None:
         turn = self.paused_turn()
         if turn is None:
             self.ui.info('No paused turn to continue')
             return None
         message = str(text or '')
         if message:
-            self.current_session.add_part(turns.user_part(message))
+            self.current_session.add_part(
+                turns.user_part(message, origin=origin))
         turn['status'] = 'running'
         self.current_run.status = 'running'
         self.session_auto_save()

@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Fixed paused run resume - `delegate` and `call` with `resume` continue a paused turn in place instead of starting a new one, so the new task lands in the same context. Docs (`swarm.md`)
 - Paused delegated runs - Ctrl-C during a child run pauses the child and the parent, the prompt returns with the interrupt hint, and the delegate and call results name the session so `resume` can continue it. Run status gains `paused`. Docs (`tools.md`, `architecture.md`)
 - Added interrupt steering - Ctrl-C leaves the root turn open, a plain prompt continues it with the same context, `/continue` resumes it unchanged, `/cancel` closes it, and an interrupted tool keeps an `[interrupted]` result. Docs (`tools.md`, `architecture.md`, `workflow.md`)
 - Added request spinner - the REPL shows the activity spinner from the moment a provider request is sent until the first token, so a long pre-token wait no longer looks idle. The spinner stop is interruptible, so stopping it costs no frame delay. Docs (`config.md`)
