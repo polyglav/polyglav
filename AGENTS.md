@@ -151,12 +151,13 @@ Polyglav/
 
 ### Commits
 - One line only: no body, no trailers, no conventional-commit prefixes (`feat:`, `fix:`, `chore:`), no scope, no emoji, no issue numbers.
-- Start with a capital letter and a past-tense verb: `Added`, `Changed`, `Fixed`, `Removed`, `Renamed`, `Updated`, `Moved`.
+- Start with a capital letter and one of these past-tense verbs: `Added`, `Changed`, `Fixed`, `Moved`, `Removed`, `Renamed`. No other verbs.
 - Keep the message short: a past-tense verb plus a terse object, no articles, no brackets, and no enumerations, for example `Added providers command` rather than `Added the providers command to list provider connections`.
 - No trailing period, and ASCII punctuation only, per `### Doc Conventions`.
 - Do not add standalone version-start or release commits. Start the `CHANGELOG.md` section and bump `pyproject.toml` as part of a work commit, and add the date when the version is complete.
 - Use normal case, not all-caps emphasis. Write "the vision doc" or name the file `VISION.md`, not `VISION` as a word.
 - Commit each finished step as part of the work, without waiting for a per-commit request.
+- Commit independent changes separately. Do not commit bookkeeping doc updates (`CHANGELOG.md`, `PLAN.md`, `TODO.md`, `AGENTS.md`, `docs/`) on their own when they describe a code change. Fold them into that change's commit.
 - Never push. `git push` is never run, and commits stay local.
 
 ## Extension Points
