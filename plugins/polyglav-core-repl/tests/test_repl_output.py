@@ -16,7 +16,6 @@ class TestReplOutput(unittest.TestCase):
     def setUp(self):
         self.chat = make_chat()
         self.chat.config.set('verbosity.tools', 'summary')
-        self.chat.config.set('verbosity.steps', 'off')
         self.ui = self.chat._ui
 
     def tearDown(self):

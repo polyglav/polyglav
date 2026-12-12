@@ -15,7 +15,6 @@ class TestGlyphActivityLines(unittest.TestCase):
     def setUp(self):
         self.chat = make_chat()
         self.chat.config.set('verbosity.tools', 'summary')
-        self.chat.config.set('verbosity.steps', 'off')
         self.chat._init_tooling()
         self.chat._show_tool_status = Engine._show_tool_status.__get__(self.chat)
 
@@ -143,7 +142,6 @@ class TestThinkingSpinner(unittest.TestCase):
     def setUp(self):
         self.chat = make_chat()
         self.chat.config.set('verbosity.tools', 'summary')
-        self.chat.config.set('verbosity.steps', 'off')
 
     def tearDown(self):
         self.chat._ui._stop_spinner()
@@ -377,7 +375,6 @@ class TestWordStreaming(unittest.TestCase):
     def setUp(self):
         self.chat = make_chat()
         self.chat.config.set('verbosity.tools', 'summary')
-        self.chat.config.set('verbosity.steps', 'off')
         self.ui = self.chat._ui
 
     def tearDown(self):
@@ -786,7 +783,6 @@ class TestReplColors(unittest.TestCase):
     def setUp(self):
         self.chat = make_chat()
         self.chat.config.set('verbosity.tools', 'summary')
-        self.chat.config.set('verbosity.steps', 'off')
         self.ui = self.chat._ui
 
     def tearDown(self):

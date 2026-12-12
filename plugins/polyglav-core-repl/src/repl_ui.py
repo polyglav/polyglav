@@ -50,8 +50,7 @@ class ReplUI:
         self._steps_printed = False
 
     def _compact_mode(self) -> bool:
-        return (verbosity_level(self._loop.config, 'tools') == 'off'
-                and verbosity_level(self._loop.config, 'steps') == 'on')
+        return verbosity_level(self._loop.config, 'tools') == 'off'
 
     def _frame_indent(self) -> str:
         return '  ' * (self._step_frames[-1].indent

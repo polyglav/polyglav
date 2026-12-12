@@ -114,7 +114,6 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `verbosity.footer`          | `"inherit"`            | Footer detail: `off`, `summary`, `full`, or `inherit`                   |
 | `verbosity.output`          | `"inherit"`            | Sub-run output scope: `off`, `assistant`, `agent`, `all`, or `inherit`. Default `agent` |
 | `verbosity.status`          | `"inherit"`            | Live status time and approximate tokens: `off`, `on`, or `inherit`      |
-| `verbosity.steps`           | `"inherit"`            | Compact step summary: `off`, `on`, or `inherit`. Default `on`           |
 | `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `assistant`, `agent`, `all`, or `inherit`. `off` hides the text but keeps the `✓ Thought` marker |
 | `verbosity.tools`           | `"inherit"`            | Tool detail: `off`, `summary`, `full`, or `inherit`. Default `off`      |
 | `word_streaming`            | `true`                 | Buffer REPL output to word boundaries so words render fully formed (no mid-word pauses). `false` streams character-by-character |
@@ -129,7 +128,7 @@ The reasoning scopes are:
 
 The output scopes are `off`, `assistant`, `agent`, and `all` with the same role rules. `off` hides sub-run output but the run's final status line and footer still print.
 
-`verbosity.status` controls the live elapsed time and approximate token count on sub-run lines. `verbosity.tools` controls per-call detail: `off` shows no individual call lines, `summary` shows one line per call, and `full` adds parameters and result bodies. `verbosity.steps` controls the compact summary in REPL turns. With `steps=on` and `tools=off`, the REPL prints one summary line per run of non-call steps, for example `~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`, and each Call, Delegate, and question breaks the summary into a new segment. The final footer uses the same parentheses, for example `✓ Done (1484.1s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, defaults, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
+`verbosity.status` controls the live elapsed time and approximate token count on sub-run lines. `verbosity.tools` controls per-call detail: `off` shows no individual call lines, `summary` shows one line per call, and `full` adds parameters and result bodies. The REPL always prints the compact step summary. With `tools=off` it prints one summary line per run of non-call steps, for example `~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`, and each Call, Delegate, and question breaks the summary into a new segment. The final footer uses the same parentheses, for example `✓ Done (1484.1s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, defaults, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
 
 ### `modes`
 

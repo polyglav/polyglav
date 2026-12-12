@@ -328,7 +328,6 @@ def run(chat, force: bool = False, ask=input, secret=getpass.getpass) -> bool:
     config.set('verbosity.output', output_scope, scope='local')
     config.set('verbosity.tools', 'full' if tool_stats else 'off',
                scope='local')
-    config.set('verbosity.steps', 'on', scope='local')
     config.set('verbosity.status', 'on' if live_status else 'off',
                scope='local')
     if provider:

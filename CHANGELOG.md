@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Removed step summary toggle - the compact step summary always prints, `verbosity.steps` is gone, and `verbosity.tools=off` alone selects the compact view. Docs (`config.md`, `tools.md`)
 - Changed step summary glyph - step summary lines use `~` instead of `=`, for example `~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`. Docs (`config.md`, `tools.md`)
 - Fixed history parts - `/history --parts` expands every part, including user prompts, thinking, tool calls, commands, system notes, and assistant answers, works without `--calls`, and `--full` removes the 4000-character part cap. `/print all` is documented as the full transcript. Docs (`session.md`, `commands.md`)
 - Added compact step summaries - the normal and quiet presets now use `verbosity.tools=off` with `verbosity.steps=on`, so a turn prints one `= 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)` line per non-call segment instead of a line per tool. Calls, delegates, and questions break the summary, and each call keeps its own sub-summary. Docs (`config.md`, `tools.md`, `architecture.md`)
