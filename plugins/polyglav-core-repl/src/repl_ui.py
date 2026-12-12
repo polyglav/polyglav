@@ -4,8 +4,7 @@ import threading
 import time
 
 from polyglav.config import verbosity_level
-from polyglav.steps import (StepCounts, bucket_for_tool, is_separator,
-                            render_steps)
+from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
     YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_tokens,
@@ -84,19 +83,6 @@ class ReplUI:
         frame.counts.reset()
         frame.tokens = 0
         frame.started = time.monotonic()
-
-    def summary_line(self, counts, duration: float = 0.0, tokens: int = 0,
-                     prefix: str = '') -> None:
-        text = render_steps(counts)
-        if not text:
-            return
-        self._stop_spinner()
-        self.flush()
-        self._ensure_newline()
-        self._emit(
-            f'{prefix}{self._summary_glyph()} {text} '
-            f'{self._step_stats(duration, tokens)}', DIM)
-        self.content_newline = True
 
     def _write(self, text, ansi=''):
         self._stop_spinner()
@@ -179,69 +165,60 @@ class ReplUI:
     def status_begin(self, label: str, name: str = '', metrics=None,
                      prefix: str = ''):
         text = str(label or 'Working').rstrip('.').strip()
-        if self._compact_mode():
-            self.flush()
-            self._flush_step()
-            self._ensure_newline()
-            parent_indent = (self._step_frames[-1].indent
-                             if self._step_frames else 0)
-            indent = '  ' * parent_indent
-            mark = glyph(self._loop.config, 'enter', '↳')
-            self._emit(f'{indent}{mark} {text}', BRIGHT_BLUE)
-            self.content_newline = True
-            self._step_frames.append(_StepFrame(
-                parent_indent + 1,
-                label=text,
-                name=(name or text).rstrip('.').strip(),
-                call_indent=parent_indent,
-                call_name=(name or text).rstrip('.').strip()))
-            self._start_spinner()
-            return
+        child = (name or text).rstrip('.').strip()
         self.flush()
+        if self._compact_mode():
+            self._flush_step()
         self._ensure_newline()
-        self._status_name = (name or text).rstrip('.').strip()
-        self._status_metrics = metrics
+        parent_indent = (self._step_frames[-1].indent
+                         if self._step_frames else 0)
+        indent = '  ' * parent_indent if self._compact_mode() else prefix
         mark = glyph(self._loop.config, 'enter', '↳')
-        self._emit(f'{prefix}{mark} {text}', BRIGHT_BLUE)
+        self._emit(f'{indent}{mark} {text}', BRIGHT_BLUE)
+        self.content_newline = True
+        self._status_name = child
+        self._status_metrics = metrics
+        self._step_frames.append(_StepFrame(
+            parent_indent + 1, label=text, name=child,
+            call_indent=parent_indent, call_name=child))
         self._start_spinner(text)
 
     def status_end(self, note: str = '', ok: bool = True,
                    paused: bool = False):
         self._stop_spinner()
-        if self._compact_mode():
-            frame = self._step_frames[-1] if self._step_frames else None
-            self._flush_step()
-            if len(self._step_frames) > 1:
-                self._step_frames.pop()
-            self._status_metrics = None
-            if frame is not None:
-                child = frame.call_name
-                indent = '  ' * frame.call_indent
-                if paused:
-                    body = f'… {child}'
-                    color = YELLOW
-                else:
-                    key = 'done' if ok else 'error'
-                    mark = glyph(self._loop.config, key, '✓' if ok else '✗')
-                    body = (f'{mark} Worked: {child}' if ok
-                            else f'{mark} {child}')
-                    color = DIM if ok else RED
-                if note:
-                    body += f' {note}'
-                self._emit(indent + body, color)
-                self.content_newline = True
-                if self._step_frames:
-                    self._step_frames[-1].started = time.monotonic()
-            return
-        name = self._status_name
+        frame = self._step_frames[-1] if self._step_frames else None
+        summary = frame.counts.render() if frame is not None else ''
+        if summary:
+            duration = max(0.0, time.monotonic() - frame.started)
+            self.flush()
+            self._ensure_newline()
+            indent = '  ' * frame.indent
+            self._emit(f'{indent}{self._summary_glyph()} {summary} '
+                       f'{self._step_stats(duration, frame.tokens)}', DIM)
+            self.content_newline = True
+        if frame is not None and len(self._step_frames) > 1:
+            self._step_frames.pop()
         self._status_metrics = None
+        name = (frame.call_name if frame is not None and frame.call_name
+                else self._status_name)
         if paused:
             body = f'… {name}'
-            if note:
-                body += f' {note}'
-            self._emit(body, YELLOW)
-            return
-        self.worked(name, note, ok=ok)
+            color = YELLOW
+        elif ok:
+            mark = glyph(self._loop.config, 'done', '✓')
+            body = f'{mark} Worked: {name}'
+            color = DIM
+        else:
+            mark = glyph(self._loop.config, 'error', '✗')
+            body = f'{mark} {name}'
+            color = RED
+        if note and not summary:
+            body += f' {note}'
+        indent = '  ' * (frame.call_indent if frame is not None else 0)
+        self._emit(indent + body, color)
+        self.content_newline = True
+        if self._step_frames:
+            self._step_frames[-1].started = time.monotonic()
 
     def worked(self, name: str, note: str = '', ok: bool = True):
         if self._compact_mode():
@@ -283,8 +260,6 @@ class ReplUI:
         return self._turn_steps.to_dict()
 
     def tool_begin(self, name, category=''):
-        if not self._compact_mode():
-            return
         bucket = bucket_for_tool(name, category)
         if not bucket:
             return
@@ -295,7 +270,7 @@ class ReplUI:
         self._start_spinner()
 
     def tool_end(self, name, category='', tokens=0, ok=True):
-        if not self._compact_mode() or is_separator(category):
+        if is_separator(category):
             return
         try:
             amount = max(0, int(tokens or 0))
@@ -329,17 +304,24 @@ class ReplUI:
             self._spinner_stop.wait(SPINNER_INTERVAL)
 
     def _spinner_text(self) -> str:
+        frame = self._step_frames[-1] if self._step_frames else None
+        text = frame.counts.render() if frame is not None else ''
+        if text:
+            indent = '  ' * (frame.indent if frame is not None else 0)
+            if (self._status_metrics is not None
+                    and verbosity_level(self._loop.config, 'status') == 'on'):
+                return (f'{indent}{text} '
+                        f'{self._status_metrics.elapsed():.1f}s')
+            return indent + text
         if self._compact_mode():
-            frame = self._step_frames[-1] if self._step_frames else None
-            text = frame.counts.render() if frame is not None else ''
-            if not text:
-                text = frame.label if frame is not None and frame.label else 'Thinking'
+            text = (frame.label if frame is not None and frame.label
+                    else 'Thinking')
             indent = '  ' * (frame.indent if frame is not None else 0)
             return indent + text
         label = self._spinner_label
         if (self._status_metrics is not None
                 and verbosity_level(self._loop.config, 'status') == 'on'):
-            label = self._status_metrics.label(label)
+            return f'{label} {self._status_metrics.elapsed():.1f}s'
         return label
 
     def _clear_spinner_line(self):
@@ -829,10 +811,6 @@ class SubRunUI:
             self.parent.worked(name, note, ok=ok)
             return
         self.parent.worked(self._prefix + str(name), note, ok=ok)
-
-    def summary_line(self, counts, duration=0.0, tokens=0):
-        self.parent.summary_line(counts, duration, tokens,
-                                 prefix=self._prefix)
 
     def output_visible(self, role=''):
         return self.parent.output_visible(role)

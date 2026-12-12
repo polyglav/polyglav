@@ -133,13 +133,3 @@ def turn_step_counts(turn: dict | None) -> dict:
         return dict(stored)
     return summarize_parts((turn or {}).get('parts') or [])
 
-
-def count_tool_calls(calls: list | None) -> dict:
-    counts = StepCounts()
-    for call in calls or []:
-        name = str((call or {}).get('name') or '').strip()
-        if not name:
-            continue
-        category = TOOL_CATEGORIES.get(name.lower(), 'tool')
-        counts.add(category, name=name)
-    return counts.to_dict()

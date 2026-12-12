@@ -241,7 +241,8 @@ class TestThinkingSpinner(unittest.TestCase):
         self.chat.config.set('verbosity.status', 'off')
         self.assertEqual(self.chat._ui._spinner_text(), 'Call writer')
         self.chat.config.set('verbosity.status', 'on')
-        self.assertIn('~0 tokens', self.chat._ui._spinner_text())
+        self.assertRegex(self.chat._ui._spinner_text(),
+                         r'Call writer \d+\.\ds')
         self.chat._ui._status_metrics = None
 
     def test_request_spinner_starts_and_stops(self):
@@ -944,9 +945,35 @@ class TestCompactSteps(unittest.TestCase):
         self.assertIn('~ 1 command (', value)
         self.assertIn('↳ Call writer', value)
         self.assertIn('  ~ 1 edit (', value)
-        self.assertIn('✓ Worked: writer (2.0s, 20 tokens)', value)
+        self.assertIn('✓ Worked: writer', value)
         self.assertIn('~ 1 read (', value)
         self.assertIn('✓ Done (3.0s, 60 tokens)', value)
+
+    def test_live_counts_in_full_mode(self):
+        self.chat.config.set('verbosity.tools', 'full')
+        self.chat.config.set('verbosity.status', 'off')
+        self.ui.turn_begin()
+        self.ui.status_begin('Delegate scan', name='scan')
+        self.ui.tool_begin('file_read', 'read')
+        self.assertEqual(self.ui._spinner_text().strip(), '1 read')
+        self.ui.tool_begin('file_edit', 'write')
+        self.assertEqual(self.ui._spinner_text().strip(),
+                         '1 edit, 1 read')
+        self.ui.status_end()
+
+    def test_stage_summary_prints_in_full_mode(self):
+        self.chat.config.set('verbosity.tools', 'full')
+
+        def run():
+            self.ui.turn_begin()
+            self.ui.status_begin('Delegate scan', name='scan')
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 40, True)
+            self.ui.status_end('(1.0s, 40 tokens)')
+        value = self._capture(run)
+        self.assertIn('~ 1 read (', value)
+        self.assertIn('✓ Worked: scan', value)
+        self.assertNotIn('(1.0s, 40 tokens)', value)
 
     def test_answer_flushes_summary_before_text(self):
         def run():
