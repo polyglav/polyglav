@@ -475,6 +475,9 @@ class NullUI:
     def output_visible(self, role=''):
         return False
 
+    def sub_task(self, text):
+        pass
+
     def sub_result(self, text, role=''):
         pass
 
@@ -617,6 +620,10 @@ class HeadlessUI:
 
     def output_visible(self, role=''):
         return bool(self.verbose)
+
+    def sub_task(self, text):
+        if self.verbose and str(text or '').strip():
+            sys.stderr.write(f'task: {str(text).strip()}\n')
 
     def sub_result(self, text, role=''):
         if self.verbose:

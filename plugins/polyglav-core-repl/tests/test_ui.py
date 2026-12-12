@@ -284,14 +284,14 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIn('writer', calls[0][1])
         self.assertEqual(calls[-1][0], 'end')
 
-    def test_status_end_prints_frozen_line_with_note(self):
+    def test_status_end_prints_frozen_line(self):
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.status_begin('dev: planner...')
             self.chat._ui.status_end('(1.2s, 300 tokens)')
         value = out.getvalue()
         self.assertIn('✓ Worked: dev: planner', value)
-        self.assertIn('(1.2s, 300 tokens)', value)
+        self.assertNotIn('(1.2s, 300 tokens)', value)
 
     def test_status_begin_prints_enter_marker(self):
         out = io.StringIO()
@@ -338,17 +338,6 @@ class TestThinkingSpinner(unittest.TestCase):
         finally:
             self.chat._ui._prompting.clear()
         self.assertNotIn('⠋', out.getvalue())
-
-    def test_run_stats_reports_duration_and_tokens(self):
-        from polyglav.engine import TurnResult
-        result = TurnResult(duration=2.5, usage={'prompt_tokens': 100,
-                                                'completion_tokens': 20})
-        self.assertEqual(self.chat._run_stats(result), '(2s, 120 tokens)')
-
-    def test_run_stats_omits_tokens_without_usage(self):
-        from polyglav.engine import TurnResult
-        self.assertEqual(self.chat._run_stats(TurnResult(duration=1.0)),
-                         '(1s)')
 
     def test_thinking_end_does_not_print_marker(self):
         self.chat.config.set('verbosity.thinking', 'all')

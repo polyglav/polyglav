@@ -209,8 +209,6 @@ class ReplUI:
             mark = glyph(self._loop.config, 'error', '✗')
             body = f'{mark} {name}'
             color = RED
-        if note and not summary:
-            body += f' {note}'
         indent = '  ' * (frame.call_indent if frame is not None else 0)
         self._emit(indent + body, color)
         self.content_newline = True
@@ -225,8 +223,6 @@ class ReplUI:
             key = 'done' if ok else 'error'
             mark = glyph(self._loop.config, key, '✓' if ok else '✗')
             body = f'{mark} Worked: {name}' if ok else f'{mark} {name}'
-            if note:
-                body += f' {note}'
             self._emit(self._frame_indent() + body, DIM if ok else RED)
             return
         self.flush()
@@ -234,8 +230,6 @@ class ReplUI:
         key = 'done' if ok else 'error'
         mark = glyph(self._loop.config, key, '✓' if ok else '✗')
         body = f'{mark} Worked: {name}' if ok else f'{mark} {name}'
-        if note:
-            body += f' {note}'
         self._emit(body, DIM if ok else RED)
 
     def turn_begin(self):
@@ -501,9 +495,15 @@ class ReplUI:
             if not is_internal_verdict_line(line):
                 self._emit(line, DIM)
 
-    def sub_result(self, text, role: str = ''):
-        if self._compact_mode():
+    def sub_task(self, text: str):
+        if not self._output_visible() or not str(text or '').strip():
             return
+        self.flush()
+        self._ensure_newline()
+        self._emit(f'  task: {str(text).strip()}', DIM)
+        self.content_newline = True
+
+    def sub_result(self, text, role: str = ''):
         if not self._output_visible():
             return
         lines = []
@@ -812,12 +812,16 @@ class SubRunUI:
 
     def worked(self, name, note='', ok=True):
         if self._compact():
-            self.parent.worked(name, note, ok=ok)
+            self.parent.worked(name, ok=ok)
             return
-        self.parent.worked(self._prefix + str(name), note, ok=ok)
+        self.parent.worked(self._prefix + str(name), ok=ok)
 
     def output_visible(self, role=''):
         return self.parent.output_visible(role)
+
+    def sub_task(self, text):
+        if self.parent.output_visible():
+            self.parent.sub_task(text)
 
     def sub_result(self, text, role=''):
         if self.parent.output_visible():

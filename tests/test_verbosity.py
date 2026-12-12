@@ -133,7 +133,8 @@ class TestVerbosityRendering(unittest.TestCase):
             self.ui.status_begin('Call writer', name='writer'),
             self.ui.status_end('1s')))
         self.assertIn('Call writer', value)
-        self.assertIn('✓ Worked: writer 1s', value)
+        self.assertIn('✓ Worked: writer', value)
+        self.assertNotIn('1s', value)
 
     def test_tool_levels(self):
         self.chat.config.set('verbosity.tools', 'off')

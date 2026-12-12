@@ -50,7 +50,7 @@ class TestDelegateTool(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._run_tool('delegate', {'task': 'list files'})
         value = out.getvalue()
-        self.assertIn('↳ Delegate list files', value)
+        self.assertIn('↳ Delegate sibling', value)
         self.assertIn('~ 1 read', value)
 
     def test_paused_result_names_session_and_pauses_parent(self):

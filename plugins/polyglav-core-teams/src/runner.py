@@ -57,31 +57,6 @@ class TeamRunner:
     def __getattr__(self, name):
         return getattr(self.engine, name)
 
-    def _team_stats(self, result) -> str:
-        if verbosity_level(self.config, 'status') != 'on':
-            return ''
-        duration = 0.0
-        total = 0
-        for stage in (getattr(result, 'stages', None) or []):
-            try:
-                duration += float(getattr(stage, 'duration', 0.0) or 0.0)
-            except (TypeError, ValueError):
-                pass
-            run_id = getattr(stage, 'run_id', None)
-            if run_id is not None:
-                count = self.runs.rollup(run_id).get('total_tokens') or 0
-            else:
-                usage = getattr(stage, 'usage', None) or {}
-                count = usage.get('total_tokens')
-                if count is None:
-                    count = ((usage.get('prompt_tokens') or 0)
-                             + (usage.get('completion_tokens') or 0))
-            total += int(count or 0)
-        parts = [format_duration(duration)]
-        if total:
-            parts.append(f'({total:,} tokens)')
-        return ' '.join(parts)
-
     def _build_stage_brief(self, team, task: str, results: list,
                            index: int, memory: str,
                            prior_cap: int = 4000) -> str:
@@ -171,7 +146,7 @@ class TeamRunner:
             result = self._run_team_stages(
                 team, task, skills=skills, resume=resume, context=context)
             ok = result.status in ('ok', 'truncated')
-            self.ui.worked(team.name, self._team_stats(result), ok=ok)
+            self.ui.worked(team.name, ok=ok)
             return result
         finally:
             self.engine._team_stack = stack

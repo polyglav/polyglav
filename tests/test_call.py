@@ -96,7 +96,8 @@ class TestDelegateTool(unittest.TestCase):
         with patch('sys.stdout', new=io.StringIO()) as buf:
             self.chat._agent_loop()
         self.assertIn('Draft text.', buf.getvalue())
-        self.chat._ui.sub_result.assert_not_called()
+        self.chat._ui.sub_result.assert_called_once_with(
+            'Draft text.', role='writer')
 
     def test_echo_off_hides_result(self):
         self._allow_delegate()
@@ -186,10 +187,10 @@ class TestDelegateTool(unittest.TestCase):
         with patch('sys.stdout', new=io.StringIO()) as buf:
             self.chat.chat_tool('call', {'role': 'writer', 'task': 'write'})
         out = buf.getvalue()
-        self.assertEqual(out.count('Sub result.'), 1)
+        self.assertEqual(out.count('Sub result.'), 2)
         self.assertIn('↳ Call writer', out)
         self.assertIn('✓ Worked: writer', out)
-        self.assertNotIn('↲ Sub result.', out)
+        self.assertIn('↲ Sub result.', out)
         self.assertTrue(self._delegate_logs('writer'))
 
     def test_tool_command_delegate_runs_loop_turn(self):

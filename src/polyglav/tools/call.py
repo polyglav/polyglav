@@ -247,11 +247,5 @@ def register_call_tool(registry, engine) -> Callable:
             return f'Error: {e}'
         if res.status == 'paused':
             engine._pause_after_tool = True
-        result = _format_result(engine, resolved, name, res)
-        if (_echo and not result.startswith('Error')
-                and not getattr(res, 'streamed', False)):
-            role = name if resolved == 'role' else _team_result_role(engine, name)
-            if engine.ui.output_visible(role):
-                engine.ui.sub_result(result, role=role)
-        return result
+        return _format_result(engine, resolved, name, res)
     return call

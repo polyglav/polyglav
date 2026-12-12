@@ -95,15 +95,6 @@ def _stamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
 
 
-def _task_label(task: str, limit: int = 40) -> str:
-    text = ' '.join(str(task or '').split())
-    if not text:
-        return 'sibling'
-    if len(text) <= limit:
-        return text
-    return text[:limit].rstrip() + '...'
-
-
 class Engine:
     def __init__(self, config: Config, ui=None, plugin_manager=None,
                  provider=None, approve_models: bool = False,
@@ -752,7 +743,7 @@ class Engine:
             self.runs.reactivate(run.id)
         if ctx == 'compact':
             sub.compact_session()
-        default_label = role_name or _task_label(task)
+        default_label = role_name or 'sibling'
         label = getattr(self, '_stage_label', '') or default_label
         name = getattr(self, '_stage_name', '') or default_label
         verb = 'Call' if role_name else 'Delegate'
@@ -765,6 +756,7 @@ class Engine:
         metrics = StatusMetrics()
         sub._stream_metrics = metrics
         self.ui.status_begin(f'{verb} {label}', name=name, metrics=metrics)
+        self.ui.sub_task(task)
         resume_paused = (bool(session_name) and ctx != 'new'
                          and sub.paused_turn() is not None)
         try:
@@ -779,7 +771,10 @@ class Engine:
         ok = result.status in ('ok', 'truncated')
         paused = result.status == 'paused'
         result.streamed = bool(getattr(sub.ui, 'streamed', False))
-        self.ui.status_end(self._run_stats(result), ok=ok, paused=paused)
+        if (ok and (result.content or '').strip()
+                and verbosity_level(self.config, 'output') == 'on'):
+            self.ui.sub_result(result.content, role=role_name)
+        self.ui.status_end(ok=ok, paused=paused)
         self._last_sub_session = result.session
         status = 'paused' if paused else ('done' if ok else 'error')
         self.runs.finish(sub.current_run.id, status, usage=result.usage,
@@ -794,23 +789,6 @@ class Engine:
         metrics = getattr(self, '_stream_metrics', None)
         if metrics is not None:
             metrics.add(text)
-
-    def _run_stats(self, result: TurnResult) -> str:
-        if verbosity_level(self.config, 'status') != 'on':
-            return ''
-        try:
-            duration = float(getattr(result, 'duration', 0.0) or 0.0)
-        except (TypeError, ValueError):
-            duration = 0.0
-        usage = getattr(result, 'usage', None) or {}
-        total = usage.get('total_tokens')
-        if total is None:
-            total = (usage.get('prompt_tokens') or 0) + \
-                (usage.get('completion_tokens') or 0)
-        parts = [format_duration(duration)]
-        if total:
-            parts.append(f'{format_tokens(total)} tokens')
-        return '(' + ', '.join(parts) + ')'
 
     def _update_role_memory(self, role: str, session_name: str):
         memory_store = self.memory

@@ -91,10 +91,5 @@ def register_delegate_tool(registry, engine) -> Callable:
             return f'Error: {e}'
         if res.status == 'paused':
             engine._pause_after_tool = True
-        result = _format_result(res)
-        if (_echo and not result.startswith('Error')
-                and not getattr(res, 'streamed', False)):
-            if engine.ui.output_visible(''):
-                engine.ui.sub_result(result, role='')
-        return result
+        return _format_result(res)
     return delegate
