@@ -2,6 +2,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+from polyglav.ui import format_duration
+
 SRC = Path(__file__).resolve().parent
 _added = False
 if str(SRC) not in sys.path:
@@ -163,7 +165,8 @@ def register_commands(commands):
             print(f'Running team {name} ({len(t.stages)} stages)')
             result = chat.run_team(t, task)
             for i, res in enumerate(result.stages, 1):
-                dur = f' {res.duration:.1f}s' if res.duration else ''
+                dur = (f' {format_duration(res.duration)}'
+                       if res.duration else '')
                 print(f'  {i}. {t.stages[i - 1].role:<16} {res.status}{dur}')
             if result.errors:
                 msgs = [e.get('message', '') for e in result.errors

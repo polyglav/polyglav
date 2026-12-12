@@ -7,7 +7,8 @@ from polyglav.config import verbosity_level
 from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
-    YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_tokens,
+    YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_duration,
+    format_tokens,
     glyph, glyph_map, reasoning_visible, thought_marker_visible,
     render_markdown, _hidden_input, _key_input, _select_option, _timed_input,
     is_internal_verdict_line,
@@ -61,8 +62,9 @@ class ReplUI:
 
     def _step_stats(self, duration: float, tokens: int) -> str:
         if tokens:
-            return f'({duration:.1f}s, {format_tokens(tokens)} tokens)'
-        return f'({duration:.1f}s)'
+            return (f'({format_duration(duration)}, '
+                    f'{format_tokens(tokens)} tokens)')
+        return f'({format_duration(duration)})'
 
     def _flush_step(self) -> None:
         if not self._compact_mode() or not self._step_frames:
@@ -311,7 +313,7 @@ class ReplUI:
             if (self._status_metrics is not None
                     and verbosity_level(self._loop.config, 'status') == 'on'):
                 return (f'{indent}{text} '
-                        f'{self._status_metrics.elapsed():.1f}s')
+                        f'{format_duration(self._status_metrics.elapsed())}')
             return indent + text
         if self._compact_mode():
             text = (frame.label if frame is not None and frame.label
@@ -321,7 +323,8 @@ class ReplUI:
         label = self._spinner_label
         if (self._status_metrics is not None
                 and verbosity_level(self._loop.config, 'status') == 'on'):
-            return f'{label} {self._status_metrics.elapsed():.1f}s'
+            return (f'{label} '
+                    f'{format_duration(self._status_metrics.elapsed())}')
         return label
 
     def _clear_spinner_line(self):
@@ -390,7 +393,7 @@ class ReplUI:
                 self._ensure_newline()
                 mark = glyph(self._loop.config, 'done', '✓')
                 indent = self._frame_indent()
-                self._emit(f'{indent}{mark} Thought {duration:.1f}s', DIM)
+                self._emit(f'{indent}{mark} Thought {format_duration(duration)}', DIM)
                 self.content_newline = True
             return
         if not thought_marker_visible(self._loop.config):
@@ -399,7 +402,7 @@ class ReplUI:
         self._stop_spinner()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'done', '✓')
-        self._emit(f'{mark} Thought {duration:.1f}s', DIM)
+        self._emit(f'{mark} Thought {format_duration(duration)}', DIM)
         self.content_newline = True
 
     def warning(self, msg):
@@ -563,8 +566,9 @@ class ReplUI:
         self._ensure_newline()
         mark = glyph(self._loop.config, 'done', '✓')
         total = counts.get('total')
-        stats = (f'({duration:.1f}s, {format_tokens(total)} tokens)'
-                 if total else f'({duration:.1f}s)')
+        stats = (f'({format_duration(duration)}, '
+                 f'{format_tokens(total)} tokens)'
+                 if total else f'({format_duration(duration)})')
         body = f'{mark} Done {stats}'
         if note:
             body += f'  {note}'
@@ -787,7 +791,7 @@ class SubRunUI:
             return
         if self._enabled() and thought_marker_visible(self._loop.config):
             mark = glyph(self._loop.config, 'done', '✓')
-            self._line(f'{mark} Thought {duration:.1f}s', DIM)
+            self._line(f'{mark} Thought {format_duration(duration)}', DIM)
 
     def request_begin(self, label='Waiting'):
         self.parent.request_begin(label)

@@ -58,7 +58,7 @@ class TestDelegateTool(unittest.TestCase):
         res = TurnResult(status='paused', session='sub_test', duration=1.5)
         with patch.object(self.chat, 'run_subagent', return_value=res):
             out = self.chat._run_tool('delegate', {'task': 'work'})
-        self.assertIn('[delegate] paused after 1.5s', out)
+        self.assertIn('[delegate] paused after 1s', out)
         self.assertIn('session sub_test', out)
         self.assertIn('resume="sub_test"', out)
         self.assertTrue(self.chat._pause_after_tool)

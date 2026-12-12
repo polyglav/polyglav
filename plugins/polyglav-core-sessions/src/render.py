@@ -5,6 +5,7 @@ from datetime import datetime
 
 from polyglav.sessions.manager import Session
 from polyglav.steps import render_steps, turn_step_counts
+from polyglav.ui import format_duration
 
 SUMMARY_PROMPT_CHARS = 80
 THOUGHTS_CHARS = 100
@@ -150,7 +151,7 @@ def _render_text(part: dict, turn: dict, ts: str) -> list[str]:
         meta_parts.append(':'.join(p for p in (provider, model) if p))
     duration = _duration(turn)
     if duration is not None:
-        meta_parts.append(f'{duration}s')
+        meta_parts.append(format_duration(duration))
     if meta_parts:
         lines.append('*' + ' · '.join(meta_parts) + '*')
         lines.append('')
@@ -212,7 +213,8 @@ def _turn_line(turn: dict) -> str:
     index = turn.get('index', 0)
     status = turn.get('status', '')
     duration = _duration(turn)
-    duration_str = f'{duration}s' if duration is not None else '-'
+    duration_str = (format_duration(duration)
+                    if duration is not None else '-')
     steps = render_steps(turn_step_counts(turn))
     if not steps:
         count = _turn_tool_count(turn)
@@ -273,7 +275,8 @@ def _turn_header(turn: dict) -> str:
     index = turn.get('index', 0)
     status = turn.get('status', '')
     duration = _duration(turn)
-    duration_str = f'{duration}s' if duration is not None else '-'
+    duration_str = (format_duration(duration)
+                    if duration is not None else '-')
     steps = render_steps(turn_step_counts(turn))
     if not steps:
         count = _turn_tool_count(turn)
@@ -345,7 +348,7 @@ def _tool_lines(part: dict, full: bool, cap: int, resolve=None) -> list[str]:
     duration = part.get('duration')
     usage_text = _usage_text(part.get('usage'))
     if duration is not None:
-        stats = f'duration: {float(duration):.1f}s'
+        stats = f'duration: {format_duration(duration)}'
         if usage_text:
             stats += f' ({usage_text})'
         lines.append(stats)

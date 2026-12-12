@@ -76,11 +76,11 @@ class TestReplOutput(unittest.TestCase):
             self.ui.thinking_end(1.0)
 
         value = self._capture(run)
-        self.assertIn('✓ Thought 1.0s', value)
+        self.assertIn('✓ Thought 1s', value)
         self.assertIn(DIM, value)
         value = self._capture(
             lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertIn('✓ Done (1.0s, 42 tokens)', value)
+        self.assertIn('✓ Done (1s, 42 tokens)', value)
 
     def test_tool_output_hidden(self):
         value = self._capture(
@@ -93,11 +93,11 @@ class TestReplOutput(unittest.TestCase):
     def test_flat_stage_lines(self):
         def run():
             self.ui.status_begin('Call writer (1/2)', name='writer')
-            self.ui.status_end('0.9s (120 tokens)')
+            self.ui.status_end('0s (120 tokens)')
 
         value = self._capture(run)
         self.assertIn('↳ Call writer (1/2)', value)
-        self.assertIn('✓ Worked: writer 0.9s (120 tokens)', value)
+        self.assertIn('✓ Worked: writer 0s (120 tokens)', value)
         self.chat.config.set('verbosity.output', 'on')
         value = self._capture(
             lambda: self.ui.sub_result('[call writer] Draft done.', role='writer'))

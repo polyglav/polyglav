@@ -52,7 +52,7 @@ class TestRenderSession(unittest.TestCase):
         self.assertIn('### User - ', md)
         self.assertIn('Hello there', md)
         self.assertIn('### Assistant - ', md)
-        self.assertIn('*ollama:llama3.2 · 1.5s*', md)
+        self.assertIn('*ollama:llama3.2 · 1s*', md)
         self.assertIn('Hi!', md)
 
     def test_renders_thinking(self):
@@ -189,7 +189,7 @@ class TestTurnSummary(unittest.TestCase):
 
     def test_line_format(self):
         line = turn_summary(self._turn())
-        self.assertEqual(line, '#1  [ok]  3.4s  0 tools  hello')
+        self.assertEqual(line, '#1  [ok]  3s  0 tools  hello')
 
     def test_tool_count(self):
         turn = self._turn(tools=[('a', {}), ('b', {})])
@@ -227,7 +227,7 @@ class TestTurnSummary(unittest.TestCase):
         s.add_text('answer')
         s.end_turn('ok')
         out = render_turn(s.turns[-1])
-        self.assertIn('duration: 1.2s (0 in / 0 out / 1,234 total)', out)
+        self.assertIn('duration: 1s (0 in / 0 out / 1,234 total)', out)
 
     def test_tool_refs(self):
         s = Session('s')
@@ -292,7 +292,7 @@ class TestRenderTurn(unittest.TestCase):
 
     def test_header_and_metadata(self):
         out = render_turn(self._turn())
-        self.assertIn('#1  [ok]  0.0s  1 search', out)
+        self.assertIn('#1  [ok]  0s  1 search', out)
         self.assertIn('model:     llama3.2', out)
         self.assertIn('provider:  ollama', out)
         self.assertIn('mode:      build', out)

@@ -362,7 +362,7 @@ class TestAgentLoop(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._agent_loop()
         value = out.getvalue()
-        self.assertIn('✓ Done (0.0s)', value)
+        self.assertIn('✓ Done (0s)', value)
         self.assertNotIn('tokens', value)
 
     def test_footer_uses_provider_usage(self):
@@ -375,7 +375,7 @@ class TestAgentLoop(unittest.TestCase):
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._agent_loop()
-        self.assertIn('✓ Done (0.0s, 29.2k tokens)', out.getvalue())
+        self.assertIn('✓ Done (0s, 29.2k tokens)', out.getvalue())
 
     def test_clear_screen_on_repl_start_default(self):
         out = io.StringIO()

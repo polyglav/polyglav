@@ -79,7 +79,7 @@ class TestHistoryCommand(unittest.TestCase):
                  tools=[('web_search', {'query': 'x'}, 'r1'),
                         ('file_read', {'path': 'a'}, 'r2')])
         out = self._dispatch('/history 1')
-        self.assertIn('#1  [ok]  3.4s  1 read, 1 search  hello world', out)
+        self.assertIn('#1  [ok]  3s  1 read, 1 search  hello world', out)
 
     def test_single_tool_label(self):
         add_turn(self.chat.current_session,

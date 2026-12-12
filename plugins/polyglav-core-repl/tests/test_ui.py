@@ -170,7 +170,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIsNone(self.chat._ui._spinner_thread)
         value = out.getvalue()
         self.assertIn('\0338\r\033[J', value)
-        self.assertIn('✓ Thought 2.5s', value)
+        self.assertIn('✓ Thought 2s', value)
 
     def test_thinking_end_without_spinner_is_clean(self):
         self.chat.config.set('verbosity.thinking', 'assistant')
@@ -178,7 +178,7 @@ class TestThinkingSpinner(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(1.0)
         self.assertIsNone(self.chat._ui._spinner_thread)
-        self.assertIn('✓ Thought 1.0s', out.getvalue())
+        self.assertIn('✓ Thought 1s', out.getvalue())
 
     def test_status_begin_and_end_use_label(self):
         out = io.StringIO()
@@ -200,7 +200,7 @@ class TestThinkingSpinner(unittest.TestCase):
         metrics = StatusMetrics()
         metrics.chars = 4936
         value = metrics.label('Call writer')
-        self.assertRegex(value, r'Call writer \d+\.\ds \(~1,234 tokens\)')
+        self.assertRegex(value, r'Call writer \d+s \(~1,234 tokens\)')
 
     def test_tool_call_progress_updates_spinner(self):
         self.chat._ui.tool_call_progress('plan_write', 1234)
@@ -242,7 +242,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertEqual(self.chat._ui._spinner_text(), 'Call writer')
         self.chat.config.set('verbosity.status', 'on')
         self.assertRegex(self.chat._ui._spinner_text(),
-                         r'Call writer \d+\.\ds')
+                         r'Call writer \d+s')
         self.chat._ui._status_metrics = None
 
     def test_request_spinner_starts_and_stops(self):
@@ -343,12 +343,12 @@ class TestThinkingSpinner(unittest.TestCase):
         from polyglav.engine import TurnResult
         result = TurnResult(duration=2.5, usage={'prompt_tokens': 100,
                                                 'completion_tokens': 20})
-        self.assertEqual(self.chat._run_stats(result), '(2.5s, 120 tokens)')
+        self.assertEqual(self.chat._run_stats(result), '(2s, 120 tokens)')
 
     def test_run_stats_omits_tokens_without_usage(self):
         from polyglav.engine import TurnResult
         self.assertEqual(self.chat._run_stats(TurnResult(duration=1.0)),
-                         '(1.0s)')
+                         '(1s)')
 
     def test_thinking_end_streamed_prints_thought_duration(self):
         self.chat.config.set('verbosity.thinking', 'all')
@@ -356,7 +356,7 @@ class TestThinkingSpinner(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(2.5)
         value = out.getvalue()
-        self.assertIn('✓ Thought 2.5s', value)
+        self.assertIn('✓ Thought 2s', value)
         self.assertNotIn('+ Thought', value)
 
     def test_thinking_end_shows_thought_duration_when_off(self):
@@ -364,7 +364,7 @@ class TestThinkingSpinner(unittest.TestCase):
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(1.0)
-        self.assertIn('✓ Thought 1.0s', out.getvalue())
+        self.assertIn('✓ Thought 1s', out.getvalue())
 
 
 class TestEphemeralUI(unittest.TestCase):
@@ -445,9 +445,9 @@ class TestWordStreaming(unittest.TestCase):
             self.ui.footer(3.0, {'total': 10})
         value = self._capture(run)
         self.assertIn('hard', value)
-        self.assertIn('✓ Done (3.0s, 10 tokens)', value)
+        self.assertIn('✓ Done (3s, 10 tokens)', value)
         self.assertIn('hard\n', value)
-        self.assertLess(value.index('hard'), value.index('Done (3.0s'))
+        self.assertLess(value.index('hard'), value.index('Done (3s'))
 
     def test_footer_off_hides_footer(self):
         self.chat.config.set('verbosity.footer', 'off')
@@ -864,13 +864,13 @@ class TestReplColors(unittest.TestCase):
         self.chat.config.set('verbosity.thinking', 'assistant')
         value = self._capture(lambda: self.ui.thinking_end(2.5))
         self.assertIn(DIM, value)
-        self.assertIn('✓ Thought 2.5s', value)
+        self.assertIn('✓ Thought 2s', value)
 
     def test_hidden_thought_dim(self):
         self.chat.config.set('verbosity.thinking', 'assistant')
         value = self._capture(lambda: self.ui.thinking_end(2.5))
         self.assertIn(DIM, value)
-        self.assertIn('✓ Thought 2.5s', value)
+        self.assertIn('✓ Thought 2s', value)
 
     def test_status_line_starts_on_new_line_after_text(self):
         def run():
@@ -913,7 +913,7 @@ class TestCompactSteps(unittest.TestCase):
         value = self._capture(run)
         self.assertIn('~ 1 command, 1 edit, 1 read (', value)
         self.assertIn('246 tokens', value)
-        self.assertIn('✓ Done (1.2s, 246 tokens)', value)
+        self.assertIn('✓ Done (1s, 246 tokens)', value)
         self.assertNotIn('$ Shell', value)
 
     def test_separators_do_not_count(self):
@@ -927,7 +927,7 @@ class TestCompactSteps(unittest.TestCase):
         value = self._capture(run)
         self.assertNotIn('call', value)
         self.assertNotIn('question', value)
-        self.assertIn('✓ Done (0.5s)', value)
+        self.assertIn('✓ Done (0s)', value)
 
     def test_call_prints_its_own_summary(self):
         def run():
@@ -947,7 +947,7 @@ class TestCompactSteps(unittest.TestCase):
         self.assertIn('  ~ 1 edit (', value)
         self.assertIn('✓ Worked: writer', value)
         self.assertIn('~ 1 read (', value)
-        self.assertIn('✓ Done (3.0s, 60 tokens)', value)
+        self.assertIn('✓ Done (3s, 60 tokens)', value)
 
     def test_live_counts_in_full_mode(self):
         self.chat.config.set('verbosity.tools', 'full')

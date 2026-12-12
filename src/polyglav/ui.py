@@ -53,6 +53,21 @@ def format_tokens(value) -> str:
     return str(number)
 
 
+def format_duration(value) -> str:
+    try:
+        total = int(float(value or 0))
+    except (TypeError, ValueError):
+        total = 0
+    total = max(0, total)
+    hours, rem = divmod(total, 3600)
+    minutes, seconds = divmod(rem, 60)
+    if hours:
+        return f'{hours}h {minutes}m {seconds}s'
+    if minutes:
+        return f'{minutes}m {seconds}s'
+    return f'{seconds}s'
+
+
 def colors_enabled() -> bool:
     if os.environ.get('NO_COLOR'):
         return False
@@ -426,7 +441,7 @@ class StatusMetrics:
         return int(self.chars / 4)
 
     def label(self, base: str) -> str:
-        return (f'{base} {self.elapsed():.1f}s '
+        return (f'{base} {format_duration(self.elapsed())} '
                 f'(~{self.tokens():,} tokens)')
 
 
@@ -569,7 +584,7 @@ class HeadlessUI:
         if not (self.verbose and self.stream):
             return
         if self.show_thought_duration:
-            sys.stderr.write(f'✓ Thought {duration:.1f}s\n')
+            sys.stderr.write(f'✓ Thought {format_duration(duration)}\n')
 
     def request_begin(self, label='Waiting'):
         pass
@@ -696,7 +711,7 @@ class HeadlessUI:
         tail = f'  {note}' if note else ''
         total = counts.get('total')
         seg = f' ({int(total):,} tokens)' if total else ''
-        sys.stderr.write(f'✓ Done {duration:.1f}s{seg}{tail}\n')
+        sys.stderr.write(f'✓ Done {format_duration(duration)}{seg}{tail}\n')
 
     def info(self, msg):
         if self.verbose:

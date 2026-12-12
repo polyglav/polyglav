@@ -13,7 +13,8 @@ from .sessions import turns
 from .commands.registry import CommandRegistry
 from .commands.builtins import register_builtins
 from .plugins.manager import PluginManager
-from .ui import NullUI, StatusMetrics, format_tokens, glyph, glyph_map
+from .ui import (NullUI, StatusMetrics, format_duration, format_tokens,
+                 glyph, glyph_map)
 from . import tool_log
 
 
@@ -806,7 +807,7 @@ class Engine:
         if total is None:
             total = (usage.get('prompt_tokens') or 0) + \
                 (usage.get('completion_tokens') or 0)
-        parts = [f'{duration:.1f}s']
+        parts = [format_duration(duration)]
         if total:
             parts.append(f'{format_tokens(total)} tokens')
         return '(' + ', '.join(parts) + ')'

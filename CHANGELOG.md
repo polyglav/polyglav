@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Changed duration formatting - durations render as `3s`, `2m 3s`, or `1h 2m 3s` without fractional seconds across the live line, summaries, footer, history, and teams. Docs (`config.md`, `tools.md`)
 - Changed live step counts - the spinner shows the accumulating step summary at every tool detail level, for example `1 command, 2 edits`, and each stage ends with its `~` summary without repeating the duration and tokens on the outcome line. Docs (`config.md`, `tools.md`)
 - Fixed paused run resume - `delegate` and `call` with `resume` continue a paused turn in place instead of starting a new one, so the new task lands in the same context. Docs (`swarm.md`)
 - Paused delegated runs - Ctrl-C during a child run pauses the child and the parent, the prompt returns with the interrupt hint, and the delegate and call results name the session so `resume` can continue it. Run status gains `paused`. Docs (`tools.md`, `architecture.md`)

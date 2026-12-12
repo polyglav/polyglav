@@ -77,18 +77,18 @@ class TestVerbosityRendering(unittest.TestCase):
     def test_thinking_off_shows_marker_without_text(self):
         value = self._thinking('off')
         self.assertNotIn('secret', value)
-        self.assertIn('✓ Thought 1.0s', value)
+        self.assertIn('✓ Thought 1s', value)
 
     def test_thinking_assistant(self):
         value = self._thinking('assistant')
         self.assertIn('secret', value)
-        self.assertIn('✓ Thought 1.0s', value)
+        self.assertIn('✓ Thought 1s', value)
 
     def test_thinking_agent_and_all_include_root(self):
         for scope in ('agent', 'all'):
             value = self._thinking(scope)
             self.assertIn('secret', value)
-            self.assertIn('✓ Thought 1.0s', value)
+            self.assertIn('✓ Thought 1s', value)
 
     def test_thinking_scope_for_role_subrun(self):
         self.ui._loop.role = 'writer'
@@ -131,9 +131,9 @@ class TestVerbosityRendering(unittest.TestCase):
         self.chat.config.set('verbosity.output', 'off')
         value = self._capture(lambda: (
             self.ui.status_begin('Call writer', name='writer'),
-            self.ui.status_end('1.0s')))
+            self.ui.status_end('1s')))
         self.assertIn('Call writer', value)
-        self.assertIn('✓ Worked: writer 1.0s', value)
+        self.assertIn('✓ Worked: writer 1s', value)
 
     def test_tool_levels(self):
         self.chat.config.set('verbosity.tools', 'off')
@@ -160,11 +160,11 @@ class TestVerbosityRendering(unittest.TestCase):
         self.assertNotIn('Done', value)
         self.chat.config.set('verbosity.footer', 'summary')
         value = self._capture(lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertIn('✓ Done (1.0s, 42 tokens)', value)
+        self.assertIn('✓ Done (1s, 42 tokens)', value)
         self.chat.config.set('verbosity.footer', 'full')
         value = self._capture(
             lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertIn('✓ Done (1.0s, 42 tokens)', value)
+        self.assertIn('✓ Done (1s, 42 tokens)', value)
 
 
 class TestVerbosityMigration(unittest.TestCase):

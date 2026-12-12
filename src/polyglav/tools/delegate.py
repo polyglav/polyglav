@@ -1,12 +1,14 @@
 from typing import Callable
 
+from ..ui import format_duration
+
 
 
 def _elapsed(res) -> str:
     try:
-        return f'{float(getattr(res, "duration", 0.0) or 0.0):.1f}s'
+        return format_duration(getattr(res, "duration", 0.0))
     except (TypeError, ValueError):
-        return '0.0s'
+        return '0s'
 
 
 def _format_result(res) -> str:

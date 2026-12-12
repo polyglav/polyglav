@@ -7,7 +7,7 @@ from .. import get_version
 from ..config import (VERBOSITY_PRESETS, VERBOSITY_SCOPES, VERBOSITY_VALUES,
                        verbosity_level)
 from ..config_service import ConfigError, ConfigService
-from ..ui import DIM, RED, RESET, format_tokens
+from ..ui import DIM, RED, RESET, format_duration, format_tokens
 
 SUB_INDENT = 4
 
@@ -176,7 +176,8 @@ def register_builtins(registry):
         print(f'  runs:     {len(runs)} total, {len(active)} active')
         for run in runs[-5:]:
             role = run.role or 'root'
-            duration = f' {run.duration:.1f}s' if run.duration else ''
+            duration = (f' {format_duration(run.duration)}'
+                        if run.duration else '')
             print(f'    #{run.id} {role} [{run.status}]{duration} {run.session}')
         plugins = chat._plugin_manager.status() if getattr(chat, '_plugin_manager', None) else []
         if plugins:

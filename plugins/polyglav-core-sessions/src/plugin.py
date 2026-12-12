@@ -7,7 +7,7 @@ from pathlib import Path
 from polyglav.config import Config
 from polyglav.steps import (StepCounts, category_for_part, is_separator,
                             render_steps, turn_step_counts)
-from polyglav.ui import DIM, RESET, format_tokens, glyph_map
+from polyglav.ui import DIM, RESET, format_duration, format_tokens, glyph_map
 
 _render_path = Path(__file__).with_name('render.py')
 _spec = importlib.util.spec_from_file_location(
@@ -341,9 +341,9 @@ def _summary_line(counts, duration, tokens, indent='', mark='~'):
     if not text:
         return ''
     if tokens:
-        stats = f'({duration:.1f}s, {format_tokens(tokens)} tokens)'
+        stats = f'({format_duration(duration)}, {format_tokens(tokens)} tokens)'
     else:
-        stats = f'({duration:.1f}s)'
+        stats = f'({format_duration(duration)})'
     return f'{indent}{mark} {text} {stats}'
 
 
@@ -376,7 +376,7 @@ def _call_line(chat, part, index):
     duration = part.get('duration')
     if duration is not None:
         try:
-            pieces.append(f'{float(duration):.1f}s')
+            pieces.append(format_duration(duration))
         except (TypeError, ValueError):
             pass
     tokens = part.get('result_tokens')

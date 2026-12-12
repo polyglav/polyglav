@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from polyglav.config import verbosity_level
 from polyglav.engine import TurnResult
 from polyglav.sessions import turns
-from polyglav.ui import glyph
+from polyglav.ui import format_duration, glyph
 
 from teams import Team
 
@@ -77,7 +77,7 @@ class TeamRunner:
                     count = ((usage.get('prompt_tokens') or 0)
                              + (usage.get('completion_tokens') or 0))
             total += int(count or 0)
-        parts = [f'{duration:.1f}s']
+        parts = [format_duration(duration)]
         if total:
             parts.append(f'({total:,} tokens)')
         return ' '.join(parts)
