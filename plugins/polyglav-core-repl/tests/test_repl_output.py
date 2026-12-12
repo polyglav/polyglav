@@ -98,7 +98,7 @@ class TestReplOutput(unittest.TestCase):
         value = self._capture(run)
         self.assertIn('↳ Call writer (1/2)', value)
         self.assertIn('✓ Worked: writer 0.9s (120 tokens)', value)
-        self.chat.config.set('verbosity.output', 'all')
+        self.chat.config.set('verbosity.output', 'on')
         value = self._capture(
             lambda: self.ui.sub_result('[call writer] Draft done.', role='writer'))
         self.assertIn('↲ Draft done.', value)

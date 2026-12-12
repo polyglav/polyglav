@@ -1,4 +1,6 @@
+import io
 import unittest
+from unittest.mock import patch
 
 from tests.helpers import make_chat
 
@@ -31,6 +33,25 @@ class TestDelegateTool(unittest.TestCase):
                                   {'task': 'summarize the report'})
         self.assertIn('[delegate] summary text', out)
         self.assertEqual(len(list(self.sessions_dir.glob('sub_*.json'))), 1)
+
+    def test_delegate_prints_step_summary(self):
+        self.chat.config.set('verbosity.tools', 'full')
+        call = {
+            'id': 'call_1',
+            'type': 'function',
+            'function': {'name': 'glob', 'arguments': '{"pattern": "*.py"}'},
+        }
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [call]}],
+            [{'type': 'token', 'content': 'done'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        out = io.StringIO()
+        with patch('sys.stdout', new=out):
+            self.chat._run_tool('delegate', {'task': 'list files'})
+        value = out.getvalue()
+        self.assertIn('↳ Delegate list files', value)
+        self.assertIn('~ 1 read', value)
 
     def test_delegate_depth_guard(self):
         self.chat._delegate_depth = 1

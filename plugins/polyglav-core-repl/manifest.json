@@ -61,15 +61,11 @@
       },
       "verbosity.output": {
         "default": "inherit",
-        "description": "Sub-run output scope: off, assistant, agent, all, or inherit"
+        "description": "Sub-run text: off, on, or inherit"
       },
       "verbosity.status": {
         "default": "inherit",
         "description": "Live status time and approximate tokens: off, on, or inherit"
-      },
-      "verbosity.steps": {
-        "default": "inherit",
-        "description": "Compact step summary: off, on, or inherit"
       },
       "verbosity.thinking": {
         "default": "inherit",

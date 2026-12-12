@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Changed sub-run output scope - `verbosity.output` takes `off` or `on`, `off` keeps the activity line and step summary instead of hiding the run, the role gating is gone, and any legacy value falls back to `off`. Sub-runs name their task and print a `~ steps` line at every tool detail level. Docs (`config.md`, `tools.md`, `architecture.md`, `swarm.md`, `jobs.md`)
 - Removed step summary toggle - the compact step summary always prints, `verbosity.steps` is gone, and `verbosity.tools=off` alone selects the compact view. Docs (`config.md`, `tools.md`)
 - Changed step summary glyph - step summary lines use `~` instead of `=`, for example `~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`. Docs (`config.md`, `tools.md`)
 - Fixed history parts - `/history --parts` expands every part, including user prompts, thinking, tool calls, commands, system notes, and assistant answers, works without `--calls`, and `--full` removes the 4000-character part cap. `/print all` is documented as the full transcript. Docs (`session.md`, `commands.md`)

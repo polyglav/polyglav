@@ -112,18 +112,17 @@ DEFAULT_CONFIG = {
 VERBOSITY_SCOPES = ('thinking', 'output', 'status', 'tools', 'footer')
 VERBOSITY_VALUES = {
     'thinking': ('off', 'assistant', 'agent', 'all'),
-    'output': ('off', 'assistant', 'agent', 'all'),
+    'output': ('off', 'on'),
     'status': ('off', 'on'),
     'tools': ('off', 'summary', 'full'),
     'footer': ('off', 'summary', 'full'),
 }
-VERBOSITY_LEVELS = ('off', 'assistant', 'agent', 'all', 'summary', 'full', 'on')
 VERBOSITY_PRESETS = {
     'quiet': {'thinking': 'off', 'output': 'off', 'status': 'off',
               'tools': 'off', 'footer': 'summary'},
-    'normal': {'thinking': 'off', 'output': 'agent', 'status': 'on',
+    'normal': {'thinking': 'off', 'output': 'off', 'status': 'on',
                'tools': 'off', 'footer': 'summary'},
-    'verbose': {'thinking': 'all', 'output': 'all', 'status': 'on',
+    'verbose': {'thinking': 'all', 'output': 'on', 'status': 'on',
                 'tools': 'full', 'footer': 'full'},
 }
 
@@ -142,8 +141,8 @@ def verbosity_level(config, scope: str) -> str:
         return 'off'
     if name == 'thinking' and value == 'full':
         return 'all'
-    if name == 'output' and value in ('summary', 'full'):
-        return 'assistant' if value == 'summary' else 'all'
+    if name == 'output' and value != 'inherit':
+        return 'off'
     preset = str(config.get('verbosity', 'normal') or 'normal').strip().lower()
     return VERBOSITY_PRESETS.get(preset, VERBOSITY_PRESETS['normal'])[name]
 
@@ -204,7 +203,7 @@ CONFIG_VALUE_INLINE = 40
 CONFIG_CHOICES = {
     'verbosity': ('quiet', 'normal', 'verbose'),
     'verbosity.thinking': ('off', 'assistant', 'agent', 'all', 'inherit'),
-    'verbosity.output': ('off', 'assistant', 'agent', 'all', 'inherit'),
+    'verbosity.output': ('off', 'on', 'inherit'),
     'verbosity.status': ('off', 'on', 'inherit'),
     'verbosity.tools': ('off', 'summary', 'full', 'inherit'),
     'verbosity.footer': ('off', 'summary', 'full', 'inherit'),

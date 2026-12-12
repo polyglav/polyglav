@@ -18,12 +18,12 @@ class TestVerbosityResolution(unittest.TestCase):
         self.assertEqual(verbosity_level(quiet, 'tools'), 'off')
         normal = {'verbosity': 'normal'}
         self.assertEqual(verbosity_level(normal, 'thinking'), 'off')
-        self.assertEqual(verbosity_level(normal, 'output'), 'agent')
+        self.assertEqual(verbosity_level(normal, 'output'), 'off')
         self.assertEqual(verbosity_level(normal, 'status'), 'on')
         self.assertEqual(verbosity_level(normal, 'tools'), 'off')
         verbose = {'verbosity': 'verbose'}
         self.assertEqual(verbosity_level(verbose, 'thinking'), 'all')
-        self.assertEqual(verbosity_level(verbose, 'output'), 'all')
+        self.assertEqual(verbosity_level(verbose, 'output'), 'on')
         self.assertEqual(verbosity_level(verbose, 'tools'), 'full')
         self.assertEqual(verbosity_level(verbose, 'footer'), 'full')
 
@@ -106,17 +106,26 @@ class TestVerbosityRendering(unittest.TestCase):
         self.chat.config.set('verbosity.output', 'off')
         self.assertNotIn('Draft', self._capture(
             lambda: self.ui.sub_result('[call writer] Draft', role='writer')))
-        self.chat.config.set('verbosity.output', 'assistant')
-        self.assertNotIn('Draft', self._capture(
-            lambda: self.ui.sub_result('[call writer] Draft', role='writer')))
-        self.chat.config.set('verbosity.output', 'agent')
-        self.assertIn('Draft', self._capture(
-            lambda: self.ui.sub_result('[call writer] Draft', role='writer')))
         self.assertNotIn('Draft', self._capture(
             lambda: self.ui.sub_result('[delegate] Draft', role='')))
-        self.chat.config.set('verbosity.output', 'all')
+        self.chat.config.set('verbosity.output', 'on')
+        self.assertIn('Draft', self._capture(
+            lambda: self.ui.sub_result('[call writer] Draft', role='writer')))
         self.assertIn('Draft', self._capture(
             lambda: self.ui.sub_result('[delegate] Draft', role='')))
+
+    def test_legacy_output_values_fall_back_to_off(self):
+        for value in ('assistant', 'agent', 'all', 'summary', 'full',
+                      'nonsense'):
+            self.assertEqual(
+                verbosity_level({'verbosity.output': value}, 'output'),
+                'off')
+        self.assertEqual(
+            verbosity_level({'verbosity.output': 'on'}, 'output'), 'on')
+        self.assertEqual(
+            verbosity_level({'verbosity': 'verbose'}, 'output'), 'on')
+        self.assertEqual(
+            verbosity_level({'verbosity': 'normal'}, 'output'), 'off')
 
     def test_status_lines_show_regardless_of_output(self):
         self.chat.config.set('verbosity.output', 'off')

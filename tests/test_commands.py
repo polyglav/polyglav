@@ -956,16 +956,16 @@ class TestThinkingCommand(unittest.TestCase):
         output = self._dispatch('/verbosity')
         self.assertIn('thinking', output)
         self.assertIn('output', output)
-        self.assertIn('agent', output)
-        self.assertIn('off|assistant|agent|all', output)
+        self.assertIn('output', output)
+        self.assertIn('off|on', output)
 
     def test_verbosity_sets_scope(self):
         output = self._dispatch('/verbosity thinking assistant')
         self.assertIn('@ Verbosity thinking: assistant', output)
         self.assertEqual(self.chat.config.get('verbosity.thinking'), 'assistant')
-        output = self._dispatch('/verbosity output all')
-        self.assertIn('@ Verbosity output: all', output)
-        self.assertEqual(self.chat.config.get('verbosity.output'), 'all')
+        output = self._dispatch('/verbosity output on')
+        self.assertIn('@ Verbosity output: on', output)
+        self.assertEqual(self.chat.config.get('verbosity.output'), 'on')
 
     def test_verbosity_invalid_value(self):
         output = self._dispatch('/verbosity thinking sometimes')
@@ -976,7 +976,7 @@ class TestThinkingCommand(unittest.TestCase):
         self.assertIn('@ Verbosity: verbose', output)
         from polyglav.config import verbosity_level
         self.assertEqual(verbosity_level(self.chat.config, 'thinking'), 'all')
-        self.assertEqual(verbosity_level(self.chat.config, 'output'), 'all')
+        self.assertEqual(verbosity_level(self.chat.config, 'output'), 'on')
 
 
 class TestModeCommand(unittest.TestCase):

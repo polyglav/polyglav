@@ -15,6 +15,7 @@ from .commands.builtins import register_builtins
 from .plugins.manager import PluginManager
 from .ui import NullUI, StatusMetrics, format_tokens, glyph, glyph_map
 from . import tool_log
+from .steps import count_tool_calls
 
 
 @dataclass
@@ -92,6 +93,15 @@ def _sub_session_name(parent: str, sessions_dir: Path) -> str:
 
 def _stamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
+
+
+def _task_label(task: str, limit: int = 40) -> str:
+    text = ' '.join(str(task or '').split())
+    if not text:
+        return 'sibling'
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + '...'
 
 
 class Engine:
@@ -742,8 +752,9 @@ class Engine:
             self.runs.reactivate(run.id)
         if ctx == 'compact':
             sub.compact_session()
-        label = getattr(self, '_stage_label', '') or (role_name or 'sibling')
-        name = getattr(self, '_stage_name', '') or (role_name or 'sibling')
+        default_label = role_name or _task_label(task)
+        label = getattr(self, '_stage_label', '') or default_label
+        name = getattr(self, '_stage_name', '') or default_label
         verb = 'Call' if role_name else 'Delegate'
         is_sub = getattr(self.ui, 'is_sub_run', False)
         parent_ui = self.ui.parent if is_sub else self.ui
@@ -762,6 +773,7 @@ class Engine:
             raise
         ok = result.status in ('ok', 'truncated')
         result.streamed = bool(getattr(sub.ui, 'streamed', False))
+        self._report_sub_summary(result)
         self.ui.status_end(self._run_stats(result), ok=ok)
         self._last_sub_session = result.session
         status = 'done' if result.status in ('ok', 'truncated') else 'error'
@@ -777,6 +789,20 @@ class Engine:
         metrics = getattr(self, '_stream_metrics', None)
         if metrics is not None:
             metrics.add(text)
+
+    def _report_sub_summary(self, result: TurnResult) -> None:
+        if verbosity_level(self.config, 'tools') == 'off':
+            return
+        counts = count_tool_calls(getattr(result, 'tool_calls', None))
+        if not any(counts.values()):
+            return
+        usage = getattr(result, 'usage', None) or {}
+        total = usage.get('total_tokens')
+        if not isinstance(total, int) or total <= 0:
+            total = ((usage.get('prompt_tokens') or 0)
+                     + (usage.get('completion_tokens') or 0))
+        duration = float(getattr(result, 'duration', 0.0) or 0.0)
+        self.ui.summary_line(counts, duration, total)
 
     def _run_stats(self, result: TurnResult) -> str:
         if verbosity_level(self.config, 'status') != 'on':

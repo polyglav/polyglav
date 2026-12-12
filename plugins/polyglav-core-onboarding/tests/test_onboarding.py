@@ -176,7 +176,7 @@ class TestOnboarding(unittest.TestCase):
         self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
         self.assertTrue(self.config.get('output_log'))
         self.assertEqual(self.config.get('verbosity.thinking'), 'off')
-        self.assertEqual(self.config.get('verbosity.output'), 'agent')
+        self.assertEqual(self.config.get('verbosity.output'), 'off')
         self.assertEqual(self.config.get('verbosity.tools'), 'full')
         self.assertEqual(self.config.get('verbosity.status'), 'on')
         self.assertIn('widget assistant', self.config.get('system_prompt'))
@@ -197,14 +197,14 @@ class TestOnboarding(unittest.TestCase):
             plugin.PROMPT_PURPOSE: '',
             plugin.PROMPT_PERSONA: '',
             plugin.PROMPT_REASONING: 'agent',
-            plugin.PROMPT_OUTPUT_SCOPE: 'all',
+            plugin.PROMPT_OUTPUT_SCOPE: 'on',
             plugin.PROMPT_TOOL_STATS: 'y',
             plugin.PROMPT_STATUS: 'n',
             plugin.PROMPT_OUTPUT: 'n',
         })
         self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
         self.assertEqual(self.config.get('verbosity.thinking'), 'agent')
-        self.assertEqual(self.config.get('verbosity.output'), 'all')
+        self.assertEqual(self.config.get('verbosity.output'), 'on')
         self.assertEqual(self.config.get('verbosity.tools'), 'full')
         self.assertEqual(self.config.get('verbosity.status'), 'off')
 

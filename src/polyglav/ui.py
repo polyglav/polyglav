@@ -6,6 +6,7 @@ import threading
 import time
 
 from .config import verbosity_level
+from .steps import render_steps
 
 
 SPINNER_FRAMES = ('⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏')
@@ -452,6 +453,9 @@ class NullUI:
     def worked(self, name, note='', ok=True):
         pass
 
+    def summary_line(self, counts, duration=0.0, tokens=0):
+        pass
+
     def output_visible(self, role=''):
         return False
 
@@ -576,6 +580,18 @@ class HeadlessUI:
             if note:
                 body += f' {note}'
             sys.stderr.write(body + '\n')
+
+    def summary_line(self, counts, duration=0.0, tokens=0):
+        if not self.verbose:
+            return
+        text = render_steps(counts)
+        if not text:
+            return
+        if tokens:
+            stats = f'({duration:.1f}s, {format_tokens(tokens)} tokens)'
+        else:
+            stats = f'({duration:.1f}s)'
+        sys.stderr.write(f'~ {text} {stats}\n')
 
     def output_visible(self, role=''):
         return bool(self.verbose)

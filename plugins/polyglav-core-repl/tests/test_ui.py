@@ -59,7 +59,7 @@ class TestGlyphActivityLines(unittest.TestCase):
         self.assertIn('status=draft', value)
 
     def test_core_verdict_lines_are_hidden(self):
-        self.chat.config.set('verbosity.output', 'all')
+        self.chat.config.set('verbosity.output', 'on')
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.sub_result('VERDICT: PASS\nok', role='writer')

@@ -14,7 +14,7 @@ PROMPT_PURPOSE = 'What is this project for? '
 PROMPT_PERSONA = 'How should the assistant introduce itself and work? '
 PROMPT_OUTPUT = 'Create a file with everything printed to the terminal? [Y/n] '
 PROMPT_REASONING = 'Reasoning (off/assistant/agent/all) [off]: '
-PROMPT_OUTPUT_SCOPE = 'Sub-run output (off/assistant/agent/all) [agent]: '
+PROMPT_OUTPUT_SCOPE = 'Sub-run output (off/on) [off]: '
 PROMPT_TOOL_STATS = 'Show tool time and tokens? [Y/n] '
 PROMPT_STATUS = 'Show live time and approximate tokens? [Y/n] '
 PROMPT_PROVIDER = 'Provider [{default}]: '
@@ -312,10 +312,10 @@ def run(chat, force: bool = False, ask=input, secret=getpass.getpass) -> bool:
     if reasoning not in ('off', 'assistant', 'agent', 'all'):
         _warn(chat, f'Unknown reasoning scope "{reasoning}", keeping off.')
         reasoning = 'off'
-    output_scope = _ask(ask, PROMPT_OUTPUT_SCOPE, 'agent').lower()
-    if output_scope not in ('off', 'assistant', 'agent', 'all'):
-        _warn(chat, f'Unknown output scope "{output_scope}", keeping agent.')
-        output_scope = 'agent'
+    output_scope = _ask(ask, PROMPT_OUTPUT_SCOPE, 'off').lower()
+    if output_scope not in ('off', 'on'):
+        _warn(chat, f'Unknown output scope "{output_scope}", keeping off.')
+        output_scope = 'off'
     tool_stats = _ask(ask, PROMPT_TOOL_STATS, 'y').lower().startswith('y')
     live_status = _ask(ask, PROMPT_STATUS, 'y').lower().startswith('y')
     output = _ask(ask, PROMPT_OUTPUT, 'y')

@@ -112,7 +112,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `tools.deny`                | `[]`                   | Name-level deny list (takes precedence over allow)                     |
 | `verbosity`                 | `"normal"`             | Display preset: `quiet`, `normal`, or `verbose`                         |
 | `verbosity.footer`          | `"inherit"`            | Footer detail: `off`, `summary`, `full`, or `inherit`                   |
-| `verbosity.output`          | `"inherit"`            | Sub-run output scope: `off`, `assistant`, `agent`, `all`, or `inherit`. Default `agent` |
+| `verbosity.output`          | `"inherit"`            | Sub-run text: `off`, `on`, or `inherit`. Default `off`                 |
 | `verbosity.status`          | `"inherit"`            | Live status time and approximate tokens: `off`, `on`, or `inherit`      |
 | `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `assistant`, `agent`, `all`, or `inherit`. `off` hides the text but keeps the `✓ Thought` marker |
 | `verbosity.tools`           | `"inherit"`            | Tool detail: `off`, `summary`, `full`, or `inherit`. Default `off`      |
@@ -126,7 +126,7 @@ The reasoning scopes are:
 - `agent` - the assistant plus every role-bearing sub-run at any depth. Role-less `delegate` siblings are excluded.
 - `all` - the assistant plus every sub-run, including role-less siblings.
 
-The output scopes are `off`, `assistant`, `agent`, and `all` with the same role rules. `off` hides sub-run output but the run's final status line and footer still print.
+`verbosity.output` controls sub-run text. `off` hides the streamed text, thinking, and result echo, but the sub-run still shows its activity line and step summary. `on` streams the text and echoes the result. Both cover roles and role-less `delegate` siblings alike, and any legacy value falls back to `off`.
 
 `verbosity.status` controls the live elapsed time and approximate token count on sub-run lines. `verbosity.tools` controls per-call detail: `off` shows no individual call lines, `summary` shows one line per call, and `full` adds parameters and result bodies. The REPL always prints the compact step summary. With `tools=off` it prints one summary line per run of non-call steps, for example `~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)`, and each Call, Delegate, and question breaks the summary into a new segment. The final footer uses the same parentheses, for example `✓ Done (1484.1s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, defaults, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
 

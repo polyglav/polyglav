@@ -4,7 +4,8 @@ import threading
 import time
 
 from polyglav.config import verbosity_level
-from polyglav.steps import StepCounts, bucket_for_tool, is_separator
+from polyglav.steps import (StepCounts, bucket_for_tool, is_separator,
+                            render_steps)
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
     YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_tokens,
@@ -84,6 +85,19 @@ class ReplUI:
         frame.tokens = 0
         frame.started = time.monotonic()
 
+    def summary_line(self, counts, duration: float = 0.0, tokens: int = 0,
+                     prefix: str = '') -> None:
+        text = render_steps(counts)
+        if not text:
+            return
+        self._stop_spinner()
+        self.flush()
+        self._ensure_newline()
+        self._emit(
+            f'{prefix}{self._summary_glyph()} {text} '
+            f'{self._step_stats(duration, tokens)}', DIM)
+        self.content_newline = True
+
     def _write(self, text, ansi=''):
         self._stop_spinner()
         if ansi:
@@ -146,12 +160,7 @@ class ReplUI:
             sub_run=bool(getattr(self._loop, '_sub_run', False)))
 
     def output_visible(self, role: str = '') -> bool:
-        scope = verbosity_level(self._loop.config, 'output')
-        if scope == 'all':
-            return True
-        if scope == 'agent':
-            return bool(role)
-        return False
+        return verbosity_level(self._loop.config, 'output') == 'on'
 
     def _output_visible(self, role: str = '') -> bool:
         return self.output_visible(role)
@@ -496,7 +505,7 @@ class ReplUI:
     def sub_result(self, text, role: str = ''):
         if self._compact_mode():
             return
-        if not self._output_visible(role):
+        if not self._output_visible():
             return
         lines = []
         first = ''
@@ -740,8 +749,6 @@ class SubRunUI:
         self.parent.content_newline = text.endswith('\n')
 
     def _line(self, text: str, ansi: str = DIM) -> None:
-        if not self._enabled():
-            return
         self.parent.flush()
         self._begin()
         self.parent._emit(self._prefix + text, ansi)
@@ -782,32 +789,33 @@ class SubRunUI:
         if self._compact():
             self.parent.worked(name, note, ok=ok)
             return
-        if self._enabled():
-            self.parent.worked(self._prefix + str(name), note, ok=ok)
+        self.parent.worked(self._prefix + str(name), note, ok=ok)
+
+    def summary_line(self, counts, duration=0.0, tokens=0):
+        self.parent.summary_line(counts, duration, tokens,
+                                 prefix=self._prefix)
 
     def output_visible(self, role=''):
         return self.parent.output_visible(role)
 
     def sub_result(self, text, role=''):
-        if self.parent.output_visible(role):
+        if self.parent.output_visible():
             self.parent.sub_result(text, role=role)
 
     def warning(self, msg):
         if self._compact():
             self.parent.warning(msg)
             return
-        if self._enabled():
-            self._line(f'{glyph(self._loop.config, "warning", "!")} {msg}',
-                       YELLOW)
+        self._line(f'{glyph(self._loop.config, "warning", "!")} {msg}',
+                   YELLOW)
 
     def error(self, code, msg):
         if self._compact():
             self.parent.error(code, msg)
             return
-        if self._enabled():
-            mark = glyph(self._loop.config, 'error', '✗')
-            text = f'{mark} [{code}] {msg}' if code else f'{mark} {msg}'
-            self._line(text, RED)
+        mark = glyph(self._loop.config, 'error', '✗')
+        text = f'{mark} [{code}] {msg}' if code else f'{mark} {msg}'
+        self._line(text, RED)
 
     def tool_call_progress(self, name, chars):
         self.parent.tool_call_progress(name, chars)
@@ -832,11 +840,10 @@ class SubRunUI:
         self.parent.tool_error_result(output)
 
     def tool_note(self, output):
-        if self._enabled() or self._compact():
-            self.parent.tool_note(output)
+        self.parent.tool_note(output)
 
     def tool_result(self, output):
-        if not self._enabled() or self._compact():
+        if self._compact():
             return
         level = verbosity_level(self._loop.config, 'tools')
         if level == 'full':
@@ -846,8 +853,7 @@ class SubRunUI:
             self.parent._tool_output_hint()
 
     def tool_refine(self, old, new):
-        if self._enabled():
-            self.parent.tool_refine(old, new)
+        self.parent.tool_refine(old, new)
 
     def footer(self, duration, counts, note=''):
         pass
@@ -865,8 +871,7 @@ class SubRunUI:
         if self._compact():
             self.parent.info(msg)
             return
-        if self._enabled():
-            self._line(str(msg), DIM)
+        self._line(str(msg), DIM)
 
     def confirm(self, name, label):
         return False
