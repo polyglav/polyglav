@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 
-STEP_ORDER = ('commands', 'edits', 'reads', 'searches', 'tools')
+STEP_ORDER = ('commands', 'edits', 'reads', 'searches', 'tools',
+              'thoughts')
 
 STEP_FORMS = {
     'commands': ('command', 'commands'),
@@ -9,6 +10,7 @@ STEP_FORMS = {
     'reads': ('read', 'reads'),
     'searches': ('search', 'searches'),
     'tools': ('tool', 'tools'),
+    'thoughts': ('thought', 'thoughts'),
 }
 
 CATEGORY_STEPS = {
@@ -110,6 +112,9 @@ class StepCounts:
     def empty(self) -> bool:
         return not any(self.counts.values())
 
+    def thought(self) -> None:
+        self.counts['thoughts'] = self.counts.get('thoughts', 0) + 1
+
     def reset(self) -> None:
         for key in STEP_ORDER:
             self.counts[key] = 0
@@ -118,6 +123,9 @@ class StepCounts:
 def summarize_parts(parts: list[dict] | None) -> dict:
     counts = StepCounts()
     for part in parts or []:
+        if part.get('type') == 'thinking':
+            counts.thought()
+            continue
         if part.get('type') != 'tool':
             continue
         category = category_for_part(part)

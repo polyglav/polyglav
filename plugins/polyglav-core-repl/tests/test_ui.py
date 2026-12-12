@@ -159,7 +159,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIsNotNone(self.chat._ui._spinner_thread)
         self.assertTrue(self.chat._ui._spinner_thread.is_alive())
 
-    def test_thinking_end_stops_spinner_and_prints_thought(self):
+    def test_thinking_end_stops_spinner(self):
         self.chat.config.set('verbosity.thinking', 'assistant')
         self.chat._ui.thinking_begin()
         thread = self.chat._ui._spinner_thread
@@ -170,7 +170,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIsNone(self.chat._ui._spinner_thread)
         value = out.getvalue()
         self.assertIn('\0338\r\033[J', value)
-        self.assertIn('✓ Thought 2s', value)
+        self.assertNotIn('Thought', value)
 
     def test_thinking_end_without_spinner_is_clean(self):
         self.chat.config.set('verbosity.thinking', 'assistant')
@@ -178,7 +178,7 @@ class TestThinkingSpinner(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(1.0)
         self.assertIsNone(self.chat._ui._spinner_thread)
-        self.assertIn('✓ Thought 1s', out.getvalue())
+        self.assertNotIn('Thought', out.getvalue())
 
     def test_status_begin_and_end_use_label(self):
         out = io.StringIO()
@@ -350,21 +350,12 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertEqual(self.chat._run_stats(TurnResult(duration=1.0)),
                          '(1s)')
 
-    def test_thinking_end_streamed_prints_thought_duration(self):
+    def test_thinking_end_does_not_print_marker(self):
         self.chat.config.set('verbosity.thinking', 'all')
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(2.5)
-        value = out.getvalue()
-        self.assertIn('✓ Thought 2s', value)
-        self.assertNotIn('+ Thought', value)
-
-    def test_thinking_end_shows_thought_duration_when_off(self):
-        self.chat.config.set('verbosity.thinking', 'off')
-        out = io.StringIO()
-        with patch('sys.stdout', new=out):
-            self.chat._ui.thinking_end(1.0)
-        self.assertIn('✓ Thought 1s', out.getvalue())
+        self.assertNotIn('Thought', out.getvalue())
 
 
 class TestEphemeralUI(unittest.TestCase):
@@ -867,17 +858,18 @@ class TestReplColors(unittest.TestCase):
         value = self._capture(lambda: self.ui.thinking('reason'))
         self.assertIn(DIM, value)
 
-    def test_thought_summary_dim(self):
-        self.chat.config.set('verbosity.thinking', 'assistant')
-        value = self._capture(lambda: self.ui.thinking_end(2.5))
-        self.assertIn(DIM, value)
-        self.assertIn('✓ Thought 2s', value)
+    def test_thought_counted_in_summary(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
 
-    def test_hidden_thought_dim(self):
-        self.chat.config.set('verbosity.thinking', 'assistant')
-        value = self._capture(lambda: self.ui.thinking_end(2.5))
-        self.assertIn(DIM, value)
-        self.assertIn('✓ Thought 2s', value)
+        def run():
+            self.ui.turn_begin()
+            self.ui.thinking_begin()
+            self.ui.thinking_end(1.0)
+            self.ui.footer(1.0, {'total': 42})
+        value = self._capture(run)
+        self.assertIn('1 thought', value)
+        self.assertIn('✓ Done (1s, 42 tokens)', value)
 
     def test_status_line_starts_on_new_line_after_text(self):
         def run():

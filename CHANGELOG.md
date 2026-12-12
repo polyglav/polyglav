@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Added thought counts to summaries - thinking segments are counted in the live line and step summary, for example `1 command, 10 thoughts`, and the `✓ Thought` marker is gone so hidden reasoning no longer expands the transcript. Docs (`config.md`, `commands.md`)
 - Changed footer status - a paused turn ends with `… Interrupted` instead of `✓ Done`, and error, truncated, and empty turns use their own marks. Docs (`config.md`)
 - Changed duration formatting - durations render as `3s`, `2m 3s`, or `1h 2m 3s` without fractional seconds across the live line, summaries, footer, history, and teams. Docs (`config.md`, `tools.md`)
 - Changed live step counts - the spinner shows the accumulating step summary at every tool detail level, for example `1 command, 2 edits`, and each stage ends with its `~` summary without repeating the duration and tokens on the outcome line. Docs (`config.md`, `tools.md`)

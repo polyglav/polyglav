@@ -74,21 +74,21 @@ class TestVerbosityRendering(unittest.TestCase):
             self.ui.thinking_begin(), self.ui.thinking('secret'),
             self.ui.thinking_end(1.0)))
 
-    def test_thinking_off_shows_marker_without_text(self):
+    def test_thinking_off_hides_text(self):
         value = self._thinking('off')
         self.assertNotIn('secret', value)
-        self.assertIn('✓ Thought 1s', value)
+        self.assertNotIn('Thought', value)
 
     def test_thinking_assistant(self):
         value = self._thinking('assistant')
         self.assertIn('secret', value)
-        self.assertIn('✓ Thought 1s', value)
+        self.assertNotIn('Thought', value)
 
     def test_thinking_agent_and_all_include_root(self):
         for scope in ('agent', 'all'):
             value = self._thinking(scope)
             self.assertIn('secret', value)
-            self.assertIn('✓ Thought 1s', value)
+            self.assertNotIn('Thought', value)
 
     def test_thinking_scope_for_role_subrun(self):
         self.ui._loop.role = 'writer'

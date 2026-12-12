@@ -76,7 +76,8 @@ class TestReplOutput(unittest.TestCase):
             self.ui.thinking_end(1.0)
 
         value = self._capture(run)
-        self.assertIn('✓ Thought 1s', value)
+        self.assertIn('reason', value)
+        self.assertNotIn('Thought', value)
         self.assertIn(DIM, value)
         value = self._capture(
             lambda: self.ui.footer(1.0, {'total': 42}))

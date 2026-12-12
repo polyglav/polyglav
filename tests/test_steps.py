@@ -24,6 +24,21 @@ class TestSteps(unittest.TestCase):
             render_steps(counts),
             '1 command, 1 edit, 3 reads, 2 tools')
 
+    def test_thoughts_render_last(self):
+        counts = {'commands': 1, 'thoughts': 10}
+        self.assertEqual(render_steps(counts), '1 command, 10 thoughts')
+        counts = {'thoughts': 1}
+        self.assertEqual(render_steps(counts), '1 thought')
+
+    def test_summarize_parts_counts_thoughts(self):
+        parts = [
+            {'type': 'thinking', 'text': 'a'},
+            {'type': 'thinking', 'text': 'b'},
+            {'type': 'tool', 'category': 'read'},
+        ]
+        self.assertEqual(
+            summarize_parts(parts), {'thoughts': 2, 'reads': 1})
+
     def test_step_counts_merge(self):
         first = StepCounts()
         first.add('exec')

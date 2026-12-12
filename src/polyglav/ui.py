@@ -421,10 +421,6 @@ def reasoning_visible(config, role: str = '', sub_run: bool = False) -> bool:
     return False
 
 
-def thought_marker_visible(config) -> bool:
-    return True
-
-
 class StatusMetrics:
     def __init__(self):
         self.started = time.monotonic()

@@ -9,7 +9,7 @@ from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
     YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_duration,
     format_tokens,
-    glyph, glyph_map, reasoning_visible, thought_marker_visible,
+    glyph, glyph_map, reasoning_visible,
     render_markdown, _hidden_input, _key_input, _select_option, _timed_input,
     is_internal_verdict_line,
 )
@@ -154,11 +154,6 @@ class ReplUI:
         return self.output_visible(role)
 
     def thinking_begin(self):
-        if self._compact_mode():
-            self._start_spinner('Thinking')
-            return
-        if not thought_marker_visible(self._loop.config):
-            return
         self.flush()
         self._ensure_newline()
         self._thinking_streamed = False
@@ -386,24 +381,13 @@ class ReplUI:
         self.content_newline = text.endswith('\n')
 
     def thinking_end(self, duration):
-        if self._compact_mode():
-            self._stop_spinner()
-            if thought_marker_visible(self._loop.config):
-                self.flush()
-                self._ensure_newline()
-                mark = glyph(self._loop.config, 'done', '✓')
-                indent = self._frame_indent()
-                self._emit(f'{indent}{mark} Thought {format_duration(duration)}', DIM)
-                self.content_newline = True
-            return
-        if not thought_marker_visible(self._loop.config):
-            return
-        self.flush()
+        self.thought()
         self._stop_spinner()
-        self._ensure_newline()
-        mark = glyph(self._loop.config, 'done', '✓')
-        self._emit(f'{mark} Thought {format_duration(duration)}', DIM)
-        self.content_newline = True
+
+    def thought(self):
+        if self._step_frames:
+            self._step_frames[-1].counts.thought()
+        self._turn_steps.thought()
 
     def warning(self, msg):
         indent = ''
@@ -805,12 +789,9 @@ class SubRunUI:
             self.parent._start_spinner('Thinking')
 
     def thinking_end(self, duration):
+        self.parent.thought()
         if self._compact():
             self.parent._stop_spinner()
-            return
-        if self._enabled() and thought_marker_visible(self._loop.config):
-            mark = glyph(self._loop.config, 'done', '✓')
-            self._line(f'{mark} Thought {format_duration(duration)}', DIM)
 
     def request_begin(self, label='Waiting'):
         self.parent.request_begin(label)

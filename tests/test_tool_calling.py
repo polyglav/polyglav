@@ -144,9 +144,10 @@ class TestToolCalling(unittest.TestCase):
         with patch('sys.stdout', new=buf):
             self.chat._agent_loop()
         out = buf.getvalue()
-        self.assertIn('✓ Thought', out)
         self.assertIn('reasoning...', out)
         self.assertIn('Visible', out)
+        self.assertIn('1 thought', out)
+        self.assertNotIn('✓ Thought', out)
 
     def test_hidden_thinking_is_quiet(self):
         self.chat.config.data['verbosity.thinking'] = 'off'
@@ -160,9 +161,9 @@ class TestToolCalling(unittest.TestCase):
             self.chat._agent_loop()
         out = buf.getvalue()
         self.assertNotIn('secret reasoning', out)
-        self.assertIn('✓ Thought', out)
         self.assertIn('Visible', out)
-        self.assertIn('Visible', out)
+        self.assertIn('1 thought', out)
+        self.assertNotIn('✓ Thought', out)
 
 
 if __name__ == '__main__':

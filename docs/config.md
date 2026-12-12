@@ -114,13 +114,13 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `verbosity.footer`          | `"inherit"`            | Footer detail: `off`, `summary`, `full`, or `inherit`                   |
 | `verbosity.output`          | `"inherit"`            | Sub-run text: `off`, `on`, or `inherit`. Default `off`                 |
 | `verbosity.status`          | `"inherit"`            | Live status time and approximate tokens: `off`, `on`, or `inherit`      |
-| `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `assistant`, `agent`, `all`, or `inherit`. `off` hides the text but keeps the `✓ Thought` marker |
+| `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `assistant`, `agent`, `all`, or `inherit`. `off` hides the text and counts each thought in the step summary |
 | `verbosity.tools`           | `"inherit"`            | Tool detail: `off`, `summary`, `full`, or `inherit`. Default `off`      |
 | `word_streaming`            | `true`                 | Buffer REPL output to word boundaries so words render fully formed (no mid-word pauses). `false` streams character-by-character |
 
 The reasoning scopes are:
 
-- `off` - the reasoning text is hidden and the `✓ Thought <duration>` marker still prints. This is the normal default, and `summary` is accepted as an alias.
+- `off` - the reasoning text is hidden and each thought is counted in the step summary, for example `1 command, 10 thoughts`. This is the normal default, and `summary` is accepted as an alias.
 - `assistant` - the top-level assistant only.
 - `agent` - the assistant plus every role-bearing sub-run at any depth. Role-less `delegate` siblings are excluded.
 - `all` - the assistant plus every sub-run, including role-less siblings.
