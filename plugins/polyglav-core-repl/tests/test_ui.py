@@ -904,7 +904,7 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_end('file_read', 'read', 120, True)
             self.ui.footer(1.2, {'total': 246})
         value = self._capture(run)
-        self.assertIn('= 1 command, 1 edit, 1 read (', value)
+        self.assertIn('~ 1 command, 1 edit, 1 read (', value)
         self.assertIn('246 tokens', value)
         self.assertIn('✓ Done (1.2s, 246 tokens)', value)
         self.assertNotIn('$ Shell', value)
@@ -935,11 +935,11 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_end('file_read', 'read', 30, True)
             self.ui.footer(3.0, {'total': 60})
         value = self._capture(run)
-        self.assertIn('= 1 command (', value)
+        self.assertIn('~ 1 command (', value)
         self.assertIn('↳ Call writer', value)
-        self.assertIn('  = 1 edit (', value)
+        self.assertIn('  ~ 1 edit (', value)
         self.assertIn('✓ Worked: writer (2.0s, 20 tokens)', value)
-        self.assertIn('= 1 read (', value)
+        self.assertIn('~ 1 read (', value)
         self.assertIn('✓ Done (3.0s, 60 tokens)', value)
 
     def test_answer_flushes_summary_before_text(self):
@@ -949,10 +949,10 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_end('run_command', 'exec', 10, True)
             self.ui.token('answer text ')
         value = self._capture(run)
-        self.assertLess(value.index('= 1 command'), value.index('answer text'))
+        self.assertLess(value.index('~ 1 command'), value.index('answer text'))
 
-    def test_summary_glyph_is_equals(self):
-        self.assertEqual(self.ui._summary_glyph(), '=')
+    def test_summary_glyph_is_tilde(self):
+        self.assertEqual(self.ui._summary_glyph(), '~')
 
 
 if __name__ == '__main__':

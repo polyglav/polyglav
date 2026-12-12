@@ -24,7 +24,7 @@ ASCII_GLYPHS = {
     'return': '<',
     'warning': '!',
     'question': '?',
-    'summary': '=',
+    'summary': '~',
     'default': '*',
     'spinner': '|/-\\',
 }

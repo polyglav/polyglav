@@ -137,10 +137,10 @@ class TestHistoryCommand(unittest.TestCase):
     def test_calls_compact_tree(self):
         self._call_session()
         out = self._dispatch('/history 1 --calls')
-        self.assertIn('= 1 command, 1 read', out)
+        self.assertIn('~ 1 command, 1 read', out)
         self.assertIn('↳ Call researcher', out)
         self.assertIn('sub_child [researcher]', out)
-        self.assertIn('= 1 search', out)
+        self.assertIn('~ 1 search', out)
         self.assertIn('/print <n>.<part>', out)
 
     def test_calls_parts_tree(self):
@@ -160,7 +160,7 @@ class TestHistoryCommand(unittest.TestCase):
     def test_calls_sub_target(self):
         self._call_session()
         out = self._dispatch('/history sub:sub_child --calls')
-        self.assertIn('= 1 search', out)
+        self.assertIn('~ 1 search', out)
         self.assertIn('sub work', out)
 
     def test_parts_include_user_and_assistant(self):

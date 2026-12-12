@@ -58,7 +58,7 @@ class ReplUI:
                        if self._step_frames else 0)
 
     def _summary_glyph(self) -> str:
-        return glyph(self._loop.config, 'summary', '=')
+        return glyph(self._loop.config, 'summary', '~')
 
     def _step_stats(self, duration: float, tokens: int) -> str:
         if tokens:

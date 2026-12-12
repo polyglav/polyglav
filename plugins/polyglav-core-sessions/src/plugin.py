@@ -336,7 +336,7 @@ def _segment_stats(parts):
     return duration, tokens
 
 
-def _summary_line(counts, duration, tokens, indent=''):
+def _summary_line(counts, duration, tokens, indent='', mark='~'):
     text = render_steps(counts)
     if not text:
         return ''
@@ -344,7 +344,7 @@ def _summary_line(counts, duration, tokens, indent=''):
         stats = f'({duration:.1f}s, {format_tokens(tokens)} tokens)'
     else:
         stats = f'({duration:.1f}s)'
-    return f'{indent}= {text} {stats}'
+    return f'{indent}{mark} {text} {stats}'
 
 
 def _part_label(chat, part):
@@ -444,7 +444,8 @@ def _compact_parts(chat, turn, indent, recurse, seen, thoughts=False):
         if counts.render():
             duration, tokens = _segment_stats(segment)
             lines.append(_summary_line(
-                counts.to_dict(), duration, tokens, indent))
+                counts.to_dict(), duration, tokens, indent,
+                glyph_map(chat.config).get('summary', '~')))
         segment = []
         counts = StepCounts()
 
