@@ -32,7 +32,7 @@ The lead team leads and the support team serves. Each stage is a role with its o
 
 Agents continue one another as the work moves through phases. The assistant does not have the permissions to build a team itself, so it calls the composer. The composer builds the team, starts it, and finishes. A planning agent picks up, creates the task list, and calls a developer. The developer works, and when it reports a task done, the planner can call it again with another one, because the developer still has its session and remembers what it just did.
 
-The user can watch this flow, stay out of it, or inspect it with `/status` and the durable session tree with `/history --tree` and `/print --tree`. Ctrl-C pauses the root turn, a plain prompt steers it with its context, `/continue` resumes it, and `/cancel` closes it. Control never jumps into a live run and the target's session is never disturbed.
+The user can watch this flow, stay out of it, or inspect it with `/status` and the durable session tree with `/history --tree` and `/print --tree`. Ctrl-C pauses the current agent, a plain prompt continues it with its context, `/continue` resumes it, and `/cancel` cancels it and hands back to the caller. Control never jumps into a live run and the target's session is never disturbed.
 
 ### Scheduled maintainer
 

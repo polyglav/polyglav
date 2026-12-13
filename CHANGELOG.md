@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Added current agent handoff - Ctrl-C pauses the deepest active agent, a prompt continues it, its answer is written into the caller's paused tool result and the caller resumes up the stack, and `/cancel` hands back a cancellation mark. Ctrl-C at an `ask` cancels the question instead of the run. Docs (`tools.md`, `architecture.md`, `workflow.md`)
 - Added model speed to status - `/status` reports tokens per second for the last turn, and the footer adds it only at `verbosity.footer=full`. Docs (`config.md`, `commands.md`)
 - Changed history command - `/history <n>` expands into a compact event list with every prompt, thought, call, tool input and output, and answer, while `/print <n>.<m>` reprints one part in full. Removed `--thoughts`, `--calls`, `--parts`, and the `N:M` selector. Docs (`commands.md`, `session.md`)
 - Changed delegate and call lines - the stage line names the target (`↳ Delegate sibling`, `↳ Call <role>`) instead of a trimmed task, `output=on` prints the full task and the final answer as the tool result, and `✓ Worked:` no longer repeats duration and tokens. Docs (`config.md`, `swarm.md`, `jobs.md`)

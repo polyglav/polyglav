@@ -118,6 +118,10 @@ class Engine:
         self._last_summary_usage: dict | None = None
         self._model_limits: dict[str, dict[str, dict]] = {}
         self._ask_ui = ui if getattr(ui, 'interactive', False) else None
+        self._parent_engine = None
+        self._paused_child = None
+        self._last_sub_engine = None
+        self._handoff_session = ''
         self._owns_provider = provider is None
         if plugin_manager is None:
             self._plugin_manager = PluginManager(config)
@@ -739,6 +743,7 @@ class Engine:
             role_name, mode=mode, skills=skills, task=task,
             session_name=session_name, run=run, link_parent=run is None)
         sub._delegate_depth = getattr(self, '_delegate_depth', 0) + 1
+        sub._parent_engine = self
         if run is not None:
             self.runs.reactivate(run.id)
         if ctx == 'compact':
@@ -782,6 +787,7 @@ class Engine:
         if result.session and result.session not in self.current_session.sub_sessions:
             self.current_session.sub_sessions.append(result.session)
             self.session_auto_save()
+        self._last_sub_engine = sub
         self._update_role_memory(role_name, result.session)
         return result
 
@@ -838,6 +844,63 @@ class Engine:
         if turn is not None and turn.get('status') == 'paused':
             return turn
         return None
+
+    def current_agent(self) -> 'Engine':
+        handoff = getattr(self, '_handoff_session', '')
+        if handoff and handoff != self.current_session.session_name:
+            return self
+        engine = self
+        seen = {id(self)}
+        while True:
+            link = getattr(engine, '_paused_child', None)
+            if not link:
+                return engine
+            child = link.get('child')
+            if child is None or child.paused_turn() is None:
+                return engine
+            if id(child) in seen:
+                return engine
+            seen.add(id(child))
+            engine = child
+
+    def settle_agent(self, engine: 'Engine', status: str,
+                     content: str | None) -> None:
+        while getattr(engine, '_parent_engine', None) is not None:
+            if status == 'paused':
+                return
+            parent = engine._parent_engine
+            link = getattr(parent, '_paused_child', None)
+            if not link or link.get('child') is not engine:
+                break
+            part = link.get('part')
+            if isinstance(part, dict):
+                text = (content or '').strip()
+                if not text:
+                    if status == 'cancelled':
+                        text = '[cancelled] Sub-run cancelled by user'
+                    elif status == 'error':
+                        text = '[error] Sub-run failed without a final answer'
+                    else:
+                        text = f'[{status or "done"}] Sub-run finished without a final answer'
+                part['output'] = text
+                part['is_error'] = status == 'error'
+                part.pop('ref', None)
+                part.pop('summary', None)
+                tokens = self._result_tokens(text)
+                part['result_tokens'] = tokens
+                part['bytes'] = len(text.encode('utf-8'))
+                part['lines'] = text.count('\n') + 1
+                part['summary'] = text[:200]
+            parent._paused_child = None
+            parent.session_auto_save()
+            if parent.paused_turn() is None:
+                break
+            result = parent.steer_turn('')
+            if result is None:
+                break
+            status = result.status
+            content = result.content
+            engine = parent
 
     def steer_turn(self, text: str = '',
                    origin: str = '') -> TurnResult | None:
@@ -1313,6 +1376,7 @@ class Engine:
                 tool_begin(name, category)
             before_subs = len(self.current_session.sub_sessions)
             self._last_sub_session = ''
+            self._last_sub_engine = None
             try:
                 output = self._run_tool(name, args)
             except KeyboardInterrupt:
@@ -1372,6 +1436,15 @@ class Engine:
                 })
             if getattr(self, '_pause_after_tool', False):
                 self._pause_after_tool = False
+                child = getattr(self, '_last_sub_engine', None)
+                if child is not None:
+                    self._paused_child = {
+                        'part': part,
+                        'child': child,
+                        'session': (self._last_sub_session
+                                    or child.current_session.session_name),
+                    }
+                    self._handoff_session = self.current_session.session_name
                 self.session_auto_save()
                 raise KeyboardInterrupt
         return executed

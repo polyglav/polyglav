@@ -83,6 +83,70 @@ class TestDelegateTool(unittest.TestCase):
         self.assertEqual(result.status, 'paused')
         self.assertEqual(self.chat.provider.chat.call_count, 2)
 
+    def _interrupt_stream(self):
+        def gen():
+            yield {'type': 'token', 'content': 'partial'}
+            raise KeyboardInterrupt()
+        return gen()
+
+    def _delegate_part(self):
+        for turn in self.chat.current_session.turns:
+            for part in turn.get('parts') or []:
+                if part.get('name') == 'delegate':
+                    return part
+        return None
+
+    def test_child_pause_hands_back_to_caller(self):
+        self.chat.config.set('verbosity.output', 'off')
+        call = {
+            'id': 'call_1',
+            'type': 'function',
+            'function': {'name': 'delegate', 'arguments': '{"task": "work"}'},
+        }
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [call]}],
+            self._interrupt_stream(),
+            [{'type': 'token', 'content': 'child answer'},
+             {'type': 'done', 'reason': 'stop'}],
+            [{'type': 'token', 'content': 'root answer'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        with patch('sys.stdout', new=io.StringIO()):
+            result = self.chat._agent_loop()
+        self.assertEqual(result.status, 'paused')
+        child = self.chat.current_agent()
+        self.assertIsNot(child, self.chat)
+        self.assertIsNotNone(child.paused_turn())
+        with patch('sys.stdout', new=io.StringIO()):
+            resumed = child.steer_turn('go on')
+            self.chat.settle_agent(child, resumed.status, resumed.content)
+        self.assertIsNone(self.chat.paused_turn())
+        self.assertIsNone(self.chat.current_agent().paused_turn())
+        part = self._delegate_part()
+        self.assertEqual(part['output'], 'child answer')
+        last = self.chat.current_session.turns[-1]['parts'][-1]
+        self.assertIn('root answer', last['text'])
+
+    def test_cancel_hands_cancellation_to_caller(self):
+        self.chat.config.set('verbosity.output', 'off')
+        call = {
+            'id': 'call_1',
+            'type': 'function',
+            'function': {'name': 'delegate', 'arguments': '{"task": "work"}'},
+        }
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [call]}],
+            self._interrupt_stream(),
+            [{'type': 'token', 'content': 'root answer'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        with patch('sys.stdout', new=io.StringIO()):
+            self.chat._agent_loop()
+            self.assertTrue(self.chat.cancel_turn())
+        part = self._delegate_part()
+        self.assertIn('[cancelled]', part['output'])
+        self.assertIsNone(self.chat.paused_turn())
+
     def test_delegate_depth_guard(self):
         self.chat._delegate_depth = 1
         out = self.chat._run_tool('delegate', {'task': 'again'})

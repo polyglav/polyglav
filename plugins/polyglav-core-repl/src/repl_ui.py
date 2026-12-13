@@ -705,7 +705,7 @@ class ReplUI:
             return None
         except KeyboardInterrupt:
             sys.stdout.write('\n')
-            raise
+            return None
         finally:
             self._prompting.clear()
             if compact and self._step_frames:

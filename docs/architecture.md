@@ -35,7 +35,7 @@ Every engine instance is a run, tracked in a process-local `RunRegistry` (`src/p
 
 ## Focus
 
-`ChatLoop.active()` returns the root engine. The REPL runs one process and one context at a time: there is no focus stack or handoff. `SubRunUI` forwards sub-run text into the caller under `verbosity.output`, while hidden text stays in the sub-run's own session. `/status` shows live runs, `/print session:<name>` reads a run's output, and Ctrl-C pauses the root turn, where a plain prompt steers it, `/continue` resumes it, and `/cancel` closes it, a child run pauses with the parent and its result names the resumable session, and idle Ctrl-C requires a second press within two seconds to exit. The `prompt_role` and `focus_on_delegate` config keys are gone. The live prompt is a mode-colored `> `, and the submitted line reprints in the same color.
+`ChatLoop.active()` returns the root engine. The REPL runs one process and one context at a time, and input follows a linear handoff to the deepest paused agent. `SubRunUI` forwards sub-run text into the caller under `verbosity.output`, while hidden text stays in the sub-run's own session. `/status` shows live runs, `/print session:<name>` reads a run's output, and Ctrl-C pauses the current agent, the deepest active run, where a plain prompt continues it, `/continue` resumes it, and `/cancel` cancels it and hands the cancellation to its caller, and idle Ctrl-C requires a second press within two seconds to exit. The `prompt_role` and `focus_on_delegate` config keys are gone. The live prompt is a mode-colored `> `, and the submitted line reprints in the same color.
 
 ## Memory
 

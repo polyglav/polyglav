@@ -407,6 +407,26 @@ class ChatLoop(Engine):
         self.session_auto_save()
         self._sync_output_log()
 
+    def continue_turn(self):
+        current = self.current_agent()
+        if current.paused_turn() is None:
+            self.ui.info('No paused turn to continue')
+            return None
+        result = Engine.continue_turn(current)
+        if result is not None:
+            self.settle_agent(current, result.status, result.content)
+        return result
+
+    def cancel_turn(self):
+        current = self.current_agent()
+        if current.paused_turn() is None:
+            self.ui.info('No paused turn to cancel')
+            return False
+        Engine.cancel_turn(current)
+        self.settle_agent(current, 'cancelled',
+                          '[cancelled] Sub-run cancelled by user')
+        return True
+
     def _run_repl(self):
         if self.config.get('clear_screen', True):
             sys.stdout.write('\033[3J\033[2J\033[H')
@@ -434,8 +454,12 @@ class ChatLoop(Engine):
                     engine.registry.dispatch(line)
                     self._sync_output_log()
                 else:
-                    if engine.paused_turn() is not None:
-                        engine.steer_turn(line)
+                    current = engine.current_agent()
+                    if current.paused_turn() is not None:
+                        result = current.steer_turn(line)
+                        if result is not None:
+                            engine.settle_agent(current, result.status,
+                                                result.content)
                     else:
                         engine.chat(line)
             except Exception as e:

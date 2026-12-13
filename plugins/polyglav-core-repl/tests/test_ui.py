@@ -657,6 +657,10 @@ class TestLinePrompts(unittest.TestCase):
         with patch('polyglav.ui.input', return_value=''):
             self.assertIsNone(self.ui.ask('which?'))
 
+    def test_ask_ctrl_c_cancels_question(self):
+        with patch('polyglav.ui.input', side_effect=KeyboardInterrupt):
+            self.assertIsNone(self.ui.ask('which?', options=['a', 'b']))
+
     def test_ask_timeout_returns_none(self):
         self.chat.config.set('confirm_timeout', 2)
         with patch('polyglav.ui.select.select', return_value=([], [], [])):
