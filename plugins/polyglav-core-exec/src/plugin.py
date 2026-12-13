@@ -1,5 +1,7 @@
+import os
 import re
 import shlex
+import signal
 import subprocess
 from pathlib import Path
 
@@ -65,6 +67,37 @@ def _run_command_permission(args: dict, _config=None, _permissions=None) -> str 
     return 'deny'
 
 
+def _kill_process_group(proc) -> None:
+    if proc is None:
+        return
+    if os.name == 'posix':
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGINT)
+        except (ProcessLookupError, OSError):
+            pass
+        try:
+            proc.wait(timeout=2)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except (ProcessLookupError, OSError):
+            pass
+    else:
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
 def _is_failure(result: str) -> bool:
     for line in result.splitlines():
         if line.startswith('exit '):
@@ -116,18 +149,30 @@ def register_tools(registry):
         if cwd and not Path(cwd).is_dir():
             return f'Error: cwd not found: {cwd}'
         timeout = _clamp_timeout(timeout)
+        kwargs = {}
+        if os.name == 'posix':
+            kwargs['start_new_session'] = True
+        else:
+            kwargs['creationflags'] = getattr(
+                subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
         try:
-            proc = subprocess.run(
-                command, shell=True, capture_output=True, text=True,
-                cwd=cwd, timeout=timeout,
+            proc = subprocess.Popen(
+                command, shell=True, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True, cwd=cwd, **kwargs,
             )
-        except subprocess.TimeoutExpired as e:
-            out = e.stdout or ''
-            return f'Error: command timed out after {timeout}s' + (f'\n{_truncate(out, max_chars)}' if out else '')
         except OSError as e:
             return f'Error running command: {e}'
-        stdout = proc.stdout or ''
-        stderr = proc.stderr or ''
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as e:
+            _kill_process_group(proc)
+            out = e.stdout or ''
+            return f'Error: command timed out after {timeout}s' + (f'\n{_truncate(out, max_chars)}' if out else '')
+        except KeyboardInterrupt:
+            _kill_process_group(proc)
+            raise
+        stdout = stdout or ''
+        stderr = stderr or ''
         body = stdout if not stderr or stderr == stdout else f'{stdout}\n{stderr}'
         lines = [f'$ {command}']
         if cwd:

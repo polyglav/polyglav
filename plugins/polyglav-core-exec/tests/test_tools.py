@@ -66,6 +66,19 @@ class TestExecTools(unittest.TestCase):
         out = self.run_tool('run_command', command='sleep 5', cwd=str(self.root), timeout=1)
         self.assertIn('timed out', out)
 
+    def test_run_command_interrupt_kills_group(self):
+        from unittest.mock import MagicMock, patch
+        proc = MagicMock()
+        proc.communicate.side_effect = KeyboardInterrupt
+        with patch.object(exec_plugin.subprocess, 'Popen',
+                          return_value=proc), \
+             patch.object(exec_plugin.os, 'getpgid',
+                          return_value=1234), \
+             patch.object(exec_plugin.os, 'killpg') as killpg:
+            with self.assertRaises(KeyboardInterrupt):
+                self.run_tool('run_command', command='sleep 30')
+        killpg.assert_called()
+
     def test_run_command_missing_cwd(self):
         out = self.run_tool('run_command', command='echo hi',
                             cwd='/definitely/not/a/real/dir')
