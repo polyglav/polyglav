@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.59.0
+
+- Added static site installer - `site/install.sh` provisions nginx, a Let's Encrypt certificate, and a firewall for the static site from `POLYGLAV_DOMAIN` and an optional `POLYGLAV_EMAIL`, with no domain or contact address in the repository. Docs (`deploy.md`)
+
 ## v0.58.0 - 2026-12-13
 
 - Fixed tool error summary order - a tool error flushes the pending step summary first, so the summary line stays above the error and the error no longer pushes it down. Docs (`config.md`, `tools.md`)

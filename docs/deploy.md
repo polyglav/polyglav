@@ -74,6 +74,30 @@ docker compose up -d
 
 Compose's `restart: unless-stopped` restarts a dead agent. See [docs/usage/programming.md](usage/programming.md) for a full role-based programming fleet built on this template.
 
+## Static site on a VPS
+
+`site/install.sh` provisions the static landing page on a fresh Debian or Ubuntu server. It installs nginx, certbot, and ufw, clones the repository into `/var/www/polyglav`, serves `site/`, issues a Let's Encrypt certificate, redirects HTTP to HTTPS, and opens ports 22, 80, and 443. The script is idempotent, so a second run updates the checkout and keeps an existing certificate.
+
+Configuration comes from the environment, so no domain or contact address is stored in the repository:
+
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `POLYGLAV_DOMAIN` | yes | Hostname for the nginx server block and the certificate |
+| `POLYGLAV_EMAIL` | no | Let's Encrypt contact address. When unset, certbot registers without one |
+
+```bash
+POLYGLAV_DOMAIN=example.com POLYGLAV_EMAIL=you@example.com sh site/install.sh
+```
+
+The same call works over the network, with `sudo` when the login user is not root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/polyglav/polyglav/refs/heads/main/site/install.sh \
+  | sudo env POLYGLAV_DOMAIN=example.com sh
+```
+
+Point the domain's DNS at the host before running the script, since the certificate challenge resolves over the public address. The script never enables ufw, so it cannot lock out an SSH session on a host where the firewall is still inactive. A renewal dry run finishes the run.
+
 ## Health checks
 
 Every deployed agent exposes `GET /health`, which returns `{"status": "ok"}`. For an external monitor, poll the health endpoint on each agent's port:
