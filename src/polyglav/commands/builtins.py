@@ -198,7 +198,8 @@ def register_builtins(registry):
         active = [r for r in runs if r.status == 'running']
         print(f'  runs:     {len(runs)} total, {len(active)} active')
         for run in runs[-5:]:
-            role = run.role or 'root'
+            role = run.role or ('root' if run.parent is None
+                                else 'sibling')
             duration = (f' {format_duration(run.duration)}'
                         if run.duration else '')
             print(f'    #{run.id} {role} [{run.status}]{duration} {run.session}')

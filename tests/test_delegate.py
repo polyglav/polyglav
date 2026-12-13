@@ -126,6 +126,7 @@ class TestDelegateTool(unittest.TestCase):
         self.assertEqual(part['output'], 'child answer')
         last = self.chat.current_session.turns[-1]['parts'][-1]
         self.assertIn('root answer', last['text'])
+        self.assertEqual(self.chat.runs.runs()[-1].status, 'done')
 
     def test_cancel_hands_cancellation_to_caller(self):
         self.chat.config.set('verbosity.output', 'off')

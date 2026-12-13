@@ -414,7 +414,8 @@ class ChatLoop(Engine):
             return None
         result = Engine.continue_turn(current)
         if result is not None:
-            self.settle_agent(current, result.status, result.content)
+            self.settle_agent(current, result.status, result.content,
+                              result.usage, result.duration)
         return result
 
     def cancel_turn(self):
@@ -458,8 +459,9 @@ class ChatLoop(Engine):
                     if current.paused_turn() is not None:
                         result = current.steer_turn(line)
                         if result is not None:
-                            engine.settle_agent(current, result.status,
-                                                result.content)
+                            engine.settle_agent(
+                                current, result.status, result.content,
+                                result.usage, result.duration)
                     else:
                         engine.chat(line)
             except Exception as e:

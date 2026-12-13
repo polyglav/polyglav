@@ -864,7 +864,17 @@ class Engine:
             engine = child
 
     def settle_agent(self, engine: 'Engine', status: str,
-                     content: str | None) -> None:
+                     content: str | None, usage: dict | None = None,
+                     duration: float | None = None) -> None:
+        if getattr(engine, '_parent_engine', None) is not None:
+            run_status = ('paused' if status == 'paused'
+                          else 'done' if status in ('ok', 'truncated')
+                          else status or 'done')
+            try:
+                engine.runs.finish(engine.current_run.id, run_status,
+                                   usage=usage, duration=duration)
+            except Exception:
+                pass
         while getattr(engine, '_parent_engine', None) is not None:
             if status == 'paused':
                 return

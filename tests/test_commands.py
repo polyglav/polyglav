@@ -340,6 +340,13 @@ class TestCommandSurface(unittest.TestCase):
         self.assertIn('runs:', text)
         self.assertIn('ctx ', text)
 
+    def test_status_labels_sibling_runs(self):
+        self.chat.runs.start('', 'sub_x',
+                             parent=self.chat.current_run.id)
+        with patch('sys.stdout', new=io.StringIO()) as out:
+            self.chat.registry.dispatch('/status')
+        self.assertIn('#2 sibling', out.getvalue())
+
     def test_status_shows_speed(self):
         self.chat.current_session.start_turn()
         self.chat.current_session.end_turn(
