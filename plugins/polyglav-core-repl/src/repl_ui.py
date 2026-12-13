@@ -108,7 +108,7 @@ class ReplUI:
         self.content_newline = True
 
     def token(self, text):
-        if self._compact_mode():
+        if self._compact_mode() and str(text or '').strip():
             self._flush_step()
         if self._loop.config.get('word_streaming', True):
             self._word_buffer += text
@@ -595,8 +595,6 @@ class ReplUI:
         self._emit(msg, DIM)
 
     def confirm(self, name, label):
-        if self._compact_mode():
-            self._flush_step()
         indent = self._frame_indent() if self._compact_mode() else ''
         self.flush()
         self._ensure_newline()
@@ -628,6 +626,7 @@ class ReplUI:
                 normalized = answer.strip().lower()
                 if normalized in ('', 'y', 'yes'):
                     self._emit(f'{done} approved', DIM)
+                    self._start_spinner()
                     return True
                 if normalized in ('n', 'no'):
                     return False

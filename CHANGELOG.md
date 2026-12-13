@@ -2,6 +2,8 @@
 
 ## v0.58.0
 
+- Fixed repeated step summaries - a whitespace-only stream token or a confirm no longer flushes a summary, so one line prints per real segment. Docs (`config.md`)
+- Fixed shell spinner - an approved confirm resumes the activity spinner, so a long shell shows `1 command` while it runs. Docs (`tools.md`)
 - Added caller ask routing - a sub-agent ask goes to its caller by default and a team member ask goes to the manager, answered by a non-streaming consult of the caller's provider. A caller grant is one-shot with `granted_by=caller`, the manager role carries `grant_permission` for member categories, the user is the explicit escalation, and a headless run falls back only when no caller exists. Docs (`tools.md`, `config.md`, `swarm.md`, `teams.md`)
 - Added current agent handoff - Ctrl-C pauses the deepest active agent, a prompt continues it, its answer is written into the caller's paused tool result and the caller resumes up the stack, and `/cancel` hands back a cancellation mark. Ctrl-C at an `ask` cancels the question instead of the run. Docs (`tools.md`, `architecture.md`, `workflow.md`)
 - Added model speed to status - `/status` reports tokens per second for the last turn, and the footer adds it only at `verbosity.footer=full`. Docs (`config.md`, `commands.md`)

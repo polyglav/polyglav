@@ -19,6 +19,7 @@ class TestGlyphActivityLines(unittest.TestCase):
         self.chat._show_tool_status = Engine._show_tool_status.__get__(self.chat)
 
     def tearDown(self):
+        self.chat._ui._stop_spinner()
         self.chat._tmp.cleanup()
 
     def _capture_status(self, name, args):
@@ -245,6 +246,16 @@ class TestThinkingSpinner(unittest.TestCase):
                          r'Call writer \d+s')
         self.chat._ui._status_metrics = None
 
+    def test_confirm_restarts_spinner(self):
+        ui = self.chat._ui
+        ui.turn_begin()
+        ui.tool_begin('run_command', 'exec')
+        with patch('polyglav_core_repl_ui._key_input', return_value='y'), \
+             patch('sys.stdout', new=io.StringIO()):
+            self.assertTrue(ui.confirm('run_command', 'Shell x'))
+        self.assertIsNotNone(ui._spinner_thread)
+        ui._stop_spinner()
+
     def test_request_spinner_starts_and_stops(self):
         self.chat.config.set('verbosity.tools', 'summary')
         ui = self.chat._ui
@@ -369,6 +380,7 @@ class TestWordStreaming(unittest.TestCase):
         self.ui = self.chat._ui
 
     def tearDown(self):
+        self.ui._stop_spinner()
         self.chat._tmp.cleanup()
 
     def _capture(self, fn):
@@ -547,6 +559,7 @@ class TestLinePrompts(unittest.TestCase):
         self.ui = self.chat._ui
 
     def tearDown(self):
+        self.ui._stop_spinner()
         self.chat._tmp.cleanup()
 
     def _capture(self, fn):
@@ -798,6 +811,7 @@ class TestReplColors(unittest.TestCase):
         self.ui = self.chat._ui
 
     def tearDown(self):
+        self.ui._stop_spinner()
         self.chat._tmp.cleanup()
 
     def _capture(self, fn):
@@ -950,6 +964,25 @@ class TestCompactSteps(unittest.TestCase):
         self.assertIn('✓ Worked: writer', value)
         self.assertIn('~ 1 read (', value)
         self.assertIn('✓ Done (3s, 60 tokens)', value)
+
+    def test_whitespace_token_keeps_summary_pending(self):
+        self.ui.turn_begin()
+        self.ui.tool_begin('run_command', 'exec')
+        self.ui.tool_end('run_command', 'exec', 10, True)
+        value = self._capture(lambda: self.ui.token('\n'))
+        self.assertNotIn('~ 1 command', value)
+        value = self._capture(lambda: self.ui.token('answer'))
+        self.assertIn('~ 1 command', value)
+
+    def test_confirm_does_not_flush_summary(self):
+        self.ui.turn_begin()
+        self.ui.tool_begin('run_command', 'exec')
+        out = io.StringIO()
+        with patch('polyglav_core_repl_ui._key_input', return_value='y'), \
+             patch('sys.stdout', new=out):
+            self.assertTrue(self.ui.confirm('run_command', 'Shell x'))
+        self.assertNotIn('~ 1 command', out.getvalue())
+        self.ui._stop_spinner()
 
     def test_live_counts_in_full_mode(self):
         self.chat.config.set('verbosity.tools', 'full')
