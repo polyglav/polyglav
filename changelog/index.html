@@ -404,10 +404,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v0580" class="md-nav__link">
+  <a href="#v0580-2026-12-13" class="md-nav__link">
     <span class="md-ellipsis">
       
-        v0.58.0
+        v0.58.0 - 2026-12-13
       
     </span>
   </a>
@@ -1802,10 +1802,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v0580" class="md-nav__link">
+  <a href="#v0580-2026-12-13" class="md-nav__link">
     <span class="md-ellipsis">
       
-        v0.58.0
+        v0.58.0 - 2026-12-13
       
     </span>
   </a>
@@ -2457,9 +2457,34 @@
 
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="v0580">v0.58.0<a class="headerlink" href="#v0580" title="Permanent link">&para;</a></h2>
+<h2 id="v0580-2026-12-13">v0.58.0 - 2026-12-13<a class="headerlink" href="#v0580-2026-12-13" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Added compact step summaries - the normal and quiet presets now use <code>verbosity.tools=off</code> with <code>verbosity.steps=on</code>, so a turn prints one <code>= 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)</code> line per non-call segment instead of a line per tool. Calls, delegates, and questions break the summary, and each call keeps its own sub-summary. Docs (<code>config.md</code>, <code>tools.md</code>, <code>architecture.md</code>)</li>
+<li>Fixed tool error summary order - a tool error flushes the pending step summary first, so the summary line stays above the error and the error no longer pushes it down. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Added sibling delegation note - a role-less delegate receives a short identity note that it is a delegated sibling, not the root, so it does not create roles or treat the task as a new root session. Docs (<code>swarm.md</code>)</li>
+<li>Fixed hidden thinking summaries - a hidden reasoning round no longer flushes the step summary, so the counts accumulate across rounds and one line prints at the next visible text, stage break, or turn end.</li>
+<li>Fixed run status after handoff - a child run that finishes through the handoff is finished in <code>RunRegistry</code>, and role-less sub-runs show as <code>sibling</code> in <code>/status</code>. Docs (<code>commands.md</code>)</li>
+<li>Fixed interrupted shell - <code>run_command</code> runs in its own process group, and Ctrl-C or a timeout kills the group before the agent pauses, so a long shell no longer lingers and leaves the terminal stuck. Docs (<code>tools.md</code>)</li>
+<li>Fixed output log escapes - the spinner uses CSI cursor save and restore, and the log strip regex removes <code>ESC 7</code> and <code>ESC 8</code>, so the transcript no longer keeps bare <code>7</code> and <code>8</code> characters. Docs (<code>config.md</code>)</li>
+<li>Fixed repeated step summaries - a whitespace-only stream token or a confirm no longer flushes a summary, so one line prints per real segment. Docs (<code>config.md</code>)</li>
+<li>Fixed shell spinner - an approved confirm resumes the activity spinner, so a long shell shows <code>1 command</code> while it runs. Docs (<code>tools.md</code>)</li>
+<li>Added caller ask routing - a sub-agent ask goes to its caller by default and a team member ask goes to the manager, answered by a non-streaming consult of the caller's provider. A caller grant is one-shot with <code>granted_by=caller</code>, the manager role carries <code>grant_permission</code> for member categories, the user is the explicit escalation and the fallback when there is no caller or the caller cannot answer, and a run with neither returns a no-answer result. Docs (<code>tools.md</code>, <code>config.md</code>, <code>swarm.md</code>, <code>teams.md</code>)</li>
+<li>Added current agent handoff - Ctrl-C pauses the deepest active agent, a prompt continues it, its answer is written into the caller's paused tool result and the caller resumes up the stack, and <code>/cancel</code> hands back a cancellation mark. Ctrl-C at an <code>ask</code> cancels the question instead of the run. Docs (<code>tools.md</code>, <code>architecture.md</code>, <code>workflow.md</code>)</li>
+<li>Added model speed to status - <code>/status</code> reports tokens per second for the last turn, and the footer adds it only at <code>verbosity.footer=full</code>. Docs (<code>config.md</code>, <code>commands.md</code>)</li>
+<li>Changed history command - <code>/history &lt;n&gt;</code> expands into a compact event list with every prompt, thought, call, tool input and output, and answer, while <code>/print &lt;n&gt;.&lt;m&gt;</code> reprints one part in full. Removed <code>--thoughts</code>, <code>--calls</code>, <code>--parts</code>, and the <code>N:M</code> selector. Docs (<code>commands.md</code>, <code>session.md</code>)</li>
+<li>Changed delegate and call lines - the stage line names the target (<code>↳ Delegate sibling</code>, <code>↳ Call &lt;role&gt;</code>) instead of a trimmed task, <code>output=on</code> prints the full task and the final answer as the tool result, and <code>✓ Worked:</code> no longer repeats duration and tokens. Docs (<code>config.md</code>, <code>swarm.md</code>, <code>jobs.md</code>)</li>
+<li>Added thought counts to summaries - thinking segments are counted in the live line and step summary, for example <code>1 command, 10 thoughts</code>, and the <code>✓ Thought</code> marker is gone so hidden reasoning no longer expands the transcript. Docs (<code>config.md</code>, <code>commands.md</code>)</li>
+<li>Changed footer status - a paused turn ends with <code>… Interrupted</code> instead of <code>✓ Done</code>, and error, truncated, and empty turns use their own marks. Docs (<code>config.md</code>)</li>
+<li>Changed duration formatting - durations render as <code>3s</code>, <code>2m 3s</code>, or <code>1h 2m 3s</code> without fractional seconds across the live line, summaries, footer, history, and teams. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Changed live step counts - the spinner shows the accumulating step summary at every tool detail level, for example <code>1 command, 2 edits</code>, and each stage ends with its <code>~</code> summary without repeating the duration and tokens on the outcome line. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Fixed paused run resume - <code>delegate</code> and <code>call</code> with <code>resume</code> continue a paused turn in place instead of starting a new one, so the new task lands in the same context. Docs (<code>swarm.md</code>)</li>
+<li>Paused delegated runs - Ctrl-C during a child run pauses the child and the parent, the prompt returns with the interrupt hint, and the delegate and call results name the session so <code>resume</code> can continue it. Run status gains <code>paused</code>. Docs (<code>tools.md</code>, <code>architecture.md</code>)</li>
+<li>Added interrupt steering - Ctrl-C leaves the root turn open, a plain prompt continues it with the same context, <code>/continue</code> resumes it unchanged, <code>/cancel</code> closes it, and an interrupted tool keeps an <code>[interrupted]</code> result. Docs (<code>tools.md</code>, <code>architecture.md</code>, <code>workflow.md</code>)</li>
+<li>Added request spinner - the REPL shows the activity spinner from the moment a provider request is sent until the first token, so a long pre-token wait no longer looks idle. The spinner stop is interruptible, so stopping it costs no frame delay. Docs (<code>config.md</code>)</li>
+<li>Changed sub-run output scope - <code>verbosity.output</code> takes <code>off</code> or <code>on</code>, <code>off</code> keeps the activity line and step summary instead of hiding the run, the role gating is gone, and any legacy value falls back to <code>off</code>. Sub-runs name their task and print a <code>~ steps</code> line at every tool detail level. Docs (<code>config.md</code>, <code>tools.md</code>, <code>architecture.md</code>, <code>swarm.md</code>, <code>jobs.md</code>)</li>
+<li>Removed step summary toggle - the compact step summary always prints, <code>verbosity.steps</code> is gone, and <code>verbosity.tools=off</code> alone selects the compact view. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Changed step summary glyph - step summary lines use <code>~</code> instead of <code>=</code>, for example <code>~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)</code>. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Fixed history parts - <code>/history --parts</code> expands every part, including user prompts, thinking, tool calls, commands, system notes, and assistant answers, works without <code>--calls</code>, and <code>--full</code> removes the 4000-character part cap. <code>/print all</code> is documented as the full transcript. Docs (<code>session.md</code>, <code>commands.md</code>)</li>
+<li>Added compact step summaries - the normal and quiet presets now use <code>verbosity.tools=off</code>, so a turn prints one <code>~ 1 command, 1 edit, 1 read (12.0s, 4.2k tokens)</code> line per non-call segment instead of a line per tool. Calls, delegates, and questions break the summary, and each call keeps its own sub-summary. Docs (<code>config.md</code>, <code>tools.md</code>, <code>architecture.md</code>)</li>
 <li>Added compact step history - <code>/history --calls</code> prints the summary segments and the call tree, <code>/history --calls --parts</code> prints every tool part with its <code>#turn.part</code> index, and <code>/history --tree --calls</code> combines the session tree. Turn lines now carry the step summary instead of a bare tool count. Docs (<code>session.md</code>, <code>commands.md</code>)</li>
 <li>Added call printing - <code>/print &lt;n&gt;:&lt;m&gt;</code> prints the m-th tool call, <code>/print &lt;n&gt; --calls</code> prints only calls, and <code>sub:&lt;name&gt;</code> targets reach sub-agent sessions. Part labels carry their absolute index, and call parts list their sub-sessions. Docs (<code>session.md</code>, <code>commands.md</code>)</li>
 <li>Changed footer and call stats - <code>✓ Done</code> and <code>✓ Worked</code> use <code>(duration, tokens)</code> parentheses, for example <code>✓ Done (1484.1s, 5.1M tokens)</code>. Docs (<code>config.md</code>, <code>tools.md</code>)</li>

@@ -1620,7 +1620,7 @@
 <tr>
 <td><code>/history</code></td>
 <td></td>
-<td>List the active session's turns as a numbered index: <code>/history [N|N-O|-O|N-|all] [session:&lt;name&gt;|sub:&lt;name&gt; ...] [--thoughts [all]] [--tree] [--calls [--parts]]</code>. With no selector it shows the last 10. <code>--thoughts</code> adds a dim thinking excerpt (<code>all</code> prints it in full), <code>session:&lt;name&gt;</code> and <code>sub:&lt;name&gt;</code> read another session, <code>--tree</code> lists the root and its sub-runs, and <code>--calls</code> prints the compact call tree. Turn lines include the compact step summary and total tokens when reported. See <a href="../session/">session.md</a></td>
+<td>List the active session's turns as a numbered index: <code>/history [N|N-O|-O|N-|all] [session:&lt;name&gt;|sub:&lt;name&gt;] [--tree]</code>. With no selector it shows the last 10. A single turn expands into a compact event list with every prompt, thought, call, tool input and output, and answer. <code>session:&lt;name&gt;</code> and <code>sub:&lt;name&gt;</code> read another session, and <code>--tree</code> lists the root and its sub-runs. Use <code>/print &lt;n&gt;.&lt;part&gt;</code> for one part in full. See <a href="../session/">session.md</a></td>
 </tr>
 <tr>
 <td><code>/jobs</code></td>
@@ -1685,7 +1685,7 @@
 <tr>
 <td><code>/print</code></td>
 <td></td>
-<td>Reprint turns: <code>/print [N|N-O|-O|N-|N.M|N:M] [session:&lt;name&gt;|sub:&lt;name&gt;|#&lt;run&gt;] [--full] [--tree] [--calls]</code>. <code>N</code> prints one turn, <code>N-O</code> a range, <code>-O</code> the last O turns, <code>N-</code> from N to the current turn, <code>N.M</code> a part, and <code>N:M</code> the m-th tool call. <code>session:&lt;name&gt;</code>, <code>sub:&lt;name&gt;</code>, <code>#&lt;run&gt;</code>, and a bare saved session name select the target. <code>--calls</code> prints only tool calls, and <code>--tree</code> renders the root and its sub-runs. See <a href="../session/">session.md</a></td>
+<td>Reprint turns: <code>/print [N|N-O|-O|N-|all|N.M] [session:&lt;name&gt;|sub:&lt;name&gt;|#&lt;run&gt;] [--full] [--tree]</code>. <code>N</code> prints one turn, <code>N-O</code> a range, <code>-O</code> the last O turns, <code>N-</code> from N to the current turn, <code>all</code> every turn, and <code>N.M</code> one part. <code>session:&lt;name&gt;</code>, <code>sub:&lt;name&gt;</code>, <code>#&lt;run&gt;</code>, and a bare saved session name select the target. <code>--tree</code> renders the root and its sub-runs. See <a href="../session/">session.md</a></td>
 </tr>
 <tr>
 <td><code>/provider</code></td>
@@ -1735,7 +1735,7 @@
 <tr>
 <td><code>/status</code></td>
 <td></td>
-<td>Show the model, mode, current session, token context and window, current-turn and session token usage, live runs, plugins, jobs, and fleet state</td>
+<td>Show the model, mode, current session, token context and window, current-turn and session token usage, live runs, plugins, jobs, and fleet state. It also reports tokens per second for the last turn.</td>
 </tr>
 <tr>
 <td><code>/teams</code></td>
@@ -1745,7 +1745,7 @@
 <tr>
 <td><code>/thinking</code></td>
 <td><code>/reasoning</code></td>
-<td>Show or set the reasoning scope: <code>off</code>, <code>assistant</code>, <code>agent</code>, or <code>all</code> (<code>/thinking on</code> = <code>all</code>, <code>off</code> = <code>off</code>). <code>off</code> hides the reasoning text but still prints the <code>✓ Thought</code> marker. Prints <code>@ Thinking: &lt;scope&gt;</code></td>
+<td>Show or set the reasoning scope: <code>off</code>, <code>assistant</code>, <code>agent</code>, or <code>all</code> (<code>/thinking on</code> = <code>all</code>, <code>off</code> = <code>off</code>). <code>off</code> hides the reasoning text and counts it in the step summary. Prints <code>@ Thinking: &lt;scope&gt;</code></td>
 </tr>
 <tr>
 <td><code>/verbosity</code></td>
