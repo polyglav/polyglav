@@ -2,6 +2,7 @@
 
 ## v0.58.0 - 2026-12-13
 
+- Fixed tool error summary order - a tool error flushes the pending step summary first, so the summary line stays above the error and the error no longer pushes it down. Docs (`config.md`, `tools.md`)
 - Added sibling delegation note - a role-less delegate receives a short identity note that it is a delegated sibling, not the root, so it does not create roles or treat the task as a new root session. Docs (`swarm.md`)
 - Fixed hidden thinking summaries - a hidden reasoning round no longer flushes the step summary, so the counts accumulate across rounds and one line prints at the next visible text, stage break, or turn end.
 - Fixed run status after handoff - a child run that finishes through the handoff is finished in `RunRegistry`, and role-less sub-runs show as `sibling` in `/status`. Docs (`commands.md`)

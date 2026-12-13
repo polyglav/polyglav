@@ -80,7 +80,6 @@ class ReplUI:
         self._emit(
             f'{self._frame_indent()}{self._summary_glyph()} {text} '
             f'{self._step_stats(duration, frame.tokens)}', DIM)
-        self.content_newline = True
         self._steps_printed = True
         frame.counts.reset()
         frame.tokens = 0
@@ -99,6 +98,7 @@ class ReplUI:
         if newline:
             sys.stdout.write('\n')
             sys.stdout.flush()
+            self.content_newline = True
 
     def _ensure_newline(self):
         self._stop_spinner()
@@ -172,7 +172,6 @@ class ReplUI:
         indent = '  ' * parent_indent if self._compact_mode() else prefix
         mark = glyph(self._loop.config, 'enter', '↳')
         self._emit(f'{indent}{mark} {text}', BRIGHT_BLUE)
-        self.content_newline = True
         self._status_name = child
         self._status_metrics = metrics
         self._step_frames.append(_StepFrame(
@@ -192,7 +191,6 @@ class ReplUI:
             indent = '  ' * frame.indent
             self._emit(f'{indent}{self._summary_glyph()} {summary} '
                        f'{self._step_stats(duration, frame.tokens)}', DIM)
-            self.content_newline = True
         if frame is not None and len(self._step_frames) > 1:
             self._step_frames.pop()
         self._status_metrics = None
@@ -211,7 +209,6 @@ class ReplUI:
             color = RED
         indent = '  ' * (frame.call_indent if frame is not None else 0)
         self._emit(indent + body, color)
-        self.content_newline = True
         if self._step_frames:
             self._step_frames[-1].started = time.monotonic()
 
@@ -357,7 +354,6 @@ class ReplUI:
         mark = glyph(self._loop.config, 'warning', '!')
         self._emit(f'{mark} interrupted - type to steer, /continue to '
                    f'resume, /cancel to stop', DIM)
-        self.content_newline = True
 
     def request_end(self):
         self._stop_spinner()
@@ -454,6 +450,8 @@ class ReplUI:
             self._tool_output_hint()
 
     def tool_error(self, msg):
+        if self._compact_mode():
+            self._flush_step()
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'error', '✗')
@@ -461,6 +459,8 @@ class ReplUI:
         self._emit(f'{indent}{mark} {msg.split(chr(10), 1)[0]}', RED)
 
     def tool_error_result(self, output):
+        if self._compact_mode():
+            self._flush_step()
         self.flush()
         self._ensure_newline()
         lines = output.splitlines()
@@ -501,7 +501,6 @@ class ReplUI:
         self.flush()
         self._ensure_newline()
         self._emit(f'  task: {str(text).strip()}', DIM)
-        self.content_newline = True
 
     def sub_result(self, text, role: str = ''):
         if not self._output_visible():
@@ -581,7 +580,6 @@ class ReplUI:
         if note:
             body += f'  {note}'
         self._emit(body, color)
-        self.content_newline = True
 
     def info(self, msg):
         if self._compact_mode():

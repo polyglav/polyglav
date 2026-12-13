@@ -1009,6 +1009,38 @@ class TestCompactSteps(unittest.TestCase):
         self.assertEqual(value.count('~ '), 1)
         self.assertIn('~ 2 reads, 2 thoughts', value)
 
+    def test_tool_error_flushes_summary_first(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('run_command', 'exec')
+            self.ui.tool_end('run_command', 'exec', 10, False)
+            self.ui.tool_error('Error: boom')
+            self.ui.footer(1.0, {'total': 10})
+        value = self._capture(run)
+        self.assertIn('~ 1 command (', value)
+        self.assertLess(value.index('~ 1 command'),
+                        value.index('Error: boom'))
+        self.assertNotIn('\n\n', value)
+
+    def test_tool_error_result_flushes_summary_first(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('run_command', 'exec')
+            self.ui.tool_end('run_command', 'exec', 10, False)
+            self.ui.tool_error_result('boom output')
+            self.ui.footer(1.0, {'total': 10})
+        value = self._capture(run)
+        self.assertIn('~ 1 command (', value)
+        self.assertLess(value.index('~ 1 command'),
+                        value.index('boom output'))
+        self.assertNotIn('\n\n', value)
+
+    def test_emit_marks_line_ended(self):
+        def run():
+            self.ui._emit('line')
+            self.ui._ensure_newline()
+        self.assertEqual(self._capture(run), 'line\n')
+
     def test_confirm_does_not_flush_summary(self):
         self.ui.turn_begin()
         self.ui.tool_begin('run_command', 'exec')
