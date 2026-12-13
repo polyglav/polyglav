@@ -106,7 +106,7 @@ def glyph_map(config) -> dict:
 def glyph(config, key: str, default: str) -> str:
     return str(glyph_map(config).get(key, default))
 
-_ANSI_RE = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
+_ANSI_RE = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78])')
 _VERDICT_RE = re.compile(r'^\s*(?:[-*]\s+)?(?:\*\*)?VERDICT\s*:', re.I)
 
 

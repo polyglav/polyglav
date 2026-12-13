@@ -290,7 +290,7 @@ class ReplUI:
                 if self._spinner_stop.is_set():
                     break
                 sys.stdout.write(
-                    f'\0338\r\033[K{frame} {self._spinner_text()}')
+                    f'\033[u\r\033[K{frame} {self._spinner_text()}')
                 sys.stdout.flush()
             self._spinner_stop.wait(SPINNER_INTERVAL)
 
@@ -328,7 +328,7 @@ class ReplUI:
             self._spinner_label = label
         self._spinner_stop.clear()
         self._spinner_frame = 0
-        sys.stdout.write('\0337')
+        sys.stdout.write('\033[s')
         sys.stdout.flush()
         self._spinner_thread = threading.Thread(
             target=self._spinner_run, name='polyglav-spinner', daemon=True)
@@ -342,7 +342,7 @@ class ReplUI:
         self._spinner_thread.join(timeout=0.5)
         self._spinner_thread = None
         with self._spinner_lock:
-            sys.stdout.write('\0338\r\033[J')
+            sys.stdout.write('\033[u\r\033[J')
             sys.stdout.flush()
 
     def request_begin(self, label: str = 'Waiting'):

@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Fixed output log escapes - the spinner uses CSI cursor save and restore, and the log strip regex removes `ESC 7` and `ESC 8`, so the transcript no longer keeps bare `7` and `8` characters. Docs (`config.md`)
 - Fixed repeated step summaries - a whitespace-only stream token or a confirm no longer flushes a summary, so one line prints per real segment. Docs (`config.md`)
 - Fixed shell spinner - an approved confirm resumes the activity spinner, so a long shell shows `1 command` while it runs. Docs (`tools.md`)
 - Added caller ask routing - a sub-agent ask goes to its caller by default and a team member ask goes to the manager, answered by a non-streaming consult of the caller's provider. A caller grant is one-shot with `granted_by=caller`, the manager role carries `grant_permission` for member categories, the user is the explicit escalation, and a headless run falls back only when no caller exists. Docs (`tools.md`, `config.md`, `swarm.md`, `teams.md`)
