@@ -243,6 +243,68 @@ class TestAskPermission(unittest.TestCase):
         finally:
             chat._tmp.cleanup()
 
+    def test_caller_answers_direction_ask(self):
+        chat = make_chat()
+        try:
+            sub = self._worker(chat)
+            chat.provider.chat_nonstreaming.return_value = {
+                'content': 'Use port 8080'}
+            out = sub._run_tool('ask', {'question': 'which port?'})
+            self.assertEqual(out, 'Use port 8080')
+        finally:
+            chat._tmp.cleanup()
+
+    def test_caller_grants_one_use_permission(self):
+        chat = make_chat({'mode': 'write',
+                          'grant_permission': {'read': 'allow',
+                                               'bash': 'allow'}})
+        try:
+            sub = self._worker(chat)
+            chat.provider.chat_nonstreaming.return_value = {'content': 'yes'}
+            out = sub._run_tool('ask', {
+                'question': 'may I run a command?',
+                'kind': 'permission', 'permission': 'bash'})
+            self.assertIn('[granted]', out)
+            self.assertIn('caller', out)
+            grant = sub._tool_policy.grant_for('run_command', 'bash')
+            self.assertIsNotNone(grant)
+            self.assertEqual(grant['scope'], 'once')
+        finally:
+            chat._tmp.cleanup()
+
+    def test_caller_denies_permission(self):
+        chat = make_chat({'mode': 'write',
+                          'grant_permission': {'read': 'allow',
+                                               'bash': 'allow'}})
+        try:
+            sub = self._worker(chat)
+            chat.provider.chat_nonstreaming.return_value = {'content': 'no'}
+            out = sub._run_tool('ask', {
+                'question': 'may I run a command?',
+                'kind': 'permission', 'permission': 'bash'})
+            self.assertIn('[denied]', out)
+            self.assertIn('caller', out)
+            self.assertFalse(sub._tool_policy.has_grant('run_command', 'bash'))
+        finally:
+            chat._tmp.cleanup()
+
+    def test_manager_answers_member_ask(self):
+        chat = make_chat()
+        try:
+            chat.roles.put(Role(name='manager', system_prompt='manager'),
+                           scope='local')
+            chat.roles.put(Role(name='worker', system_prompt='worker'),
+                           scope='local')
+            manager = chat._new_sub_engine('manager')
+            member = manager._new_sub_engine('worker')
+            member._init_tooling()
+            chat.provider.chat_nonstreaming.return_value = {
+                'content': 'Manager decision'}
+            out = member._run_tool('ask', {'question': 'which way?'})
+            self.assertEqual(out, 'Manager decision')
+        finally:
+            chat._tmp.cleanup()
+
     def test_category_ask_grants_whole_category(self):
         chat = make_chat({'mode': 'write',
                           'grant_permission': {'read': 'allow', 'edit': 'allow'}})
@@ -394,14 +456,15 @@ class TestAskPermission(unittest.TestCase):
         finally:
             chat._tmp.cleanup()
 
-    def test_direction_ask_defaults_to_user(self):
+    def test_direction_ask_routes_to_caller(self):
         chat = make_chat()
         try:
             sub = self._worker(chat)
-            with patch('builtins.input', return_value='user answer'):
-                out = sub._run_tool('ask', {'question': 'which option?'})
-            self.assertEqual(out, 'user answer')
-            chat.provider.chat_nonstreaming.assert_not_called()
+            chat.provider.chat_nonstreaming.return_value = {
+                'content': 'caller answer'}
+            out = sub._run_tool('ask', {'question': 'which option?'})
+            self.assertEqual(out, 'caller answer')
+            chat.provider.chat_nonstreaming.assert_called_once()
         finally:
             chat._tmp.cleanup()
 

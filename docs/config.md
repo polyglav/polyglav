@@ -199,15 +199,15 @@ Routes the `ask` tool by kind:
 {
   "ask_policy": {
     "permission": "auto",
-    "direction": ""
+    "direction": "caller"
   }
 }
 ```
 
-`permission` is `auto` (ask the user) or `deny` (disable permission asks). `direction` always asks the user. A sub-agent inherits the root `ReplUI` as `_ask_ui`, so its asks reach the terminal.
+A sub-agent's caller is its parent engine, and a team member's caller is the manager. The caller answers with a non-streaming consult of its own provider. The user is the fallback, and the root always asks the user. A per-ask `target` of `user` or `caller` overrides the policy.
 
-- `permission` - a sub-agent's request for a tool or write category it is not allowed to use (`ask(kind="permission", permission="bash")`). The user answers at the terminal. In `read` mode a request for a write key or for a category with declared write actions (for example `catalog save`) is redirected to a mode switch, since the action cannot take effect under the read cap (attended: the user is asked to switch, headless: the agent is told to use `ask(kind="direction")`). In `write` mode `auto` prompts the user, `deny` disables grants. A request above the mode-derived ceiling is always denied. The user may grant `always` (reusable for the rest of that sub-agent's run) or `once`. A user-routed ask offers `Approve once` / `Approve always` / `Deny`.
-- `direction` - a decision or scope change. It always asks the user. An explicit `target` is no longer part of the schema.
+- `permission` - `auto` (caller when its `grant_permission` ceiling covers the key, otherwise user), `caller`, `user`, or `deny`. A caller grant is one-shot and recorded as `granted_by=caller`, so a manager role must carry `grant_permission` for the member categories it approves. A request above the caller's ceiling escalates to the user. In `read` mode a request for a write key or for a category with declared write actions (for example `catalog save`) is redirected to a mode switch, since the action cannot take effect under the read cap. A user grant may be `once` or `always`.
+- `direction` - `caller` (default), `user`, or empty for auto. The caller answers a decision ask first, and the user is the fallback.
 
 ### Permission authority
 

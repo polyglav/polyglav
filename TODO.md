@@ -35,16 +35,6 @@
 
 ## Open
 
-- [ ] Caller and manager ask routing - restore the routing removed in v0.45 so a dispatched run stays autonomous:
-  - [ ] route by permission: the root (no role selected) asks the user, a sub-agent asks its caller when the caller's grant ceiling covers the key, and otherwise escalates to the user
-  - [ ] a caller-answered permission ask grants a one-shot permission on the asking agent and records `granted_by=caller`, so a manager role configured with `grant_permission` can approve what its members need
-  - [ ] a direction ask goes to the caller by default, with the user as the fallback
-  - [ ] reintroduce `target='user'|'caller'` and `ask_policy.direction` with `caller` default and `user` explicit
-  - [ ] a team member asks the manager as its caller, answered by a consult of the manager model
-  - [ ] a headless run returns no-answer only when no caller exists
-  - [ ] tests for root, delegate siblings, sequential and hierarchical teams, permission grants, and headless behavior
-  - [ ] docs for the routing rule, the manager `grant_permission` setup, and the `granted_by=caller` audit
-
 - [ ] Skill version archive - store each skill revision with a version, timestamp, and hash under `.polyglav/skills/.versions`
 - [ ] Skill version commands - add `/skills versions`, `/skills restore`, and `/skills diff`
 - [ ] Learn command - draft a skill from a verified session and save it locally or globally

@@ -1,10 +1,22 @@
 from typing import Callable
 
 
+_ASK_SYSTEM = (
+    'You are the caller agent coordinating delegated agents. A sub-agent asks '
+    'you for a decision or permission. Answer concisely with just the decision, '
+    'and add a one-line reason only if it helps. Do not ask questions back. '
+    'Commit to the decision the sub-agent needs.'
+)
+_PERMISSION_SYSTEM = (
+    'You are the caller agent coordinating delegated agents. A sub-agent asks '
+    'for permission to use a tool. Decide whether to grant one use. Answer '
+    'with "yes" or "no" as the first word, and add a one-line reason only if '
+    'it helps. Do not ask questions back. Commit to the decision.'
+)
 _NO_ANSWER = ('[cancelled] No answer given - decide autonomously or return the '
               'question as an open item')
-_NO_ONE = ('Error: ask has no one to answer (no interactive terminal) - '
-           'decide autonomously or return the question as an open item')
+_NO_ONE = ('Error: ask has no one to answer (no caller agent and no interactive '
+           'terminal) - decide autonomously or return the question as an open item')
 _CLARITY_ERROR = ('Error: the ask question is too short to answer without '
                   'context. Ask a self-contained question, and include context '
                   'or options when the answerer needs them.')
@@ -29,6 +41,64 @@ def _permission_scope(answer: str) -> str:
     if text == '3':
         return 'deny'
     return 'none'
+
+
+def _caller_of(engine):
+    return getattr(engine, '_parent_engine', None)
+
+
+def _task_preview(engine) -> str:
+    for turn in engine.current_session.turns:
+        for part in turn.get('parts') or []:
+            if part.get('type') == 'user' and part.get('text'):
+                text = str(part['text']).strip().replace('\n', ' ')
+                return text[:500]
+    return ''
+
+
+def _caller_answer(engine, question: str, context: str, options,
+                   system: str) -> str | None:
+    caller = _caller_of(engine)
+    if caller is None:
+        return None
+    parts = [f'Question: {question}']
+    if context:
+        parts.append(f'Context: {context}')
+    if options:
+        parts.append('Options: ' + ' / '.join(str(item) for item in options))
+    task = _task_preview(engine)
+    if task:
+        parts.append(f'Delegated task: {task}')
+    messages = [{'role': 'system', 'content': system}]
+    role_prompt = str(caller.config.get('system_prompt') or '').strip()
+    if role_prompt:
+        messages.append({'role': 'system', 'content': role_prompt})
+    messages.append({'role': 'user', 'content': '\n'.join(parts)})
+    try:
+        result = caller.provider.chat_nonstreaming(messages, tools=None)
+    except Exception:
+        return None
+    content = result.get('content') if isinstance(result, dict) else None
+    if not isinstance(content, str):
+        return None
+    content = content.strip()
+    return content or None
+
+
+def _ceiling_for(engine) -> dict:
+    caller = _caller_of(engine)
+    if caller is not None and hasattr(caller, '_grant'):
+        return caller._grant()
+    return engine._grant()
+
+
+def _route(engine, target: str, policy: str) -> str:
+    if target in ('user', 'caller'):
+        return target
+    value = str(policy or '').strip().lower()
+    if value in ('user', 'caller'):
+        return value
+    return 'caller' if _caller_of(engine) is not None else 'user'
 
 
 def _permission_key(engine, permission: str) -> str:
@@ -76,7 +146,7 @@ def _prompt_permission(engine, question: str, context: str,
 
 
 def _ask_permission(engine, question: str, context: str, options: list,
-                    permission: str) -> str:
+                    permission: str, target: str = '') -> str:
     key = _permission_key(engine, permission)
     mode = engine._mode() if hasattr(engine, '_mode') else 'write'
     from ..modes import is_write_key
@@ -98,13 +168,32 @@ def _ask_permission(engine, question: str, context: str, options: list,
         return (f'[denied] Permission "{permission}" needs write mode. '
                 "Request it with ask(kind='direction') to switch this session "
                 'to write mode.')
+    ask_policy = engine.config.get('ask_policy') or {}
+    policy = str(ask_policy.get('permission', 'auto'))
+    if policy == 'deny':
+        return f'[denied] Permission "{permission}" grants are disabled.'
+    route = _route(engine, target, policy)
+    if route == 'caller':
+        caller = _caller_of(engine)
+        if caller is not None:
+            cap = _ceiling_for(engine).get(key, 'deny')
+            if cap != 'deny':
+                answer = _caller_answer(
+                    engine, question, context,
+                    ['Approve once', 'Deny'], _PERMISSION_SYSTEM)
+                scope = _permission_scope(answer or '')
+                if scope in ('once', 'always'):
+                    engine.grant_permission(permission, key, scope='once',
+                                            origin='caller')
+                    return (f'[granted] Permission "{permission}" approved '
+                            'by the caller (once).')
+                if scope == 'deny':
+                    return (f'[denied] Permission "{permission}" declined '
+                            'by the caller.')
     cap = engine._grant().get(key, 'deny')
     if cap == 'deny':
         return (f'[denied] Permission "{permission}" cannot be granted '
                 '(above the delegation ceiling).')
-    ask_policy = engine.config.get('ask_policy') or {}
-    if str(ask_policy.get('permission', 'auto')) == 'deny':
-        return f'[denied] Permission "{permission}" grants are disabled.'
     result = _prompt_permission(engine, question, context, permission, key)
     if result is not None:
         return result
@@ -132,7 +221,15 @@ def _prompt_direction(engine, question: str, context: str,
     return answer or _NO_ANSWER
 
 
-def _ask_direction(engine, question: str, context: str, options: list) -> str:
+def _ask_direction(engine, question: str, context: str, options: list,
+                   target: str = '') -> str:
+    ask_policy = engine.config.get('ask_policy') or {}
+    route = _route(engine, target, str(ask_policy.get('direction') or ''))
+    if route == 'caller':
+        answer = _caller_answer(engine, question, context, options,
+                                _ASK_SYSTEM)
+        if answer is not None:
+            return answer
     result = _prompt_direction(engine, question, context, options)
     return result if result is not None else _NO_ONE
 
@@ -141,13 +238,13 @@ def register_ask_tool(registry, engine) -> Callable:
     @registry.register(
         name='ask',
         description=(
-            "Ask the user a question and pause until it is answered, to get a "
-            "decision or permission mid-run instead of leaving it open. For a "
+            "Ask for a decision or permission mid-run instead of leaving it "
+            "open. A caller agent answers a sub-agent's ask when it can, and "
+            "the user answers at the root or as the explicit escalation. For a "
             "permission request set kind='permission' and name the tool or "
-            "category in permission; an approved request grants one use (or the "
-            "rest of the run when the user grants it). Use it when a choice "
-            "cannot be resolved from the task alone, then continue from the "
-            "answer."
+            "category in permission; a caller grant is one use, and a user "
+            "grant may be once or always. Use it when a choice cannot be "
+            "resolved from the task alone, then continue from the answer."
         ),
         parameters={
             'type': 'object',
@@ -182,24 +279,32 @@ def register_ask_tool(registry, engine) -> Callable:
                     'description': "For kind='permission': the tool name or "
                                    "permission category to request.",
                 },
+                'target': {
+                    'type': 'string',
+                    'enum': ['user', 'caller'],
+                    'description': "Who answers: 'caller' asks the delegating "
+                                   "agent and 'user' asks the person. The default "
+                                   "follows ask_policy.",
+                },
             },
             'required': ['question'],
         },
         category='ask',
         permission='ask',
         key_arg='question',
-        short='Ask the user for a decision',
+        short='Ask for a decision',
         confirm=False,
         silent=True,
     )
     def ask(question: str, context: str = '', options: list | None = None,
             kind: str = 'direction', permission: str = '',
-            _config=None) -> str:
+            target: str = '', _config=None) -> str:
         if kind == 'permission' and permission:
             return _ask_permission(engine, question, context or '',
-                                   options or [], permission)
+                                   options or [], permission, target)
         guard = _clarity_guard(engine, question, context or '', options or [])
         if guard is not None:
             return guard
-        return _ask_direction(engine, question, context or '', options or [])
+        return _ask_direction(engine, question, context or '', options or [],
+                              target)
     return ask

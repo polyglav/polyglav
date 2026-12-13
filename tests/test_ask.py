@@ -42,7 +42,7 @@ class TestAskTool(unittest.TestCase):
         self.assertIn('question', params)
         self.assertIn('context', params)
         self.assertIn('options', params)
-        self.assertNotIn('target', params)
+        self.assertIn('target', params)
 
     def test_human_ask_returns_answer(self):
         self.chat._init_tooling()
@@ -186,16 +186,16 @@ class TestAskTool(unittest.TestCase):
             out = sub._run_tool('ask', {'question': 'which port?'})
         self.assertEqual(out, 'use port 1234')
 
-    def test_subagent_default_ask_routes_to_user(self):
+    def test_subagent_default_ask_routes_to_caller(self):
         self.chat.roles.put(
             Role(name='w', system_prompt='Writer agent'), scope='local')
         sub = self.chat._new_sub_engine('w')
         sub._init_tooling()
-        with patch.object(self.chat._ask_ui, 'ask',
-                          return_value='user decision'):
-            out = sub._run_tool('ask', {'question': 'which option?'})
-        self.assertEqual(out, 'user decision')
-        self.chat.provider.chat_nonstreaming.assert_not_called()
+        self.chat.provider.chat_nonstreaming.return_value = {
+            'content': 'caller decision'}
+        out = sub._run_tool('ask', {'question': 'which option?'})
+        self.assertEqual(out, 'caller decision')
+        self.chat.provider.chat_nonstreaming.assert_called_once()
 
     def test_subagent_direction_policy_user_prompts(self):
         self.chat.roles.put(
@@ -208,13 +208,14 @@ class TestAskTool(unittest.TestCase):
         self.assertEqual(out, 'from user')
         self.chat.provider.chat_nonstreaming.assert_not_called()
 
-    def test_subagent_user_policy_prompts(self):
+    def test_subagent_target_user_prompts(self):
         self.chat.roles.put(
             Role(name='w', system_prompt='Writer agent'), scope='local')
         sub = self.chat._new_sub_engine('w')
         sub._init_tooling()
         with patch('builtins.input', return_value='from user'):
-            out = sub._run_tool('ask', {'question': 'which option?'})
+            out = sub._run_tool('ask', {'question': 'which option?',
+                                        'target': 'user'})
         self.assertEqual(out, 'from user')
         self.chat.provider.chat_nonstreaming.assert_not_called()
 

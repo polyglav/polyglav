@@ -9,16 +9,6 @@ Finished tasks are removed from this file and live in detail under the matching 
 - Effort: S < M < L
 - Provides: the capability the task delivers
 
-## Autonomous asks
-
-A dispatched run must not interrupt the operator with every question. The site promises "Start at one prompt. Let it work.", but every sub-agent and team ask currently reaches the terminal. Caller routing existed in v0.42 and was removed in v0.45 with the focus cleanup, and jobs kept the only agent-backed responder. Restore it with a permission-aware rule: the root asks the user, a sub-agent asks its caller when the caller can grant the request, and the manager role carries the one-time grants its members need.
-
-| Task | Effort | Provides |
-|------|--------|----------|
-| Caller ask routing - root asks the user, a sub-agent asks its caller when the caller's grant ceiling covers the request, and a caller grant is one-shot with `granted_by=caller` | M | a run that does not interrupt the operator |
-| Manager ask routing - team members ask the manager, answered by a consult of the manager model, with the manager role's `grant_permission` carrying the member categories | M | teams that resolve their own questions |
-| Ask routing tests - root, delegate siblings, sequential and hierarchical teams, permission grants, and headless behavior | S | confidence in the autonomy path |
-
 ## Security hardening and honest boundaries
 
 The shell allowlist, the JSON API, and the session store are where a local-first tool meets hostile input. The cheap gaps now fail closed, and the documentation no longer claims a boundary that only the exec sandbox can deliver. What remains is the static-check widening that those checks depend on.

@@ -10,7 +10,7 @@ DEFAULT_CONFIG = {
     'ask_min_question_chars': 8,
     'ask_policy': {
         'permission': 'auto',
-        'direction': '',
+        'direction': 'caller',
     },
     'auto_continue_max': 2,
     'base_url': 'https://api.ollama.com',

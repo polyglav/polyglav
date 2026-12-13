@@ -665,6 +665,7 @@ class Engine:
         sub.current_run.role = role_name
         sub.current_run.task = task
         sub._sub_run = True
+        sub._parent_engine = self
         sub._team_member_skills = dict(getattr(self, '_team_member_skills', {}) or {})
         sub._ask_ui = getattr(self, '_ask_ui', None)
         role_grant = ((agent_role.grant_permission if agent_role else None)
@@ -743,7 +744,6 @@ class Engine:
             role_name, mode=mode, skills=skills, task=task,
             session_name=session_name, run=run, link_parent=run is None)
         sub._delegate_depth = getattr(self, '_delegate_depth', 0) + 1
-        sub._parent_engine = self
         if run is not None:
             self.runs.reactivate(run.id)
         if ctx == 'compact':
