@@ -2,6 +2,7 @@
 
 ## v0.58.0 - 2026-12-13
 
+- Fixed hidden thinking summaries - a hidden reasoning round no longer flushes the step summary, so the counts accumulate across rounds and one line prints at the next visible text, stage break, or turn end.
 - Fixed run status after handoff - a child run that finishes through the handoff is finished in `RunRegistry`, and role-less sub-runs show as `sibling` in `/status`. Docs (`commands.md`)
 - Fixed interrupted shell - `run_command` runs in its own process group, and Ctrl-C or a timeout kills the group before the agent pauses, so a long shell no longer lingers and leaves the terminal stuck. Docs (`tools.md`)
 - Fixed output log escapes - the spinner uses CSI cursor save and restore, and the log strip regex removes `ESC 7` and `ESC 8`, so the transcript no longer keeps bare `7` and `8` characters. Docs (`config.md`)

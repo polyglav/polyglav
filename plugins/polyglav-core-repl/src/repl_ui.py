@@ -363,7 +363,7 @@ class ReplUI:
         self._stop_spinner()
 
     def thinking(self, text):
-        if self._compact_mode():
+        if self._compact_mode() and self._thinking_visible():
             self._flush_step()
         if not self._thinking_visible():
             return

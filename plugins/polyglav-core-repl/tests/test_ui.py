@@ -988,6 +988,27 @@ class TestCompactSteps(unittest.TestCase):
         value = self._capture(lambda: self.ui.token('answer'))
         self.assertIn('~ 1 command', value)
 
+    def test_hidden_thinking_keeps_summary_pending(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+
+        def run():
+            self.ui.turn_begin()
+            self.ui.thinking_begin()
+            self.ui.thinking('round one')
+            self.ui.thinking_end(1.0)
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 10, True)
+            self.ui.thinking_begin()
+            self.ui.thinking('round two')
+            self.ui.thinking_end(1.0)
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 10, True)
+            self.ui.footer(2.0, {'total': 20})
+
+        value = self._capture(run)
+        self.assertEqual(value.count('~ '), 1)
+        self.assertIn('~ 2 reads, 2 thoughts', value)
+
     def test_confirm_does_not_flush_summary(self):
         self.ui.turn_begin()
         self.ui.tool_begin('run_command', 'exec')
