@@ -61,6 +61,10 @@ CONTINUE_INSTRUCTION = ('Continue exactly where you stopped. '
 
 _MAX_DENIED_STREAK = 3
 
+_SIBLING_NOTE = (
+    'You are a delegated sibling agent, not the root. Do only the task in '
+    'this conversation, do not create roles, teams, or skills, and return a '
+    'final answer rather than treating the task as a new session.')
 _SUB_PERMISSION_NOTE = (
     'Operating note: you are a sub-agent with no interactive confirmation. '
     'Any tool in a category that resolves to "ask" is auto-denied. Do not '
@@ -604,6 +608,9 @@ class Engine:
         sub_config.apply('base_url', self.config.get('base_url') or '')
         system_prompt = (agent_role.system_prompt if agent_role
                          else str(self.config.get('system_prompt') or ''))
+        if agent_role is None:
+            system_prompt = (system_prompt.rstrip() + '\n\n' + _SIBLING_NOTE
+                             if system_prompt.strip() else _SIBLING_NOTE)
         names = list(agent_role.skills or []) if agent_role else []
         for name in (getattr(self, '_team_member_skills', {}) or {}).get(role_name, []):
             if name and name not in names:

@@ -2,7 +2,7 @@ import io
 import unittest
 from unittest.mock import patch
 
-from tests.helpers import make_chat
+from tests.helpers import make_chat, seed_roles
 
 
 class TestDelegateTool(unittest.TestCase):
@@ -33,6 +33,20 @@ class TestDelegateTool(unittest.TestCase):
                                   {'task': 'summarize the report'})
         self.assertIn('[delegate] summary text', out)
         self.assertEqual(len(list(self.sessions_dir.glob('sub_*.json'))), 1)
+
+    def test_roleless_sibling_gets_identity_note(self):
+        sub = self.chat._new_sub_engine('', task='summarize the report')
+        prompt = sub.config.get('system_prompt')
+        self.assertIn(str(self.chat.config.get('system_prompt')), prompt)
+        self.assertIn('You are a delegated sibling agent, not the root.',
+                      prompt)
+
+    def test_role_prompt_skips_sibling_note(self):
+        seed_roles(self.chat, 'reader')
+        sub = self.chat._new_sub_engine('reader', task='read the report')
+        prompt = sub.config.get('system_prompt')
+        self.assertEqual(prompt, 'You are the reader.')
+        self.assertNotIn('delegated sibling agent', prompt)
 
     def test_delegate_prints_step_summary(self):
         self.chat.config.set('verbosity.tools', 'full')
