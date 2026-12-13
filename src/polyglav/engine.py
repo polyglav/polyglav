@@ -786,7 +786,7 @@ class Engine:
         if (ok and (result.content or '').strip()
                 and verbosity_level(self.config, 'output') == 'on'):
             self.ui.sub_result(result.content, role=role_name)
-        self.ui.status_end(ok=ok, paused=paused)
+        self.ui.status_end(self._run_stats(result), ok=ok, paused=paused)
         self._last_sub_session = result.session
         status = 'paused' if paused else ('done' if ok else 'error')
         self.runs.finish(sub.current_run.id, status, usage=result.usage,
@@ -802,6 +802,23 @@ class Engine:
         metrics = getattr(self, '_stream_metrics', None)
         if metrics is not None:
             metrics.add(text)
+
+    def _run_stats(self, result: TurnResult) -> str:
+        if verbosity_level(self.config, 'stats') not in ('footer', 'all'):
+            return ''
+        try:
+            duration = float(getattr(result, 'duration', 0.0) or 0.0)
+        except (TypeError, ValueError):
+            duration = 0.0
+        usage = getattr(result, 'usage', None) or {}
+        total = usage.get('total_tokens')
+        if total is None:
+            total = (usage.get('prompt_tokens') or 0) + \
+                (usage.get('completion_tokens') or 0)
+        parts = [format_duration(duration)]
+        if total:
+            parts.append(f'{format_tokens(total)} tokens')
+        return '(' + ', '.join(parts) + ')'
 
     def _update_role_memory(self, role: str, session_name: str):
         memory_store = self.memory
@@ -1627,6 +1644,8 @@ class Engine:
         if status is None:
             return
         level, name, value, body, activity = status
+        tokens = (tokens if verbosity_level(self.config, 'stats') == 'all'
+                  else 0)
         suffix = f' ({int(tokens):,} tokens)' if tokens else ''
         if activity is not None:
             glyph, verb, label, params = activity

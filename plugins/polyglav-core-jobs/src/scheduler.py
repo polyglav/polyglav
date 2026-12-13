@@ -121,7 +121,7 @@ def _build_engine(config: Config, job: Job, verbose: bool,
         sub_config.apply('tools.deny', job.tools_deny)
     ui = HeadlessUI(auto='deny', verbose=verbose, stream=stream,
                     thinking_level=verbosity_level(sub_config, 'thinking'),
-                    footer_level=verbosity_level(sub_config, 'footer'))
+                    stats_level=verbosity_level(sub_config, 'stats'))
     engine = Engine(sub_config, ui=ui, plugin_manager=pm,
                     approve_models=job.approve_model or bool(job.model))
     supervisor = (job.supervisor

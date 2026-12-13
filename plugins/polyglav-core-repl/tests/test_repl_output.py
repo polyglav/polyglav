@@ -94,12 +94,11 @@ class TestReplOutput(unittest.TestCase):
     def test_flat_stage_lines(self):
         def run():
             self.ui.status_begin('Call writer (1/2)', name='writer')
-            self.ui.status_end('0s (120 tokens)')
+            self.ui.status_end('(0s, 120 tokens)')
 
         value = self._capture(run)
         self.assertIn('↳ Call writer (1/2)', value)
-        self.assertIn('✓ Worked: writer', value)
-        self.assertNotIn('120 tokens', value)
+        self.assertIn('✓ Worked: writer (0s, 120 tokens)', value)
         self.chat.config.set('verbosity.output', 'on')
         value = self._capture(
             lambda: self.ui.sub_result('[call writer] Draft done.', role='writer'))

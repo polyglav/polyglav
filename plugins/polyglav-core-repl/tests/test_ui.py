@@ -242,6 +242,7 @@ class TestThinkingSpinner(unittest.TestCase):
     def test_tool_status_shows_result_tokens(self):
         self.chat._init_tooling()
         self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.stats', 'all')
         from polyglav.engine import Engine
         out = io.StringIO()
         with patch('sys.stdout', new=out):
@@ -253,9 +254,9 @@ class TestThinkingSpinner(unittest.TestCase):
         from polyglav.ui import StatusMetrics
         self.chat._ui._status_metrics = StatusMetrics()
         self.chat._ui._spinner_label = 'Call writer'
-        self.chat.config.set('verbosity.status', 'off')
+        self.chat.config.set('verbosity.stats', 'off')
         self.assertEqual(self.chat._ui._spinner_text(), 'Call writer')
-        self.chat.config.set('verbosity.status', 'on')
+        self.chat.config.set('verbosity.stats', 'footer')
         self.assertRegex(self.chat._ui._spinner_text(),
                          r'Call writer \d+s')
         self.chat._ui._status_metrics = None
@@ -315,8 +316,7 @@ class TestThinkingSpinner(unittest.TestCase):
             self.chat._ui.status_begin('dev: planner...')
             self.chat._ui.status_end('(1.2s, 300 tokens)')
         value = out.getvalue()
-        self.assertIn('✓ Worked: dev: planner', value)
-        self.assertNotIn('(1.2s, 300 tokens)', value)
+        self.assertIn('✓ Worked: dev: planner (1.2s, 300 tokens)', value)
 
     def test_status_begin_prints_enter_marker(self):
         out = io.StringIO()
@@ -446,11 +446,11 @@ class TestWordStreaming(unittest.TestCase):
         self.assertEqual(self.ui._word_buffer, 'par')
 
     def test_footer_full_includes_speed(self):
-        self.chat.config.set('verbosity.footer', 'full')
+        self.chat.config.set('verbosity.stats', 'all')
         value = self._capture(
             lambda: self.ui.footer(2.0, {'total': 100, 'out': 50}))
         self.assertIn('25.0 t/s', value)
-        self.chat.config.set('verbosity.footer', 'summary')
+        self.chat.config.set('verbosity.stats', 'footer')
         value = self._capture(
             lambda: self.ui.footer(2.0, {'total': 100, 'out': 50}))
         self.assertNotIn('t/s', value)
@@ -472,12 +472,13 @@ class TestWordStreaming(unittest.TestCase):
         self.assertIn('hard\n', value)
         self.assertLess(value.index('hard'), value.index('Done (3s'))
 
-    def test_footer_off_hides_footer(self):
-        self.chat.config.set('verbosity.footer', 'off')
+    def test_footer_off_hides_stats(self):
+        self.chat.config.set('verbosity.stats', 'off')
         def run():
             self.ui.footer(3.0, {'in': 12, 'out': 8})
         value = self._capture(run)
-        self.assertNotIn('Done', value)
+        self.assertIn('✓ Done', value)
+        self.assertNotIn('(', value)
 
     def test_word_streaming_off_writes_immediately(self):
         self.chat.config.set('word_streaming', False)
@@ -941,7 +942,8 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_end('file_read', 'read', 120, True)
             self.ui.footer(1.2, {'total': 246})
         value = self._capture(run)
-        self.assertIn('~ 1 command, 1 edit, 1 read (', value)
+        self.assertIn('~ 1 command, 1 edit, 1 read', value)
+        self.assertNotIn('~ 1 command, 1 edit, 1 read (', value)
         self.assertIn('246 tokens', value)
         self.assertIn('✓ Done (1s, 246 tokens)', value)
         self.assertNotIn('$ Shell', value)
@@ -960,6 +962,7 @@ class TestCompactSteps(unittest.TestCase):
         self.assertIn('✓ Done (0s)', value)
 
     def test_call_prints_its_own_summary(self):
+        self.chat.config.set('verbosity.stats', 'all')
         def run():
             self.ui.turn_begin()
             self.ui.tool_begin('run_command', 'exec')
@@ -1017,7 +1020,7 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_error('Error: boom')
             self.ui.footer(1.0, {'total': 10})
         value = self._capture(run)
-        self.assertIn('~ 1 command (', value)
+        self.assertIn('~ 1 command', value)
         self.assertLess(value.index('~ 1 command'),
                         value.index('Error: boom'))
         self.assertNotIn('\n\n', value)
@@ -1030,7 +1033,7 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_error_result('boom output')
             self.ui.footer(1.0, {'total': 10})
         value = self._capture(run)
-        self.assertIn('~ 1 command (', value)
+        self.assertIn('~ 1 command', value)
         self.assertLess(value.index('~ 1 command'),
                         value.index('boom output'))
         self.assertNotIn('\n\n', value)
@@ -1053,7 +1056,7 @@ class TestCompactSteps(unittest.TestCase):
 
     def test_live_counts_in_full_mode(self):
         self.chat.config.set('verbosity.tools', 'full')
-        self.chat.config.set('verbosity.status', 'off')
+        self.chat.config.set('verbosity.stats', 'off')
         self.ui.turn_begin()
         self.ui.status_begin('Delegate scan', name='scan')
         self.ui.tool_begin('file_read', 'read')
@@ -1073,9 +1076,8 @@ class TestCompactSteps(unittest.TestCase):
             self.ui.tool_end('file_read', 'read', 40, True)
             self.ui.status_end('(1.0s, 40 tokens)')
         value = self._capture(run)
-        self.assertIn('~ 1 read (', value)
-        self.assertIn('✓ Worked: scan', value)
-        self.assertNotIn('(1.0s, 40 tokens)', value)
+        self.assertIn('~ 1 read', value)
+        self.assertIn('✓ Worked: scan (1.0s, 40 tokens)', value)
 
     def test_answer_flushes_summary_before_text(self):
         def run():

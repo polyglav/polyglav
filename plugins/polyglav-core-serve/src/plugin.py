@@ -153,7 +153,7 @@ def _run(args):
         return 2
     ui = HeadlessUI(auto='deny', verbose=False, stream=False,
                     thinking_level=verbosity_level(config, 'thinking'),
-                    footer_level=verbosity_level(config, 'footer'))
+                    stats_level=verbosity_level(config, 'stats'))
     engine = Engine(config, ui=ui)
     pm = getattr(engine, '_plugin_manager', None)
     mcp_service = pm.service('mcp_server') if pm is not None else None

@@ -60,7 +60,12 @@ class ReplUI:
     def _summary_glyph(self) -> str:
         return glyph(self._loop.config, 'summary', '~')
 
+    def _stats_level(self) -> str:
+        return verbosity_level(self._loop.config, 'stats')
+
     def _step_stats(self, duration: float, tokens: int) -> str:
+        if self._stats_level() != 'all':
+            return ''
         if tokens:
             return (f'({format_duration(duration)}, '
                     f'{format_tokens(tokens)} tokens)')
@@ -74,12 +79,13 @@ class ReplUI:
         if not text:
             return
         duration = max(0.0, time.monotonic() - frame.started)
+        stats = self._step_stats(duration, frame.tokens)
+        tail = f' {stats}' if stats else ''
         self.flush()
         self._stop_spinner()
         self._ensure_newline()
         self._emit(
-            f'{self._frame_indent()}{self._summary_glyph()} {text} '
-            f'{self._step_stats(duration, frame.tokens)}', DIM)
+            f'{self._frame_indent()}{self._summary_glyph()} {text}{tail}', DIM)
         self._steps_printed = True
         frame.counts.reset()
         frame.tokens = 0
@@ -186,11 +192,12 @@ class ReplUI:
         summary = frame.counts.render() if frame is not None else ''
         if summary:
             duration = max(0.0, time.monotonic() - frame.started)
+            stats = self._step_stats(duration, frame.tokens)
+            tail = f' {stats}' if stats else ''
             self.flush()
             self._ensure_newline()
             indent = '  ' * frame.indent
-            self._emit(f'{indent}{self._summary_glyph()} {summary} '
-                       f'{self._step_stats(duration, frame.tokens)}', DIM)
+            self._emit(f'{indent}{self._summary_glyph()} {summary}{tail}', DIM)
         if frame is not None and len(self._step_frames) > 1:
             self._step_frames.pop()
         self._status_metrics = None
@@ -202,6 +209,8 @@ class ReplUI:
         elif ok:
             mark = glyph(self._loop.config, 'done', '✓')
             body = f'{mark} Worked: {name}'
+            if note:
+                body += f' {note}'
             color = DIM
         else:
             mark = glyph(self._loop.config, 'error', '✗')
@@ -220,6 +229,8 @@ class ReplUI:
             key = 'done' if ok else 'error'
             mark = glyph(self._loop.config, key, '✓' if ok else '✗')
             body = f'{mark} Worked: {name}' if ok else f'{mark} {name}'
+            if note and ok:
+                body += f' {note}'
             self._emit(self._frame_indent() + body, DIM if ok else RED)
             return
         self.flush()
@@ -227,6 +238,8 @@ class ReplUI:
         key = 'done' if ok else 'error'
         mark = glyph(self._loop.config, key, '✓' if ok else '✗')
         body = f'{mark} Worked: {name}' if ok else f'{mark} {name}'
+        if note and ok:
+            body += f' {note}'
         self._emit(body, DIM if ok else RED)
 
     def turn_begin(self):
@@ -297,7 +310,7 @@ class ReplUI:
         if text:
             indent = '  ' * (frame.indent if frame is not None else 0)
             if (self._status_metrics is not None
-                    and verbosity_level(self._loop.config, 'status') == 'on'):
+                    and self._stats_level() in ('footer', 'all')):
                 return (f'{indent}{text} '
                         f'{format_duration(self._status_metrics.elapsed())}')
             return indent + text
@@ -308,7 +321,7 @@ class ReplUI:
             return indent + text
         label = self._spinner_label
         if (self._status_metrics is not None
-                and verbosity_level(self._loop.config, 'status') == 'on'):
+                and self._stats_level() in ('footer', 'all')):
             return (f'{label} '
                     f'{format_duration(self._status_metrics.elapsed())}')
         return label
@@ -540,11 +553,9 @@ class ReplUI:
         self._emit(f'  Refine query to: {new}', DIM)
 
     def footer(self, duration, counts, note='', status=''):
-        level = verbosity_level(self._loop.config, 'footer')
+        level = self._stats_level()
         if self._compact_mode():
             self._flush_step()
-        if level == 'off':
-            return
         self.flush()
         self._ensure_newline()
         if status == 'paused':
@@ -567,16 +578,19 @@ class ReplUI:
             mark = glyph(self._loop.config, 'done', '✓')
             label = 'Done'
             color = DIM
-        parts = [format_duration(duration)]
-        total = counts.get('total')
-        if total:
-            parts.append(f'{format_tokens(total)} tokens')
-        if level == 'full':
-            speed = format_speed(counts.get('out'), duration)
-            if speed:
-                parts.append(speed)
-        stats = '(' + ', '.join(parts) + ')'
-        body = f'{mark} {label} {stats}'
+        if level == 'off':
+            body = f'{mark} {label}'
+        else:
+            parts = [format_duration(duration)]
+            total = counts.get('total')
+            if total:
+                parts.append(f'{format_tokens(total)} tokens')
+            if level == 'all':
+                speed = format_speed(counts.get('out'), duration)
+                if speed:
+                    parts.append(speed)
+            stats = '(' + ', '.join(parts) + ')'
+            body = f'{mark} {label} {stats}'
         if note:
             body += f'  {note}'
         self._emit(body, color)
@@ -814,9 +828,9 @@ class SubRunUI:
 
     def worked(self, name, note='', ok=True):
         if self._compact():
-            self.parent.worked(name, ok=ok)
+            self.parent.worked(name, note, ok=ok)
             return
-        self.parent.worked(self._prefix + str(name), ok=ok)
+        self.parent.worked(self._prefix + str(name), note, ok=ok)
 
     def output_visible(self, role=''):
         return self.parent.output_visible(role)

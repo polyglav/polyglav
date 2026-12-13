@@ -561,7 +561,7 @@ class HeadlessUI:
                  show_thinking: bool | None = None,
                  show_thought_duration: bool | None = None,
                  thinking_level: str | None = None,
-                 footer_level: str | None = None):
+                 stats_level: str | None = None):
         self.auto = auto
         self.verbose = verbose
         self.stream = stream
@@ -573,7 +573,7 @@ class HeadlessUI:
             else:
                 thinking_level = 'off'
         self.thinking_level = thinking_level
-        self.footer_level = footer_level or 'summary'
+        self.stats_level = stats_level or 'footer'
         self.show_thinking = thinking_level != 'off'
         self.show_thought_duration = True
 
@@ -720,23 +720,26 @@ class HeadlessUI:
             sys.stderr.write(f'[refine: "{old}" → "{new}"]\n')
 
     def footer(self, duration, counts, note='', status=''):
-        if not self.stream or self.footer_level == 'off':
+        if not self.stream:
             return
         tail = f'  {note}' if note else ''
-        parts = [format_duration(duration)]
-        total = counts.get('total')
-        if total:
-            parts.append(f'{int(total):,} tokens')
-        if self.footer_level == 'full':
-            speed = format_speed(counts.get('out'), duration)
-            if speed:
-                parts.append(speed)
         if status == 'paused':
             label = '! Interrupted'
         elif status in ('error', 'truncated', 'empty'):
             label = '✗ Failed'
         else:
             label = '✓ Done'
+        if self.stats_level == 'off':
+            sys.stderr.write(f'{label}{tail}\n')
+            return
+        parts = [format_duration(duration)]
+        total = counts.get('total')
+        if total:
+            parts.append(f'{int(total):,} tokens')
+        if self.stats_level == 'all':
+            speed = format_speed(counts.get('out'), duration)
+            if speed:
+                parts.append(speed)
         stats = '(' + ', '.join(parts) + ')'
         sys.stderr.write(f'{label} {stats}{tail}\n')
 

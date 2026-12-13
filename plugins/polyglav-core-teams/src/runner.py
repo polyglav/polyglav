@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from polyglav.config import verbosity_level
 from polyglav.engine import TurnResult
 from polyglav.sessions import turns
-from polyglav.ui import format_duration, glyph
+from polyglav.ui import format_duration, format_tokens, glyph
 
 from teams import Team
 
@@ -146,11 +146,35 @@ class TeamRunner:
             result = self._run_team_stages(
                 team, task, skills=skills, resume=resume, context=context)
             ok = result.status in ('ok', 'truncated')
-            self.ui.worked(team.name, ok=ok)
+            self.ui.worked(team.name, self._run_stats(result), ok=ok)
             return result
         finally:
             self.engine._team_stack = stack
             self.engine._team_depth = depth
+
+    def _run_stats(self, result: TeamRunResult) -> str:
+        if verbosity_level(self.config, 'stats') not in ('footer', 'all'):
+            return ''
+        duration = 0.0
+        total = 0
+        for stage in result.stages:
+            try:
+                duration += float(getattr(stage, 'duration', 0) or 0)
+            except (TypeError, ValueError):
+                pass
+            usage = getattr(stage, 'usage', None) or {}
+            count = usage.get('total_tokens')
+            if count is None:
+                count = ((usage.get('prompt_tokens') or 0)
+                         + (usage.get('completion_tokens') or 0))
+            try:
+                total += int(count or 0)
+            except (TypeError, ValueError):
+                pass
+        parts = [format_duration(duration)]
+        if total:
+            parts.append(f'{format_tokens(total)} tokens')
+        return '(' + ', '.join(parts) + ')'
 
     def _run_team_stage(self, team, stage, brief: str, skills: list | None,
                         resume: str = '', context: str = 'continue') -> TurnResult:

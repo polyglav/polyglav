@@ -352,6 +352,7 @@ class TestEngine(unittest.TestCase):
         self.engine._init_tooling()
         self.engine._ui = ui
         self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.stats', 'all')
         self.engine._show_tool_status(
             'run_command', {'command': 'ls', 'cwd': '/workspace'}, tokens=1234)
         self.assertEqual(ui.labels, ['$ Shell ls (1,234 tokens)'])
@@ -369,6 +370,7 @@ class TestEngine(unittest.TestCase):
         self.engine._init_tooling()
         self.engine._ui = ui
         self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.stats', 'all')
         out = self.engine._run_tool('read_file', {'path': '/definitely/not/here.txt'})
         self.assertIn('Error: file not found', out)
         self.assertEqual(ui.labels[0],
@@ -393,6 +395,7 @@ class TestEngine(unittest.TestCase):
         self.engine._init_tooling()
         self.engine._ui = ui
         self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.stats', 'all')
         self.engine._run_tool('run_command', {'command': 'echo hi'})
         self.assertEqual(ui.labels[0], 'confirm: Shell echo hi')
         self.assertTrue(ui.labels[1].startswith('$ Shell echo hi ('))
@@ -404,6 +407,7 @@ class TestEngine(unittest.TestCase):
         self.engine._init_tooling()
         self.engine._ui = ui
         self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.stats', 'all')
         empty = Path(self.engine._tmp.name) / 'empty.txt'
         empty.write_text('')
         out = self.engine._run_tool('read_file', {'path': str(empty)})

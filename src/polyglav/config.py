@@ -109,21 +109,20 @@ DEFAULT_CONFIG = {
     'tools.deny': [],
 }
 
-VERBOSITY_SCOPES = ('thinking', 'output', 'status', 'tools', 'footer')
+VERBOSITY_SCOPES = ('thinking', 'output', 'tools', 'stats')
 VERBOSITY_VALUES = {
     'thinking': ('off', 'assistant', 'agent', 'all'),
     'output': ('off', 'on'),
-    'status': ('off', 'on'),
     'tools': ('off', 'summary', 'full'),
-    'footer': ('off', 'summary', 'full'),
+    'stats': ('off', 'footer', 'all'),
 }
 VERBOSITY_PRESETS = {
-    'quiet': {'thinking': 'off', 'output': 'off', 'status': 'off',
-              'tools': 'off', 'footer': 'summary'},
-    'normal': {'thinking': 'off', 'output': 'off', 'status': 'on',
-               'tools': 'off', 'footer': 'summary'},
-    'verbose': {'thinking': 'all', 'output': 'on', 'status': 'on',
-                'tools': 'full', 'footer': 'full'},
+    'quiet': {'thinking': 'off', 'output': 'off',
+              'tools': 'off', 'stats': 'off'},
+    'normal': {'thinking': 'off', 'output': 'off',
+               'tools': 'off', 'stats': 'footer'},
+    'verbose': {'thinking': 'all', 'output': 'on',
+                'tools': 'full', 'stats': 'all'},
 }
 
 def verbosity_level(config, scope: str) -> str:
@@ -204,9 +203,8 @@ CONFIG_CHOICES = {
     'verbosity': ('quiet', 'normal', 'verbose'),
     'verbosity.thinking': ('off', 'assistant', 'agent', 'all', 'inherit'),
     'verbosity.output': ('off', 'on', 'inherit'),
-    'verbosity.status': ('off', 'on', 'inherit'),
     'verbosity.tools': ('off', 'summary', 'full', 'inherit'),
-    'verbosity.footer': ('off', 'summary', 'full', 'inherit'),
+    'verbosity.stats': ('off', 'footer', 'all', 'inherit'),
     'word_streaming': ('true', 'false'),
 }
 

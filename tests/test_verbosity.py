@@ -14,18 +14,18 @@ class TestVerbosityResolution(unittest.TestCase):
         quiet = {'verbosity': 'quiet'}
         self.assertEqual(verbosity_level(quiet, 'thinking'), 'off')
         self.assertEqual(verbosity_level(quiet, 'output'), 'off')
-        self.assertEqual(verbosity_level(quiet, 'status'), 'off')
         self.assertEqual(verbosity_level(quiet, 'tools'), 'off')
+        self.assertEqual(verbosity_level(quiet, 'stats'), 'off')
         normal = {'verbosity': 'normal'}
         self.assertEqual(verbosity_level(normal, 'thinking'), 'off')
         self.assertEqual(verbosity_level(normal, 'output'), 'off')
-        self.assertEqual(verbosity_level(normal, 'status'), 'on')
         self.assertEqual(verbosity_level(normal, 'tools'), 'off')
+        self.assertEqual(verbosity_level(normal, 'stats'), 'footer')
         verbose = {'verbosity': 'verbose'}
         self.assertEqual(verbosity_level(verbose, 'thinking'), 'all')
         self.assertEqual(verbosity_level(verbose, 'output'), 'on')
         self.assertEqual(verbosity_level(verbose, 'tools'), 'full')
-        self.assertEqual(verbosity_level(verbose, 'footer'), 'full')
+        self.assertEqual(verbosity_level(verbose, 'stats'), 'all')
 
     def test_scoped_override_wins(self):
         config = {'verbosity': 'quiet', 'verbosity.tools': 'full'}
@@ -131,10 +131,9 @@ class TestVerbosityRendering(unittest.TestCase):
         self.chat.config.set('verbosity.output', 'off')
         value = self._capture(lambda: (
             self.ui.status_begin('Call writer', name='writer'),
-            self.ui.status_end('1s')))
+            self.ui.status_end('(1s)')))
         self.assertIn('Call writer', value)
-        self.assertIn('✓ Worked: writer', value)
-        self.assertNotIn('1s', value)
+        self.assertIn('✓ Worked: writer (1s)', value)
 
     def test_tool_levels(self):
         self.chat.config.set('verbosity.tools', 'off')
@@ -156,16 +155,18 @@ class TestVerbosityRendering(unittest.TestCase):
         self.assertIn('output', value)
 
     def test_footer_levels(self):
-        self.chat.config.set('verbosity.footer', 'off')
+        self.chat.config.set('verbosity.stats', 'off')
         value = self._capture(lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertNotIn('Done', value)
-        self.chat.config.set('verbosity.footer', 'summary')
+        self.assertIn('✓ Done', value)
+        self.assertNotIn('1s', value)
+        self.chat.config.set('verbosity.stats', 'footer')
         value = self._capture(lambda: self.ui.footer(1.0, {'total': 42}))
         self.assertIn('✓ Done (1s, 42 tokens)', value)
-        self.chat.config.set('verbosity.footer', 'full')
+        self.chat.config.set('verbosity.stats', 'all')
         value = self._capture(
-            lambda: self.ui.footer(1.0, {'total': 42}))
-        self.assertIn('✓ Done (1s, 42 tokens)', value)
+            lambda: self.ui.footer(1.0, {'total': 42, 'out': 42}))
+        self.assertIn('✓ Done (1s, 42 tokens,', value)
+        self.assertIn('t/s', value)
 
 
 class TestVerbosityMigration(unittest.TestCase):
