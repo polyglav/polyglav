@@ -285,7 +285,8 @@ code,pre{font-family:var(--mono)}
 .tl-title .path{color:#8f8f97}
 .tl-help{color:#7c7c84;font-style:italic}
 .tl-mode{color:#8f8f97}
-.tl-thought,.tl-worked,.tl-approved,.tl-done,.tl-write,.tl-plan,.tl-todo,.tl-fetch{color:#8f8f97}
+.tl-summary,.tl-worked,.tl-approved,.tl-done,.tl-write,.tl-plan,.tl-todo,.tl-fetch{color:#8f8f97}
+.tl.sub{padding-left:18px}
 .tl-call{color:#6f9bff}
 .tl-run{color:#5fd75f}
 .tl-ask{color:#ff8700}
@@ -508,7 +509,7 @@ polyglav</code>
     <div class="sec-head">
       <span class="sec-num">02 / USE CASES</span>
       <h2>The same prompt,<br>pointed at real work.</h2>
-      <p>Pick a scenario. It plays a condensed session: a prompt or command, the specialists it brings in, the tools it runs, and the result it hands back.</p>
+      <p>Pick a scenario. It plays a condensed session: a prompt or command, the specialists it brings in, the steps it takes, and the result it hands back.</p>
     </div>
 
     <div class="usecases">
@@ -527,7 +528,7 @@ polyglav</code>
         <div class="term is-read">
           <div class="term-bar">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="term-title" id="termTitle">~/demo</span>
+            <span class="term-title" id="termTitle">~/demo:main</span>
             <span class="term-tag" id="sceneTag">01 / 05</span>
           </div>
           <div class="term-body" id="termBody" aria-hidden="true"></div>
@@ -683,98 +684,82 @@ polyglav</code>
 
   var scenes = [
     {
-      title:'~/demo', mode:'read',
+      title:'~/demo:main', mode:'read',
       desc:'One request becomes a hierarchical team of four roles, created through the catalog.',
       prompt:'Create a team to work on Polyglav.',
       lines:[
-        {k:'thought', t:'Thought 3.3s'},
-        {k:'fetch', t:'Fetch https://github.com/polyglav/polyglav (2,014 tokens)'},
+        {k:'summary', t:'1 read, 1 thought'},
         {k:'ask', t:'Allow "catalog"? This run needs write mode. [Y/n]'},
-        {k:'call', g:'+', t:'Catalog lead [action=save, kind=role] (7 tokens)'},
-        {k:'call', g:'+', t:'Catalog developer [action=save, kind=role] (8 tokens)'},
-        {k:'call', g:'+', t:'Catalog tester [action=save, kind=role] (8 tokens)'},
-        {k:'call', g:'+', t:'Catalog writer [action=save, kind=role] (7 tokens)'},
-        {k:'call', g:'+', t:'Catalog polyglav [kind=team, manager=lead] (8 tokens)'},
-        {k:'prose', t:'Created a hierarchical team of 4 roles'},
-        {k:'done', t:'Done (31.8s, 126.8k tokens)'}
+        {k:'approved', t:'approved'},
+        {k:'summary', t:'5 tools, 1 thought'},
+        {k:'prose', t:'Created a hierarchical team of 4 roles.'},
+        {k:'done', t:'Done (32s, 126.8k tokens)'}
       ]
     },
     {
-      title:'~/project', mode:'write',
+      title:'~/project:main', mode:'write',
       desc:'A planner, a programmer and a reviewer take one feature from request to green tests.',
       prompt:'Add retry with backoff to the fetch client and keep tests green',
       lines:[
-        {k:'thought', t:'Thought 1.2s'},
+        {k:'summary', t:'1 thought'},
         {k:'call', t:'Call planner'},
-        {k:'worked', t:'Worked: planner 2.8s (1,204 tokens)'},
+        {k:'summary', t:'2 reads, 1 thought', sub:true},
+        {k:'worked', t:'Worked: planner (3s, 3.1k tokens)'},
         {k:'call', t:'Call programmer'},
-        {k:'worked', t:'Worked: programmer 9.4s (6,118 tokens)'},
-        {k:'write', t:'Write src/client.py (18 tokens)'},
+        {k:'summary', t:'3 edits, 5 reads, 2 thoughts', sub:true},
+        {k:'worked', t:'Worked: programmer (9s, 9.2k tokens)'},
         {k:'ask', t:'Shell pytest -q - approve? [Y/n]'},
         {k:'approved', t:'approved'},
-        {k:'run', t:'Shell pytest -q (12 tokens)'},
-        {k:'out', t:'48 passed in 2.1s'},
+        {k:'summary', t:'1 command, 1 thought'},
         {k:'call', t:'Call reviewer'},
-        {k:'worked', t:'Worked: reviewer 3.1s (2,204 tokens)'},
+        {k:'summary', t:'1 read, 1 thought', sub:true},
+        {k:'worked', t:'Worked: reviewer (3s, 2.8k tokens)'},
         {k:'prose', t:'Retry helper added, three call sites updated, tests green.'},
-        {k:'done', t:'Done 22.4s (14,806 tokens)'}
+        {k:'done', t:'Done (22s, 14.8k tokens)'}
       ]
     },
     {
-      title:'~/migrations', mode:'write',
+      title:'~/migrations:main', mode:'write',
       desc:'A durable plan survives compaction: instructions, decisions, role split and current work.',
       prompt:'Migrate the CLI to argparse, keep it working across several sessions',
       lines:[
-        {k:'thought', t:'Thought 2.4s'},
-        {k:'plan', t:'Plan Migrate the CLI to argparse (17 tokens)'},
-        {k:'out', t:'Plan saved: .polyglav/plans/plan_20261126_101500_ab12cd.md (7 steps)'},
-        {k:'todo', t:'Todo Read current CLI entry points [action=add] (43 tokens)'},
-        {k:'out', t:'Todo updated: 4 open, 0 done'},
+        {k:'summary', t:'2 tools, 6 reads, 2 thoughts'},
         {k:'call', t:'Call programmer'},
-        {k:'worked', t:'Worked: programmer 41.2s (28,104 tokens)'},
+        {k:'summary', t:'4 edits, 3 reads, 2 thoughts', sub:true},
+        {k:'worked', t:'Worked: programmer (41s, 28.1k tokens)'},
         {k:'prose', t:'Stage 1 merged. Plan and todo saved; both survive compaction.'},
-        {k:'done', t:'Done 52.0s (33,912 tokens)'}
+        {k:'done', t:'Done (52s, 74.3k tokens)'}
       ]
     },
     {
-      title:'~/notes', mode:'write',
+      title:'~/notes:main', mode:'write',
       desc:'The bundled jobs plugin adds a scheduler. One Tuesday prompt becomes an approved cron job.',
       prompt:'Keep docs and changelog fresh every Tuesday at 09:00',
       lines:[
-        {k:'thought', t:'Thought 2.1s'},
-        {k:'ask', t:'Shell polyglav jobs add docs-refresh --cron "0 9 * * 2" --prompt "refresh docs and... - approve? [Y/n]'},
+        {k:'ask', t:'Shell polyglav jobs add docs-refresh --cron "0 9 * * 2" ... - approve? [Y/n]'},
         {k:'approved', t:'approved'},
-        {k:'run', t:'Shell polyglav jobs add docs-refresh --cron "0 9 * * 2" --prompt "refresh docs and... (48 tokens)'},
-        {k:'out', t:'Added job: docs-refresh [approved]'},
-        {k:'out', t:"  schedule: cron '0 9 * * 2'"},
-        {k:'out', t:'  status:   approved - runs on schedule'},
-        {k:'prose', t:'Runs every Tuesday at 09:00. Start the scheduler with polyglav jobs daemon.'},
-        {k:'done', t:'Done 8.2s (2,914 tokens)'}
+        {k:'summary', t:'1 command, 1 thought'},
+        {k:'prose', t:'Job docs-refresh approved. Runs every Tuesday at 09:00; start the scheduler with polyglav jobs daemon.'},
+        {k:'done', t:'Done (8s, 2.9k tokens)'}
       ]
     },
     {
-      title:'~/work', mode:'write',
+      title:'~/work:main', mode:'write',
       desc:'The bundled fleet plugin gives each folder its own agent and a supervisor to watch them while you are away.',
       prompt:'One agent per folder under ~/work, show me them all',
       lines:[
-        {k:'thought', t:'Thought 1.4s'},
         {k:'ask', t:'Shell polyglav fleet status - approve? [Y/n]'},
         {k:'approved', t:'approved'},
-        {k:'run', t:'Shell polyglav fleet status (71 tokens)'},
-        {k:'out', t:'AGENT  ENABLED  PORT  PID    STATE    RESTARTS  LAST ERROR'},
-        {k:'out', t:'api    yes      8788  48211  running  0/unlim'},
-        {k:'out', t:'web    yes      8789  48212  running  0/unlim'},
-        {k:'out', t:'cli    yes      8790  48213  running  0/unlim'},
-        {k:'out', t:'infra  yes      8791  48214  running  0/unlim'},
-        {k:'prose', t:'4 agents running. /status summarizes the fleet.'},
-        {k:'done', t:'Done 6.4s (3,118 tokens)'}
+        {k:'summary', t:'1 command, 1 thought'},
+        {k:'prose', t:'api, web, cli, and infra are running. /status summarizes the fleet.'},
+        {k:'done', t:'Done (6s, 3.1k tokens)'}
       ]
     }
   ];
 
   var GLYPHS = {
     thought:'✓', call:'↳', worked:'✓', write:'→', plan:'#', todo:'-',
-    run:'$', ask:'?', approved:'✓', done:'✓', fetch:'↓'
+    run:'$', ask:'?', approved:'✓', done:'✓', fetch:'↓', summary:'~'
   };
 
   var body = document.getElementById('termBody');
@@ -849,6 +834,7 @@ polyglav</code>
     body.appendChild(row('prompt', scene.prompt, '>'));
     scene.lines.forEach(function(l){
       var line = row(l.k, l.t, l.g);
+      if (l.sub){ line.classList.add('sub'); }
       line.style.opacity = '1';
       line.style.transform = 'none';
       body.appendChild(line);
@@ -907,6 +893,7 @@ polyglav</code>
       if (id !== runId){ return; }
       var l = scene.lines[n];
       var line = row(l.k, l.t, l.g);
+      if (l.sub){ line.classList.add('sub'); }
       body.appendChild(line);
       void line.offsetWidth;
       reveal(line);

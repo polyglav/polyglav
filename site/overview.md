@@ -4,7 +4,7 @@
 
 ![Polyglav terminal session](polyglav.svg)
 
-Current version: **v0.58.0** (Python >= 3.11, MIT, zero external dependencies)
+Current version: **v0.59.0** (Python >= 3.11, MIT, zero external dependencies)
 
 An agent is a model plus a harness. Polyglav is the harness: a deliberately small, auditable, zero-dependency agentic core. The model plans, the tool registry acts, and a single streaming loop powers an interactive REPL, a headless CLI, and an HTTP API.
 

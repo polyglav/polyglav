@@ -1,16 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="410" viewBox="0 0 720 410" role="img" aria-label="A Replio terminal session">
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="410" viewBox="0 0 720 410" role="img" aria-label="A Polyglav terminal session">
   <defs>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
       <feDropShadow dx="0" dy="2" stdDeviation="14" flood-color="#000000" flood-opacity="0.4"/>
     </filter>
     <style>
       text { font-family: "SF Mono", Monaco, "Cascadia Code", monospace; font-size: 13.5px; }
-      .ask { fill: #F80; }
+      .ask { fill: #ff8700; }
       .bar { fill: #223; }
-      .dim  { fill: #888; }
-      .prompt { fill: #2DE; }
-      .text { fill: #EEF; }
-      .title { fill: #678; text-size: 12px; }
+      .call { fill: #6f9bff; }
+      .dim  { fill: #8f8f97; }
+      .prompt { fill: #00afaf; }
+      .text { fill: #eeeeec; }
+      .title { fill: #8f8f97; font-size: 12px; }
     </style>
   </defs>
 
@@ -24,21 +25,21 @@
     <circle cx="60" cy="20" r="6" fill="#2C4"/>
     <text class="title" x="320" y="22" text-anchor="middle">polyglav</text>
 
-    <text class="dim" x="16" y="60"><tspan class="text" font-weight="bold">Polyglav v0.58.0</tspan> ~/finances:main</text>
-    <text x="16" y="80"><tspan class="dim" font-style="italic">/help to list commands</tspan></text>
-    <text x="16" y="100"><tspan class="dim">@ Read mode (ollama/gpt-oss:20b)</tspan></text>
+    <text class="dim" x="16" y="58"><tspan class="text" font-weight="bold">Polyglav v0.59.0</tspan> ~/finances:main</text>
+    <text x="16" y="77"><tspan class="dim" font-style="italic">/help to list commands</tspan></text>
+    <text x="16" y="96"><tspan class="dim">@ Read mode (ollama/gpt-oss:20b)</tspan></text>
 
-    <text x="16" y="120"><tspan class="prompt">&gt; Hi Poly, please review this month's invoices and flag unusual charges</tspan></text>
-    <text x="16" y="140"><tspan class="dim">↳ Call analyst</tspan></text>
-    <text x="16" y="160"><tspan class="dim">✓ Worked: analyst 3.3s (1,204 tokens)</tspan></text>
-    <text x="16" y="180"><tspan class="dim">← Read invoices/*.csv</tspan></text>
-    <text x="16" y="200"><tspan class="dim">✓ Thought 0.9s</tspan></text>
-    <text x="16" y="220"><tspan class="text">Something unusual found:</tspan></text>
-    <text x="16" y="240"><tspan class="text">- One invoice missing a purchase order last month</tspan></text>
-    <text x="16" y="260"><tspan class="ask">? Create one page summary? [Y/n]</tspan></text>
-    <text x="16" y="280"><tspan class="dim">→ Created report.md</tspan></text>
-    <text class="dim" x="16" y="300">✓ Done 7.8s (8,378 tokens)</text>
-
-    <text x="16" y="320"><tspan class="text">_</tspan></text>
+    <text x="16" y="115"><tspan class="prompt">&gt; Hi Poly, please review this month's invoices and flag unusual charges</tspan></text>
+    <text x="16" y="134"><tspan class="call">↳ Call analyst</tspan></text>
+    <text x="16" y="153"><tspan class="dim">  ~ 1 read, 1 thought</tspan></text>
+    <text x="16" y="172"><tspan class="dim">✓ Worked: analyst (3s, 4.6k tokens)</tspan></text>
+    <text x="16" y="191"><tspan class="dim">~ 2 reads, 1 thought</tspan></text>
+    <text x="16" y="210"><tspan class="text">Something unusual found:</tspan></text>
+    <text x="16" y="229"><tspan class="text">- One invoice missing a purchase order last month</tspan></text>
+    <text x="16" y="248"><tspan class="ask">? Create one page summary? [Y/n]</tspan></text>
+    <text x="16" y="267"><tspan class="dim">✓ approved</tspan></text>
+    <text x="16" y="286"><tspan class="text">Saved a one page summary to report.md.</tspan></text>
+    <text x="16" y="305"><tspan class="dim">✓ Done (9s, 11.6k tokens)</tspan></text>
+    <text x="16" y="324"><tspan class="prompt">&gt; </tspan><tspan class="text">_</tspan></text>
   </g>
 </svg>
