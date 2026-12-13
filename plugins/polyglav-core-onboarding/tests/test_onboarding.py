@@ -177,8 +177,8 @@ class TestOnboarding(unittest.TestCase):
         self.assertTrue(self.config.get('output_log'))
         self.assertEqual(self.config.get('verbosity.thinking'), 'off')
         self.assertEqual(self.config.get('verbosity.output'), 'off')
-        self.assertEqual(self.config.get('verbosity.tools'), 'full')
-        self.assertEqual(self.config.get('verbosity.status'), 'on')
+        self.assertIsNone(self.config.get('verbosity.tools'))
+        self.assertIsNone(self.config.get('verbosity.stats'))
         self.assertIn('widget assistant', self.config.get('system_prompt'))
         self.assertTrue(self.config.local_path.exists())
         self.assertEqual(self.config.get('base_url'), 'https://api.ollama.com')
@@ -198,15 +198,13 @@ class TestOnboarding(unittest.TestCase):
             plugin.PROMPT_PERSONA: '',
             plugin.PROMPT_REASONING: 'agent',
             plugin.PROMPT_OUTPUT_SCOPE: 'on',
-            plugin.PROMPT_TOOL_STATS: 'y',
-            plugin.PROMPT_STATUS: 'n',
             plugin.PROMPT_OUTPUT: 'n',
         })
         self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
         self.assertEqual(self.config.get('verbosity.thinking'), 'agent')
         self.assertEqual(self.config.get('verbosity.output'), 'on')
-        self.assertEqual(self.config.get('verbosity.tools'), 'full')
-        self.assertEqual(self.config.get('verbosity.status'), 'off')
+        self.assertIsNone(self.config.get('verbosity.tools'))
+        self.assertIsNone(self.config.get('verbosity.stats'))
 
     def test_run_keeps_stored_key(self):
         chat = self._chat()

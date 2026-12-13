@@ -2,6 +2,7 @@
 
 ## v0.59.0
 
+- Changed onboarding defaults - the tool detail and live status questions are removed, so a new project keeps the compact display. Tests: `polyglav-core-onboarding`
 - Changed verbosity stats - `verbosity.stats` replaces `verbosity.footer` and `verbosity.status` with `off`, `footer`, and `all`. `footer`, the default, shows duration and tokens on Worked and Done, and `all` also adds them to step summaries, model speed, and per-tool lines. Older `verbosity.footer` and `verbosity.status` values are ignored. Docs (`config.md`, `tools.md`)
 - Added team demo to site - the landing page opens with the catalog session that creates a hierarchical team of four roles, for five scenes in all.
 - Added static site installer - `site/install.sh` provisions nginx, a Let's Encrypt certificate, and a firewall for the static site from `POLYGLAV_DOMAIN` and an optional `POLYGLAV_EMAIL`, with no domain or contact address in the repository. Docs (`deploy.md`)
