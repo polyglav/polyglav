@@ -285,7 +285,7 @@ code,pre{font-family:var(--mono)}
 .tl-title .path{color:#8f8f97}
 .tl-help{color:#7c7c84;font-style:italic}
 .tl-mode{color:#8f8f97}
-.tl-thought,.tl-worked,.tl-approved,.tl-done,.tl-write,.tl-plan,.tl-todo{color:#8f8f97}
+.tl-thought,.tl-worked,.tl-approved,.tl-done,.tl-write,.tl-plan,.tl-todo,.tl-fetch{color:#8f8f97}
 .tl-call{color:#6f9bff}
 .tl-run{color:#5fd75f}
 .tl-ask{color:#ff8700}
@@ -359,7 +359,8 @@ code,pre{font-family:var(--mono)}
   .scenes{display:grid;grid-template-columns:repeat(2,1fr);border-left:1px solid var(--line);border-top:1px solid var(--line)}
   .scene-btn{border-right:1px solid var(--line);padding:13px 12px}
   .scene-btn:nth-child(2n){border-right:0}
-  .scene-btn:nth-child(n+3){border-bottom:0}
+  .scene-btn:last-child:nth-child(odd){grid-column:span 2;border-right:0}
+  .scene-btn:nth-child(n+5){border-bottom:0}
   .scene-desc{margin-top:16px}
   .how{grid-template-columns:repeat(2,1fr)}
   .features{grid-template-columns:repeat(2,1fr)}
@@ -513,20 +514,21 @@ polyglav</code>
     <div class="usecases">
       <div>
         <div class="scenes" role="group" aria-label="Use cases">
-          <button class="scene-btn" type="button" aria-pressed="true" data-scene="0"><span class="n" aria-hidden="true">01</span><span>Ship a change</span></button>
-          <button class="scene-btn" type="button" aria-pressed="false" data-scene="1"><span class="n" aria-hidden="true">02</span><span>Plan a long run</span></button>
-          <button class="scene-btn" type="button" aria-pressed="false" data-scene="2"><span class="n" aria-hidden="true">03</span><span>Leave it running</span></button>
-          <button class="scene-btn" type="button" aria-pressed="false" data-scene="3"><span class="n" aria-hidden="true">04</span><span>Run many agents</span></button>
+          <button class="scene-btn" type="button" aria-pressed="true" data-scene="0"><span class="n" aria-hidden="true">01</span><span>Create a team</span></button>
+          <button class="scene-btn" type="button" aria-pressed="false" data-scene="1"><span class="n" aria-hidden="true">02</span><span>Ship a change</span></button>
+          <button class="scene-btn" type="button" aria-pressed="false" data-scene="2"><span class="n" aria-hidden="true">03</span><span>Plan a long run</span></button>
+          <button class="scene-btn" type="button" aria-pressed="false" data-scene="3"><span class="n" aria-hidden="true">04</span><span>Leave it running</span></button>
+          <button class="scene-btn" type="button" aria-pressed="false" data-scene="4"><span class="n" aria-hidden="true">05</span><span>Run many agents</span></button>
         </div>
-        <p class="scene-desc" id="sceneDesc">A planner, a programmer and a reviewer take one feature from request to green tests.</p>
+        <p class="scene-desc" id="sceneDesc">One request becomes a hierarchical team of four roles, created through the catalog.</p>
       </div>
 
       <div class="stage" id="stage">
-        <div class="term is-write">
+        <div class="term is-read">
           <div class="term-bar">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="term-title" id="termTitle">~/project</span>
-            <span class="term-tag" id="sceneTag">01 / 04</span>
+            <span class="term-title" id="termTitle">~/demo</span>
+            <span class="term-tag" id="sceneTag">01 / 05</span>
           </div>
           <div class="term-body" id="termBody" aria-hidden="true"></div>
           <div class="term-progress" aria-hidden="true"><span id="progress"></span></div>
@@ -681,6 +683,23 @@ polyglav</code>
 
   var scenes = [
     {
+      title:'~/demo', mode:'read',
+      desc:'One request becomes a hierarchical team of four roles, created through the catalog.',
+      prompt:'Create a team to work on Polyglav.',
+      lines:[
+        {k:'thought', t:'Thought 3.3s'},
+        {k:'fetch', t:'Fetch https://github.com/polyglav/polyglav (2,014 tokens)'},
+        {k:'ask', t:'Allow "catalog"? This run needs write mode. [Y/n]'},
+        {k:'call', g:'+', t:'Catalog lead [action=save, kind=role] (7 tokens)'},
+        {k:'call', g:'+', t:'Catalog developer [action=save, kind=role] (8 tokens)'},
+        {k:'call', g:'+', t:'Catalog tester [action=save, kind=role] (8 tokens)'},
+        {k:'call', g:'+', t:'Catalog writer [action=save, kind=role] (7 tokens)'},
+        {k:'call', g:'+', t:'Catalog polyglav [kind=team, manager=lead] (8 tokens)'},
+        {k:'prose', t:'Created a hierarchical team of 4 roles'},
+        {k:'done', t:'Done (31.8s, 126.8k tokens)'}
+      ]
+    },
+    {
       title:'~/project', mode:'write',
       desc:'A planner, a programmer and a reviewer take one feature from request to green tests.',
       prompt:'Add retry with backoff to the fetch client and keep tests green',
@@ -755,7 +774,7 @@ polyglav</code>
 
   var GLYPHS = {
     thought:'✓', call:'↳', worked:'✓', write:'→', plan:'#', todo:'-',
-    run:'$', ask:'?', approved:'✓', done:'✓'
+    run:'$', ask:'?', approved:'✓', done:'✓', fetch:'↓'
   };
 
   var body = document.getElementById('termBody');
@@ -806,7 +825,7 @@ polyglav</code>
   function banner(scene){
     var frag = document.createDocumentFragment();
     var label = scene.mode.charAt(0).toUpperCase() + scene.mode.slice(1);
-    frag.appendChild(rowHtml('title', '<strong>Polyglav v0.58.0</strong> <span class="path">' + scene.title + '</span>'));
+    frag.appendChild(rowHtml('title', '<strong>Polyglav v0.59.0</strong> <span class="path">' + scene.title + '</span>'));
     frag.appendChild(row('help', '/help to list commands'));
     frag.appendChild(row('mode', '@ ' + label + ' mode (' + MODEL + ')'));
     return frag;
@@ -829,7 +848,7 @@ polyglav</code>
     body.appendChild(banner(scene));
     body.appendChild(row('prompt', scene.prompt, '>'));
     scene.lines.forEach(function(l){
-      var line = row(l.k, l.t);
+      var line = row(l.k, l.t, l.g);
       line.style.opacity = '1';
       line.style.transform = 'none';
       body.appendChild(line);
@@ -887,7 +906,7 @@ polyglav</code>
     for (var n = 0; n < scene.lines.length; n += 1){
       if (id !== runId){ return; }
       var l = scene.lines[n];
-      var line = row(l.k, l.t);
+      var line = row(l.k, l.t, l.g);
       body.appendChild(line);
       void line.offsetWidth;
       reveal(line);

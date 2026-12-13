@@ -2,6 +2,7 @@
 
 ## v0.59.0
 
+- Added team demo to site - the landing page opens with the catalog session that creates a hierarchical team of four roles, for five scenes in all.
 - Added static site installer - `site/install.sh` provisions nginx, a Let's Encrypt certificate, and a firewall for the static site from `POLYGLAV_DOMAIN` and an optional `POLYGLAV_EMAIL`, with no domain or contact address in the repository. Docs (`deploy.md`)
 
 ## v0.58.0 - 2026-12-13
