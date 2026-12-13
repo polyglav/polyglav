@@ -1,13 +1,14 @@
 import os
 import sys
 import json
+from datetime import datetime
 from pathlib import Path
 
 from .. import get_version
 from ..config import (VERBOSITY_PRESETS, VERBOSITY_SCOPES, VERBOSITY_VALUES,
                        verbosity_level)
 from ..config_service import ConfigError, ConfigService
-from ..ui import DIM, RED, RESET, format_duration, format_tokens
+from ..ui import DIM, RED, RESET, format_duration, format_speed, format_tokens
 
 SUB_INDENT = 4
 
@@ -152,6 +153,25 @@ def register_builtins(registry):
     def cancel_cmd(_=None):
         chat.cancel_turn()
 
+    def _turn_speed(turns):
+        turn = turns[-1] if turns else None
+        if not turn:
+            return ''
+        usage = turn.get('usage') or {}
+        completion = usage.get('completion_tokens')
+        start = turn.get('started_at')
+        end = turn.get('ended_at')
+        if not isinstance(completion, int) or completion <= 0:
+            return ''
+        if not start or not end:
+            return ''
+        try:
+            seconds = (datetime.fromisoformat(end)
+                       - datetime.fromisoformat(start)).total_seconds()
+        except ValueError:
+            return ''
+        return format_speed(completion, seconds)
+
     @registry.register('status', description='Show the current session, runs, jobs, and plugins')
     def status_cmd(_=None):
         from ..modes import mode_name
@@ -168,6 +188,9 @@ def register_builtins(registry):
         turn_usage = _usage_text(report['turn'])
         if turn_usage:
             print(f'  turn:     {turn_usage}')
+        speed = _turn_speed(chat.current_session.turns)
+        if speed:
+            print(f'  speed:    {speed}')
         session_usage = _usage_text(report['session'])
         if session_usage:
             print(f'  tokens:   {session_usage}')
@@ -249,6 +272,9 @@ def register_builtins(registry):
         turn_usage = _usage_text(report['turn'])
         if turn_usage:
             print(f'  turn:     {turn_usage}')
+        speed = _turn_speed(chat.current_session.turns)
+        if speed:
+            print(f'  speed:    {speed}')
         session_usage = _usage_text(report['session'])
         if session_usage:
             print(f'  session:  {session_usage}')

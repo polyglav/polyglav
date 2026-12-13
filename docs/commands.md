@@ -48,7 +48,7 @@ Run `polyglav` and type `/` to tab-complete commands. Use `/help` or `/help <cmd
 | `/skills`               |                | Manage skills: `list`, `new <name>`, `remove <name>`, `show <name>`. See [skills.md](skills.md) |
 | `/summary`              |                | Summarize the current session into `.polyglav/summaries/<session>.md` without trimming the provider context |
 | `/spawn`                |                | Launch, list, stop, or ask a scoped serve agent. `/spawn <name> <path>` launches one, `/spawn ask <name> <prompt>` delegates to it, `/spawn stop <name>` stops it, and `/spawn` lists agents |
-| `/status`               |                | Show the model, mode, current session, token context and window, current-turn and session token usage, live runs, plugins, jobs, and fleet state |
+| `/status`               |                | Show the model, mode, current session, token context and window, current-turn and session token usage, live runs, plugins, jobs, and fleet state. It also reports tokens per second for the last turn. |
 | `/teams`                |                | Manage teams: `list` (`list <tag>` filters), `new <name> [description]`, `remove <name>`, `run <name> <task>`, `show <name>`. See [teams.md](teams.md) |
 | `/thinking`             | `/reasoning`   | Show or set the reasoning scope: `off`, `assistant`, `agent`, or `all` (`/thinking on` = `all`, `off` = `off`). `off` hides the reasoning text and counts it in the step summary. Prints `@ Thinking: <scope>` |
 | `/verbosity`            | `/verbose`     | Show or set display scopes: `/verbosity`, `/verbosity <scope>`, `/verbosity <scope> <value>`, `/verbosity preset quiet\|normal\|verbose`, `/verbosity reset [scope]` |

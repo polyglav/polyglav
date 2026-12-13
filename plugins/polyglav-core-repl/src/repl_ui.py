@@ -8,7 +8,7 @@ from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
     YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_duration,
-    format_tokens,
+    format_speed, format_tokens,
     glyph, glyph_map, reasoning_visible,
     render_markdown, _hidden_input, _key_input, _select_option, _timed_input,
     is_internal_verdict_line,
@@ -568,10 +568,15 @@ class ReplUI:
             mark = glyph(self._loop.config, 'done', '✓')
             label = 'Done'
             color = DIM
+        parts = [format_duration(duration)]
         total = counts.get('total')
-        stats = (f'({format_duration(duration)}, '
-                 f'{format_tokens(total)} tokens)'
-                 if total else f'({format_duration(duration)})')
+        if total:
+            parts.append(f'{format_tokens(total)} tokens')
+        if level == 'full':
+            speed = format_speed(counts.get('out'), duration)
+            if speed:
+                parts.append(speed)
+        stats = '(' + ', '.join(parts) + ')'
         body = f'{mark} {label} {stats}'
         if note:
             body += f'  {note}'

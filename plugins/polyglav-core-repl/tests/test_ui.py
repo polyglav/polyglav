@@ -419,6 +419,16 @@ class TestWordStreaming(unittest.TestCase):
         self.assertEqual(value, 'line1\n')
         self.assertEqual(self.ui._word_buffer, 'par')
 
+    def test_footer_full_includes_speed(self):
+        self.chat.config.set('verbosity.footer', 'full')
+        value = self._capture(
+            lambda: self.ui.footer(2.0, {'total': 100, 'out': 50}))
+        self.assertIn('25.0 t/s', value)
+        self.chat.config.set('verbosity.footer', 'summary')
+        value = self._capture(
+            lambda: self.ui.footer(2.0, {'total': 100, 'out': 50}))
+        self.assertNotIn('t/s', value)
+
     def test_footer_paused_status(self):
         def run():
             self.ui.footer(3.0, {'total': 10}, status='paused')

@@ -340,6 +340,19 @@ class TestCommandSurface(unittest.TestCase):
         self.assertIn('runs:', text)
         self.assertIn('ctx ', text)
 
+    def test_status_shows_speed(self):
+        self.chat.current_session.start_turn()
+        self.chat.current_session.end_turn(
+            'ok', usage={'completion_tokens': 100, 'total_tokens': 100})
+        turn = self.chat.current_session.turns[-1]
+        turn['started_at'] = '2026-01-01T00:00:00+00:00'
+        turn['ended_at'] = '2026-01-01T00:00:02+00:00'
+        with patch('sys.stdout', new=io.StringIO()) as out:
+            self.chat.registry.dispatch('/status')
+        text = out.getvalue()
+        self.assertIn('speed:', text)
+        self.assertIn('50.0 t/s', text)
+
     def test_context_reports_tokens(self):
         self.chat.current_session.start_turn()
         self.chat.current_session.end_turn(

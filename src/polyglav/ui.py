@@ -53,6 +53,17 @@ def format_tokens(value) -> str:
     return str(number)
 
 
+def format_speed(tokens, seconds) -> str:
+    try:
+        count = int(tokens or 0)
+        elapsed = float(seconds or 0)
+    except (TypeError, ValueError):
+        return ''
+    if count <= 0 or elapsed <= 0:
+        return ''
+    return f'{count / elapsed:.1f} t/s'
+
+
 def format_duration(value) -> str:
     try:
         total = int(float(value or 0))
@@ -712,16 +723,22 @@ class HeadlessUI:
         if not self.stream or self.footer_level == 'off':
             return
         tail = f'  {note}' if note else ''
+        parts = [format_duration(duration)]
         total = counts.get('total')
-        seg = f' ({int(total):,} tokens)' if total else ''
+        if total:
+            parts.append(f'{int(total):,} tokens')
+        if self.footer_level == 'full':
+            speed = format_speed(counts.get('out'), duration)
+            if speed:
+                parts.append(speed)
         if status == 'paused':
             label = '! Interrupted'
         elif status in ('error', 'truncated', 'empty'):
             label = '✗ Failed'
         else:
             label = '✓ Done'
-        sys.stderr.write(
-            f'{label} {format_duration(duration)}{seg}{tail}\n')
+        stats = '(' + ', '.join(parts) + ')'
+        sys.stderr.write(f'{label} {stats}{tail}\n')
 
     def info(self, msg):
         if self.verbose:
