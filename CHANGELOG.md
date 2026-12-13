@@ -2,6 +2,7 @@
 
 ## v0.58.0
 
+- Changed history command - `/history <n>` expands into a compact event list with every prompt, thought, call, tool input and output, and answer, while `/print <n>.<m>` reprints one part in full. Removed `--thoughts`, `--calls`, `--parts`, and the `N:M` selector. Docs (`commands.md`, `session.md`)
 - Changed delegate and call lines - the stage line names the target (`↳ Delegate sibling`, `↳ Call <role>`) instead of a trimmed task, `output=on` prints the full task and the final answer as the tool result, and `✓ Worked:` no longer repeats duration and tokens. Docs (`config.md`, `swarm.md`, `jobs.md`)
 - Added thought counts to summaries - thinking segments are counted in the live line and step summary, for example `1 command, 10 thoughts`, and the `✓ Thought` marker is gone so hidden reasoning no longer expands the transcript. Docs (`config.md`, `commands.md`)
 - Changed footer status - a paused turn ends with `… Interrupted` instead of `✓ Done`, and error, truncated, and empty turns use their own marks. Docs (`config.md`)

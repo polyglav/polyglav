@@ -134,92 +134,61 @@ class TestHistoryCommand(unittest.TestCase):
         self.chat.sessions.save(child)
         return session
 
-    def test_calls_compact_tree(self):
+    def test_single_turn_lists_events(self):
         self._call_session()
-        out = self._dispatch('/history 1 --calls')
-        self.assertIn('~ 1 command, 1 read', out)
-        self.assertIn('↳ Call researcher', out)
-        self.assertIn('sub_child [researcher]', out)
-        self.assertIn('~ 1 search', out)
+        out = self._dispatch('/history 1')
+        self.assertIn('#1.1 user  do work', out)
+        self.assertIn('#1.2 run_command', out)
+        self.assertIn('#1.4 call', out)
+        self.assertIn('sub_child', out)
         self.assertIn('/print <n>.<part>', out)
 
-    def test_calls_parts_tree(self):
+    def test_single_turn_event_details(self):
         self._call_session()
-        out = self._dispatch('/history 1 --calls --parts')
-        self.assertIn('#1.2 [tool: run_command]', out)
-        self.assertIn('#1.4 [tool: call]', out)
-        self.assertIn('sub-sessions:', out)
-        self.assertIn('#1.2 [tool: web_search]', out)
+        out = self._dispatch('/history 1')
+        self.assertIn('#1.2 run_command  {"command": "pytest"}  exit 0', out)
+        self.assertIn('#1.4 call', out)
+        self.assertIn('-> sub_child', out)
 
-    def test_calls_tree_sessions(self):
+    def test_tree_lists_sub_sessions(self):
         self._call_session()
-        out = self._dispatch('/history --tree --calls')
+        out = self._dispatch('/history --tree')
         self.assertIn('sub_child - 1 turns [researcher]', out)
-        self.assertIn('↳ Call researcher', out)
 
-    def test_calls_sub_target(self):
+    def test_sub_target_expands_events(self):
         self._call_session()
-        out = self._dispatch('/history sub:sub_child --calls')
-        self.assertIn('~ 1 search', out)
-        self.assertIn('sub work', out)
+        out = self._dispatch('/history sub:sub_child 1')
+        self.assertIn('#1.1 user  sub work', out)
+        self.assertIn('web_search', out)
 
     def test_parts_include_user_and_assistant(self):
         add_turn(self.chat.current_session, user='the prompt',
                  thinking='a thought',
                  tools=[('file_read', {'path': 'a.py'}, 'code')],
                  answer='the answer')
-        out = self._dispatch('/history 1 --parts')
-        self.assertIn('#1.1 [user]', out)
-        self.assertIn('the prompt', out)
-        self.assertIn('#1.3 [tool: file_read]', out)
+        out = self._dispatch('/history 1')
+        self.assertIn('#1.1 user  the prompt', out)
+        self.assertIn('#1.2 thinking  a thought', out)
+        self.assertIn('#1.3 file_read', out)
         self.assertIn('code', out)
-        self.assertIn('#1.2 [thinking]', out)
-        self.assertIn('a thought', out)
-        self.assertIn('#1.4 [assistant]', out)
-        self.assertIn('the answer', out)
+        self.assertIn('#1.4 text  the answer', out)
 
-    def test_parts_with_thoughts(self):
-        add_turn(self.chat.current_session, user='the prompt',
-                 thinking='a thought', answer='the answer')
-        out = self._dispatch('/history 1 --parts --thoughts')
-        self.assertIn('#1.2 [thinking]', out)
-        self.assertIn('a thought', out)
-
-    def test_parts_full_uncaps_content(self):
+    def test_full_part_via_print(self):
         add_turn(self.chat.current_session, user='prompt',
                  answer='y' * 5000)
-        capped = self._dispatch('/history 1 --parts')
-        self.assertIn('more chars, use --full', capped)
-        full = self._dispatch('/history 1 --parts --full')
+        capped = self._dispatch('/history 1')
+        self.assertIn('#1.2 text', capped)
+        self.assertNotIn('y' * 5000, capped)
+        full = self._dispatch('/print 1.2 --full')
         self.assertIn('y' * 5000, full)
-        self.assertNotIn('more chars, use --full', full)
 
-    def test_tree_parts_include_assistant(self):
-        add_turn(self.chat.current_session, user='root prompt',
-                 answer='root answer')
-        out = self._dispatch('/history --tree --parts')
-        self.assertIn('root prompt', out)
-        self.assertIn('root answer', out)
-
-    def test_thoughts_excerpt(self):
+    def test_thoughts_preview_dim(self):
         add_turn(self.chat.current_session,
                  thinking='Thinking about the answer\nmore details')
-        out = self._dispatch('/history 1 --thoughts')
-        self.assertIn('Thinking about the answer', out)
+        out = self._dispatch('/history 1')
+        self.assertIn('#1.2 thinking  Thinking about the answer', out)
         self.assertNotIn('more details', out)
         self.assertIn('\033[90m', out)
-
-    def test_thoughts_all_prints_full_text(self):
-        add_turn(self.chat.current_session,
-                 thinking='first thought\nsecond thought')
-        out = self._dispatch('/history 1 --thoughts all')
-        self.assertIn('first thought', out)
-        self.assertIn('second thought', out)
-
-    def test_no_thoughts_by_default(self):
-        add_turn(self.chat.current_session, thinking='hidden thought')
-        out = self._dispatch('/history 1')
-        self.assertNotIn('hidden thought', out)
 
     def test_run_session_target(self):
         self._saved('other', user='other prompt')
@@ -296,7 +265,7 @@ class TestHistoryCommand(unittest.TestCase):
     def test_empty_session_header(self):
         out = self._dispatch('/history')
         self.assertIn('- 0 turns', out)
-        self.assertIn('/print <n> reprints a turn', out)
+        self.assertIn('/print <n>.<part> prints one part in full', out)
 
     def test_role_in_header(self):
         self.chat.current_session.role = 'assistant'
