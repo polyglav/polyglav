@@ -1000,7 +1000,7 @@ class Engine:
         turn['status'] = 'running'
         self.current_run.status = 'running'
         self.session_auto_save()
-        return self._agent_loop()
+        return self._agent_loop(resume=True)
 
     def continue_turn(self) -> TurnResult | None:
         return self.steer_turn(CONTINUE_INSTRUCTION)
@@ -1036,13 +1036,17 @@ class Engine:
         return self._agent_loop(seed_tool=(name, arguments))
 
     def _agent_loop(self, seed_tool: tuple[str, dict] | None = None,
-                    deny_tools: list[str] | None = None) -> TurnResult:
+                    deny_tools: list[str] | None = None,
+                    resume: bool = False) -> TurnResult:
         self._denied_streak = 0
         self._pause_after_tool = False
         self._auto_compact_done = False
         self._turn_compactions: list[dict] = []
         self._request_round = 0
         self._turn_deny_tools = {str(name) for name in (deny_tools or [])}
+        carry_open = (bool(getattr(self, '_turn_thinking_open', False))
+                      if resume else False)
+        self._turn_thinking_open = False
         self._round_weights, self._last_prompt_tokens = self._compact_history()
         turn_begin = getattr(self.ui, 'turn_begin', None)
         if not getattr(self, '_sub_run', False) and callable(turn_begin):
@@ -1160,7 +1164,7 @@ class Engine:
                         })
                     s_content = ''
                     s_thinking = ''
-                    parser = _ThinkingTagParser()
+                    parser = _ThinkingTagParser(carry_open)
                     provider_reasoning = False
 
                     def route(segments):
@@ -1255,6 +1259,7 @@ class Engine:
                         flush_parser()
                     except KeyboardInterrupt:
                         flush_parser()
+                        self._turn_thinking_open = parser.in_thinking
                         end_thinking()
                         content += s_content
                         thinking += s_thinking
@@ -1312,6 +1317,7 @@ class Engine:
                     if aborted:
                         break
                     if tool_calls_detected:
+                        carry_open = False
                         break
                     content += s_content
                     thinking += s_thinking
@@ -1320,6 +1326,7 @@ class Engine:
                             if content and max_continues > 0 and consumes < max_continues:
                                 consumes += 1
                                 attempt = 1
+                                carry_open = parser.in_thinking
                                 self.ui.info(f'(output truncated - continuing '
                                              f'{consumes}/{max_continues})')
                                 continue
@@ -1342,6 +1349,7 @@ class Engine:
                         if not content and not thinking:
                             if attempt < max_attempts:
                                 attempt += 1
+                                carry_open = False
                                 if retry_delay:
                                     time.sleep(retry_delay)
                                 continue
@@ -1354,6 +1362,7 @@ class Engine:
                         self.ui.info(f'(stream ended before a completion event - retrying '
                                      f'{attempt}/{max_attempts - 1})')
                         attempt += 1
+                        carry_open = False
                         if retry_delay:
                             time.sleep(retry_delay)
                         continue
@@ -1378,6 +1387,8 @@ class Engine:
                 status = 'paused'
                 paused = True
         finally:
+            if not paused:
+                self._turn_thinking_open = False
             if content or thinking:
                 end = datetime.now(timezone.utc)
                 duration = round((end - turn_start).total_seconds(), 1)

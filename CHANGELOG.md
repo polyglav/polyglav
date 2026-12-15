@@ -2,6 +2,7 @@
 
 ## v0.59.0
 
+- Fixed resumed thinking after interrupt - an open inline thinking block carries across requests of the same turn, so a continuation that starts inside reasoning stays in the thinking part until its closing tag arrives. A new turn resets the state.
 - Fixed split thinking tags - inline reasoning parsing buffers a partial tag across chunks and accepts `<thinking>`, `<think>`, and their closers with optional whitespace and case differences. Provider reasoning events take precedence, so tag-like text in an answer stays content.
 - Fixed prompt reprint after resize - a submitted prompt is only rewrapped in place when the terminal width and input layout still match, otherwise the formatted line prints below the readline output. The spinner is paused for the whole prompt read, and row clearing uses individual line erases instead of erase-to-end-of-screen.
 - Fixed status row rendering - the spinner and live status use one tracked row with width clamping and color resets instead of cursor save and restore, terminal echo is suppressed while the row is active so Enter cannot leave a duplicate frame, and a resize clears and redraws the row without erasing body text.

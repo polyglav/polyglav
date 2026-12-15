@@ -218,6 +218,39 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(result.thinking, 'reason')
         self.assertEqual(result.content, '<thinking>literal</thinking>')
 
+    def test_interrupted_inline_thinking_resumes_as_thinking(self):
+        def first():
+            yield {'type': 'token', 'content': '<think'}
+            yield {'type': 'token', 'content': '>start'}
+            raise KeyboardInterrupt
+
+        def second():
+            yield {'type': 'token', 'content': ' more</think >Answer'}
+            yield {'type': 'done', 'reason': 'stop'}
+
+        self.engine.provider.chat.side_effect = [first(), second()]
+        result = self.engine.chat('q')
+        self.assertEqual(result.status, 'paused')
+        self.assertIn('<think', result.thinking)
+        result = self.engine.continue_turn()
+        self.assertEqual(result.content, 'Answer')
+        self.assertIn('more', result.thinking)
+
+    def test_new_turn_resets_open_thinking_state(self):
+        def first():
+            yield {'type': 'token', 'content': '<think>start'}
+            raise KeyboardInterrupt
+
+        self.engine.provider.chat.side_effect = [
+            first(),
+            [{'type': 'token', 'content': 'Plain'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        self.engine.chat('q')
+        result = self.engine.chat('next')
+        self.assertEqual(result.content, 'Plain')
+        self.assertIsNone(result.thinking)
+
     def test_reasoning_and_thinking_persisted_to_session(self):
         self.engine.config.set('reasoning', 'high')
         self.engine.provider.chat.return_value = [

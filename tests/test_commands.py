@@ -418,7 +418,7 @@ class TestCommandSurface(unittest.TestCase):
             status='ok', content='done', session=self.chat.current_session.session_name))
         with patch('sys.stdout', new=io.StringIO()):
             self.chat.registry.dispatch('/continue')
-        self.chat._agent_loop.assert_called_once_with()
+        self.chat._agent_loop.assert_called_once_with(resume=True)
         self.assertEqual(turn['status'], 'running')
 
     def test_cancel_closes_paused_turn(self):
