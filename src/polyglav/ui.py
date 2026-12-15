@@ -149,25 +149,56 @@ class TeeStream:
         self._stream = stream
         self._file = open(path, 'a', encoding='utf-8', errors='replace')
         self._ansi = ansi
+        self._lock = threading.Lock()
+        self._pending = ''
+        self._pending_cr = False
+
+    def _emit_line(self):
+        self._file.write(self._pending + '\n')
+        self._pending = ''
+
+    def _buffer_clean(self, text):
+        for char in text:
+            if self._pending_cr:
+                self._pending_cr = False
+                if char == '\n':
+                    self._emit_line()
+                    continue
+                self._pending = ''
+            if char == '\r':
+                self._pending_cr = True
+                continue
+            if char == '\n':
+                self._emit_line()
+                continue
+            self._pending += char
 
     def write(self, text):
         self._stream.write(text)
-        if text and ('\r' not in text or '\n' in text):
+        if not text:
+            return len(text)
+        with self._lock:
             if self._ansi:
                 self._file.write(text)
             else:
                 clean = text.replace('\001', '').replace('\002', '')
-                self._file.write(_ANSI_RE.sub('', clean))
+                self._buffer_clean(_ANSI_RE.sub('', clean))
         return len(text)
 
     def flush(self):
         self._stream.flush()
-        self._file.flush()
+        with self._lock:
+            self._file.flush()
 
     def close(self):
         try:
-            self._file.flush()
-            self._file.close()
+            with self._lock:
+                if self._pending:
+                    self._emit_line()
+                    self._pending = ''
+                self._pending_cr = False
+                self._file.flush()
+                self._file.close()
         except OSError:
             pass
 

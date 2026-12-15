@@ -2,6 +2,7 @@
 
 ## v0.59.0
 
+- Fixed output log line buffering - the plain-text output log applies carriage returns to the current line and writes it when it settles, so transient spinner frames and cleared text no longer appear as fragments or stale lines. The ANSI log still keeps raw cursor writes. Docs (`config.md`)
 - Fixed resumed thinking after interrupt - an open inline thinking block carries across requests of the same turn, so a continuation that starts inside reasoning stays in the thinking part until its closing tag arrives. A new turn resets the state.
 - Fixed split thinking tags - inline reasoning parsing buffers a partial tag across chunks and accepts `<thinking>`, `<think>`, and their closers with optional whitespace and case differences. Provider reasoning events take precedence, so tag-like text in an answer stays content.
 - Fixed prompt reprint after resize - a submitted prompt is only rewrapped in place when the terminal width and input layout still match, otherwise the formatted line prints below the readline output. The spinner is paused for the whole prompt read, and row clearing uses individual line erases instead of erase-to-end-of-screen.

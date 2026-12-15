@@ -23,6 +23,42 @@ class TestTeeStream(unittest.TestCase):
             tee.close()
             self.assertEqual(path.read_text(), 'hello\n')
 
+    def test_skips_transient_status_frames(self):
+        import tempfile
+        from pathlib import Path
+        from polyglav.ui import TeeStream
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'log.txt'
+            tee = TeeStream(io.StringIO(), path)
+            tee.write('\r\033[K⠋ Thinking')
+            tee.write('\r\033[0m\033[K')
+            tee.write('body\n')
+            tee.close()
+            self.assertEqual(path.read_text(), 'body\n')
+
+    def test_carriage_return_overwrites_pending_line(self):
+        import tempfile
+        from pathlib import Path
+        from polyglav.ui import TeeStream
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'log.txt'
+            tee = TeeStream(io.StringIO(), path)
+            tee.write('abc\rdef\n')
+            tee.close()
+            self.assertEqual(path.read_text(), 'def\n')
+
+    def test_ansi_log_keeps_transient_writes(self):
+        import tempfile
+        from pathlib import Path
+        from polyglav.ui import TeeStream
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'log.txt'
+            tee = TeeStream(io.StringIO(), path, ansi=True)
+            tee.write('\rframe')
+            tee.write('body\n')
+            tee.close()
+            self.assertEqual(path.read_bytes().decode(), '\rframebody\n')
+
 
 class TestGlyphActivityLines(unittest.TestCase):
 
