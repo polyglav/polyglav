@@ -2,6 +2,8 @@ import subprocess
 import sys
 import readline
 import shutil
+import signal
+import threading
 import unicodedata
 from pathlib import Path
 
@@ -370,11 +372,32 @@ class ChatLoop(Engine):
         self._output_log_session = name
         sys.stdout = tee
 
+    def _install_resize_handler(self):
+        if not hasattr(signal, 'SIGWINCH'):
+            return None
+        if threading.current_thread() is not threading.main_thread():
+            return None
+        previous = signal.getsignal(signal.SIGWINCH)
+
+        def handle(signum, frame):
+            self._ui._resize_flag.set()
+
+        signal.signal(signal.SIGWINCH, handle)
+        return previous, handle
+
+    def _restore_resize_handler(self, installed):
+        if installed is None:
+            return
+        previous, _ = installed
+        signal.signal(signal.SIGWINCH, previous)
+
     def run(self):
         self._sync_output_log()
+        installed = self._install_resize_handler()
         try:
             self._run_repl()
         finally:
+            self._restore_resize_handler(installed)
             self._close_output_log()
 
     def print_header(self):

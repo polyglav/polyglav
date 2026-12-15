@@ -4,6 +4,7 @@ import select
 import sys
 import threading
 import time
+import unicodedata
 
 from .config import verbosity_level
 
@@ -108,6 +109,35 @@ def glyph(config, key: str, default: str) -> str:
 
 _ANSI_RE = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78])')
 _VERDICT_RE = re.compile(r'^\s*(?:[-*]\s+)?(?:\*\*)?VERDICT\s*:', re.I)
+
+
+def display_width(text: str) -> int:
+    width = 0
+    for char in _ANSI_RE.sub('', str(text or '')):
+        if unicodedata.combining(char):
+            continue
+        width += 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
+    return width
+
+
+def truncate_display(text: str, width: int) -> str:
+    value = str(text or '')
+    if width <= 0:
+        return ''
+    if display_width(value) <= width:
+        return value
+    if width == 1:
+        return '…'
+    out = []
+    used = 0
+    for char in value:
+        char_width = 0 if unicodedata.combining(char) else (
+            2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1)
+        if used + char_width > width - 1:
+            break
+        out.append(char)
+        used += char_width
+    return ''.join(out) + '…'
 
 
 def is_internal_verdict_line(line: str) -> bool:

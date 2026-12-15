@@ -184,7 +184,8 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertIsNone(self.chat._ui._spinner_thread)
         value = out.getvalue()
-        self.assertIn('\033[u\r\033[J', value)
+        self.assertNotIn('\033[u', value)
+        self.assertNotIn('\033[J', value)
         self.assertNotIn('Thought', value)
 
     def test_thinking_end_without_spinner_is_clean(self):
@@ -208,7 +209,8 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertIsNone(self.chat._ui._spinner_thread)
         self.assertIn('↳ Delegating to writer', out.getvalue())
-        self.assertIn('\033[u\r\033[J', out.getvalue())
+        self.assertNotIn('\033[u', out.getvalue())
+        self.assertNotIn('\033[J', out.getvalue())
 
     def test_status_metrics_label(self):
         from polyglav.ui import StatusMetrics
@@ -260,6 +262,32 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertRegex(self.chat._ui._spinner_text(),
                          r'Call writer \d+s')
         self.chat._ui._status_metrics = None
+
+    def test_status_row_resets_color_and_clamps_width(self):
+        ui = self.chat._ui
+        out = io.StringIO()
+        with patch('sys.stdout', new=out), \
+             patch.object(ui, '_status_columns', return_value=8):
+            with ui._spinner_lock:
+                ui._draw_status_locked('hello world')
+            frame = out.getvalue()
+            self.assertTrue(frame.startswith('\r\033[0m\033[K'))
+            self.assertTrue(frame.endswith('\033[0m'))
+            self.assertIn('…', frame)
+            self.assertNotIn('\n', frame)
+            self.assertTrue(ui._status_visible)
+            out.seek(0)
+            out.truncate(0)
+            ui._stop_spinner()
+        self.assertIn('\033[K', out.getvalue())
+        self.assertNotIn('\033[J', out.getvalue())
+        self.assertFalse(ui._status_visible)
+
+    def test_stopped_spinner_without_draw_writes_nothing(self):
+        out = io.StringIO()
+        with patch('sys.stdout', new=out):
+            self.chat._ui._stop_spinner()
+        self.assertEqual(out.getvalue(), '')
 
     def test_confirm_restarts_spinner(self):
         ui = self.chat._ui

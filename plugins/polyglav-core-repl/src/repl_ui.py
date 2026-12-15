@@ -1,4 +1,5 @@
 import re
+import shutil
 import sys
 import threading
 import time
@@ -7,11 +8,11 @@ from polyglav.config import verbosity_level
 from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
-    YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled, format_duration,
-    format_speed, format_tokens,
+    YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled,
+    format_duration, format_speed, format_tokens,
     glyph, glyph_map, reasoning_visible,
-    render_markdown, _hidden_input, _key_input, _select_option, _timed_input,
-    is_internal_verdict_line,
+    render_markdown, truncate_display, _hidden_input, _key_input,
+    _select_option, _timed_input, is_internal_verdict_line,
 )
 
 
@@ -40,6 +41,9 @@ class ReplUI:
         self._spinner_frame = 0
         self._spinner_label = 'Thinking'
         self._prompting = threading.Event()
+        self._resize_flag = threading.Event()
+        self._status_visible = False
+        self._echo_saved = None
         self._word_buffer = ''
         self._thinking_streamed = False
         self._status_name = ''
@@ -288,6 +292,59 @@ class ReplUI:
             return tuple(raw)
         return SPINNER_FRAMES
 
+    def _status_columns(self) -> int:
+        try:
+            return max(1, shutil.get_terminal_size().columns)
+        except OSError:
+            return 80
+
+    def _clear_status_locked(self) -> None:
+        if not self._status_visible:
+            return
+        sys.stdout.write(f'\r{RESET}\033[K')
+        sys.stdout.flush()
+        self._status_visible = False
+
+    def _draw_status_locked(self, text: str) -> None:
+        line = truncate_display(
+            ' '.join(str(text or '').splitlines()),
+            max(1, self._status_columns() - 1))
+        sys.stdout.write(f'\r{RESET}\033[K{line}{RESET}')
+        sys.stdout.flush()
+        self._status_visible = True
+
+    def _disable_echo(self) -> None:
+        if self._echo_saved is not None:
+            return
+        try:
+            import termios
+        except ImportError:
+            return
+        try:
+            fd = sys.stdin.fileno()
+            original = termios.tcgetattr(fd)
+            updated = list(original)
+            updated[3] &= ~termios.ECHO
+            termios.tcsetattr(fd, termios.TCSADRAIN, updated)
+            self._echo_saved = (fd, original)
+        except (AttributeError, OSError, ValueError, termios.error):
+            self._echo_saved = None
+
+    def _restore_echo(self) -> None:
+        saved = self._echo_saved
+        self._echo_saved = None
+        if saved is None:
+            return
+        try:
+            import termios
+        except ImportError:
+            return
+        try:
+            fd, original = saved
+            termios.tcsetattr(fd, termios.TCSADRAIN, original)
+        except (AttributeError, OSError, ValueError, termios.error):
+            pass
+
     def _spinner_run(self):
         while not self._spinner_stop.is_set():
             if self._prompting.is_set():
@@ -299,9 +356,10 @@ class ReplUI:
             with self._spinner_lock:
                 if self._spinner_stop.is_set():
                     break
-                sys.stdout.write(
-                    f'\033[u\r\033[K{frame} {self._spinner_text()}')
-                sys.stdout.flush()
+                if self._resize_flag.is_set():
+                    self._resize_flag.clear()
+                    self._clear_status_locked()
+                self._draw_status_locked(f'{frame} {self._spinner_text()}')
             self._spinner_stop.wait(SPINNER_INTERVAL)
 
     def _spinner_text(self) -> str:
@@ -330,30 +388,31 @@ class ReplUI:
         self._stop_spinner()
 
     def _start_spinner(self, label: str | None = None):
-        if self._spinner_thread is not None and self._spinner_thread.is_alive():
+        with self._spinner_lock:
+            if self._spinner_thread is not None and self._spinner_thread.is_alive():
+                if label:
+                    self._spinner_label = label
+                return
             if label:
                 self._spinner_label = label
-            return
-        if label:
-            self._spinner_label = label
-        self._spinner_stop.clear()
-        self._spinner_frame = 0
-        sys.stdout.write('\033[s')
-        sys.stdout.flush()
-        self._spinner_thread = threading.Thread(
-            target=self._spinner_run, name='polyglav-spinner', daemon=True)
-        self._spinner_thread.start()
+            self._spinner_stop.clear()
+            self._spinner_frame = 0
+            self._status_visible = False
+            self._disable_echo()
+            self._spinner_thread = threading.Thread(
+                target=self._spinner_run, name='polyglav-spinner', daemon=True)
+            self._spinner_thread.start()
 
     def _stop_spinner(self):
-        if self._spinner_thread is None or not self._spinner_thread.is_alive():
-            self._spinner_thread = None
-            return
-        self._spinner_stop.set()
-        self._spinner_thread.join(timeout=0.5)
-        self._spinner_thread = None
+        thread = self._spinner_thread
+        if thread is not None:
+            self._spinner_stop.set()
+            if thread is not threading.current_thread():
+                thread.join(timeout=0.5)
         with self._spinner_lock:
-            sys.stdout.write('\033[u\r\033[J')
-            sys.stdout.flush()
+            self._clear_status_locked()
+            self._spinner_thread = None
+        self._restore_echo()
 
     def request_begin(self, label: str = 'Waiting'):
         self.flush()
