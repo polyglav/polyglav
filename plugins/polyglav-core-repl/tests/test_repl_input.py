@@ -108,6 +108,20 @@ class TestReplInput(unittest.TestCase):
         self._run(['hello', EOFError])
         self.chat.chat.assert_called_once_with('hello')
 
+    def test_read_input_marks_prompting(self):
+        ui = self.chat._ui
+        seen = []
+
+        def fake_input(prompt):
+            seen.append(ui._prompting.is_set())
+            return 'hello'
+
+        with patch('polyglav_core_repl_chat.input', side_effect=fake_input):
+            value = self.chat._read_input('> ')
+        self.assertEqual(value, 'hello')
+        self.assertEqual(seen, [True])
+        self.assertFalse(ui._prompting.is_set())
+
     def test_empty_line_skipped(self):
         self._run(['', 'hello', EOFError])
         self.chat.chat.assert_called_once_with('hello')

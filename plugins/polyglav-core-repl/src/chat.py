@@ -4,12 +4,11 @@ import readline
 import shutil
 import signal
 import threading
-import unicodedata
 from pathlib import Path
 
 from polyglav.config import Config, config_bool
 from polyglav.engine import Engine
-from polyglav.ui import DIM, MAGENTA, RESET
+from polyglav.ui import DIM, MAGENTA, RESET, display_width
 from repl_ui import ReplUI
 from polyglav.modes import mode_color, resolve_mode, unknown_mode
 from polyglav import get_version
@@ -20,13 +19,7 @@ MAIN_PROMPT = '> '
 CONT_PROMPT = '... '
 
 
-def _display_width(text: str) -> int:
-    width = 0
-    for char in text:
-        if unicodedata.combining(char):
-            continue
-        width += 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
-    return width
+_display_width = display_width
 
 
 def _terminal_columns() -> int:
@@ -89,6 +82,7 @@ class ChatLoop(Engine):
         self._output_log = None
         self._output_log_session = ''
         self._output_log_base = None
+        self._input_columns = None
         self._load_history(config)
         self._setup_readline()
 
@@ -249,17 +243,25 @@ class ChatLoop(Engine):
         return line
 
     def _read_input(self, prompt: str) -> str:
+        prompting = getattr(self._ui, '_prompting', None)
+        already = prompting.is_set() if prompting is not None else True
+        if prompting is not None and not already:
+            prompting.set()
         stop = getattr(self._ui, '_stop_spinner', None)
         if callable(stop):
             stop()
         try:
+            self._input_columns = _terminal_columns()
             return input(prompt)
         finally:
             sys.stdout.write('\033[0m')
             sys.stdout.flush()
+            if prompting is not None and not already:
+                prompting.clear()
 
     def _reprint_line(self, text: str) -> None:
         if not text:
+            self._input_columns = None
             return
         engine = self.active()
         if text.startswith('/'):
@@ -274,9 +276,12 @@ class ChatLoop(Engine):
         columns = _terminal_columns()
         width = _display_width(MAIN_PROMPT) + _display_width(text)
         rows = max(1, (width + columns - 1) // columns)
-        for _ in range(rows):
-            sys.stdout.write('\033[A')
-        sys.stdout.write('\r\033[J')
+        recorded = getattr(self, '_input_columns', None)
+        self._input_columns = None
+        safe = width <= columns and (recorded is None or recorded == columns)
+        if safe:
+            for _ in range(rows):
+                sys.stdout.write('\033[A\r\033[K')
         sys.stdout.write(f'\001{color}\002{label} {body}\001\033[0m\002\n')
         sys.stdout.flush()
 

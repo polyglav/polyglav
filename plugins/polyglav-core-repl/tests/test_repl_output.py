@@ -53,14 +53,23 @@ class TestReplOutput(unittest.TestCase):
     def test_short_reprint_clears_one_row(self):
         value = self._capture(lambda: self.chat._reprint_line('hello'))
         self.assertEqual(value.count('\033[A'), 1)
-        self.assertIn('\033[J', value)
+        self.assertIn('\033[A\r\033[K', value)
+        self.assertNotIn('\033[J', value)
 
-    def test_long_reprint_clears_all_wrapped_rows(self):
+    def test_wrapped_reprint_prints_fresh_line(self):
         with patch('polyglav_core_repl_chat._terminal_columns', return_value=10):
             value = self._capture(lambda: self.chat._reprint_line('x' * 25))
-        self.assertEqual(value.count('\033[A'), 3)
-        self.assertIn('\033[J', value)
+        self.assertNotIn('\033[A', value)
+        self.assertNotIn('\033[J', value)
         self.assertIn('> ' + 'x' * 25, value)
+
+    def test_reprint_skips_clearing_after_resize(self):
+        self.chat._input_columns = 40
+        with patch('polyglav_core_repl_chat._terminal_columns', return_value=10):
+            value = self._capture(lambda: self.chat._reprint_line('hello'))
+        self.assertNotIn('\033[A', value)
+        self.assertNotIn('\033[J', value)
+        self.assertIn('> hello', value)
 
     def test_display_width_counts_wide_and_combining(self):
         self.assertEqual(_display_width('abc'), 3)
