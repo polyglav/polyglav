@@ -248,9 +248,9 @@ class TestConfigMerge(_IsolatedConfigBase):
         self.assertEqual(c.get('tools.deny'), ['web_fetch'])
         self.assertEqual(c.get('temperature'), 0.1)
 
-    def test_tool_output_log_defaults_on(self):
+    def test_tool_output_log_key_removed(self):
         c = Config(path=str(self.project))
-        self.assertTrue(c.get('tool_output_log'))
+        self.assertIsNone(c.get('tool_output_log'))
         self.assertIsNone(c.get('tools_output_max_chars'))
 
     def test_reload_keeps_nested_defaults(self):

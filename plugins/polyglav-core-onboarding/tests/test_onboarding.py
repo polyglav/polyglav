@@ -5,9 +5,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from polyglav.config import Config
+from polyglav.ui import DIM
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
 if str(SRC) not in sys.path:
@@ -26,104 +28,68 @@ def _load():
 plugin = _load()
 
 
-class FakeFactory:
-    DEFAULT_BASE_URL = 'https://api.ollama.com'
-
-
-class FakeOpenAIFactory:
-    DEFAULT_BASE_URL = 'https://api.openai.com/v1'
-
-
 class FakeEntry:
-    def __init__(self, provider):
+    def __init__(self, provider, last_used=''):
         self.provider = provider
+        self.last_used = last_used
 
 
 class FakeProviders:
     def __init__(self):
         self.entries = {}
-        self.keys = {}
-        self.urls = {}
 
     def all(self):
-        return [FakeEntry(name) for name in sorted(self.entries)]
-
-    def api_key_for(self, name):
-        return self.keys.get(name, '')
-
-    def base_url_for(self, name):
-        return self.urls.get(name, '')
-
-    def put(self, name, base_url, api_key):
-        self.entries[name] = True
-        self.urls[name] = base_url
-        if api_key or name not in self.keys:
-            self.keys[name] = api_key
-
-
-class FakeModels:
-    def __init__(self):
-        self.entries = []
-
-    def put(self, provider, model):
-        self.entries.append((provider, model))
+        return list(self.entries.values())
 
 
 class FakeChat:
-    def __init__(self, config, connected=True, models=None):
+    def __init__(self, config):
         self.config = config
         self.providers = FakeProviders()
-        self.models = FakeModels()
-        self.connected = connected
-        self.model_list = list(models or ['model-a', 'model-b'])
-        self.reinitialized = False
+        self.current_session = SimpleNamespace(
+            session_name='ses_test', mode='')
+        self.banner_printed = False
 
-    def _merged_providers(self):
-        return {'ollama': FakeFactory, 'openai': FakeOpenAIFactory}
+    def print_banner(self):
+        self.banner_printed = True
+        print('Polyglav v0.59.0 /tmp')
+        print('/help to list commands')
 
-    def check_connection(self, **_kwargs):
-        if self.connected:
-            return True, 'ok', list(self.model_list)
-        return False, 'connection refused', []
-
-    def _reinit_provider(self):
-        self.reinitialized = True
-
-
-class FakeUI:
-    def __init__(self, secret='ui-key', confirm=True):
-        self.secret_value = secret
-        self.confirm_value = confirm
-        self.secret_prompts = []
-        self.confirm_prompts = []
-
-    def secret(self, prompt):
-        self.secret_prompts.append(prompt)
-        return self.secret_value
-
-    def confirm_text(self, prompt, default='y'):
-        self.confirm_prompts.append((prompt, default))
-        return self.confirm_value
+    def model_target(self):
+        raw = str(self.config.get('model') or '')
+        if '/' in raw:
+            provider, _, model = raw.partition('/')
+            return provider, '', model
+        return 'ollama', '', raw
 
 
 class TestOnboarding(unittest.TestCase):
 
     def setUp(self):
+        self._old_global = Config.GLOBAL_DIR
         self.tmp = tempfile.TemporaryDirectory()
+        Config.GLOBAL_DIR = Path(self.tmp.name) / 'global'
         self.config = Config(path=self.tmp.name)
         self._stdin = patch('sys.stdin')
         stdin = self._stdin.start()
         stdin.isatty.return_value = True
+        self._colors = patch.object(plugin, 'colors_enabled', return_value=False)
+        self._colors.start()
 
     def tearDown(self):
+        self._colors.stop()
         self._stdin.stop()
+        Config.GLOBAL_DIR = self._old_global
         self.tmp.cleanup()
 
-    def _chat(self, **kwargs):
-        return FakeChat(self.config, **kwargs)
+    def _chat(self):
+        return FakeChat(self.config)
 
-    def _answers(self, **values):
-        return values.get
+    def _run(self, chat):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = plugin.run(chat)
+        return ok, out.getvalue()
 
     def test_compose_prompt_includes_purpose_and_persona(self):
         prompt = plugin.compose_prompt('a CLI for widgets', 'You are Widget.')
@@ -139,21 +105,6 @@ class TestOnboarding(unittest.TestCase):
         self.assertIn('confirm the design', prompt)
         self.assertIn('hierarchical', prompt.lower())
 
-    def test_secret_prefers_ui_reader(self):
-        chat = self._chat()
-        chat._ui = FakeUI(secret='ui-key')
-        value = plugin._secret(chat, lambda _: 'fallback', 'API key: ')
-        self.assertEqual(value, 'ui-key')
-        self.assertEqual(chat._ui.secret_prompts, ['API key: '])
-
-    def test_confirm_prefers_ui_reader(self):
-        chat = self._chat()
-        chat._ui = FakeUI(confirm=False)
-        self.assertFalse(plugin._confirm(
-            chat, self._answers(**{}), plugin.PROMPT_SAVE_ANYWAY, 'y'))
-        self.assertEqual(chat._ui.confirm_prompts,
-                         [(plugin.PROMPT_SAVE_ANYWAY, 'y')])
-
     def test_should_run_without_config(self):
         self.assertTrue(plugin.should_run(self._chat()))
 
@@ -162,213 +113,143 @@ class TestOnboarding(unittest.TestCase):
         self.config.local_path.write_text('{}')
         self.assertFalse(plugin.should_run(self._chat()))
 
-    def test_run_writes_config(self):
+    def test_run_writes_default_prompt_and_config(self):
         chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '1',
-            plugin.PROMPT_MODE.format(default='read'): 'write',
-            plugin.PROMPT_PURPOSE: 'a widget factory',
-            plugin.PROMPT_PERSONA: 'You are the widget assistant.',
-            plugin.PROMPT_OUTPUT: 'y',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertTrue(self.config.get('output_log'))
-        self.assertEqual(self.config.get('verbosity.thinking'), 'off')
-        self.assertEqual(self.config.get('verbosity.output'), 'off')
-        self.assertIsNone(self.config.get('verbosity.tools'))
-        self.assertIsNone(self.config.get('verbosity.stats'))
-        self.assertIn('widget assistant', self.config.get('system_prompt'))
+        ok, text = self._run(chat)
+        self.assertTrue(ok)
         self.assertTrue(self.config.local_path.exists())
-        self.assertEqual(self.config.get('base_url'), 'https://api.ollama.com')
-        self.assertEqual(self.config.get('model'), 'ollama/model-a')
-        self.assertEqual(self.config.get('mode'), 'write')
-        self.assertIn(('ollama', 'model-a'), chat.models.entries)
-        self.assertTrue(chat.reinitialized)
+        self.assertIn(plugin.DEFAULT_PERSONA, self.config.get('system_prompt'))
+        self.assertIn('Welcome to Polyglav', text)
+        self.assertIn('Connection:', text)
+        self.assertIn('System prompt:', text)
+        self.assertIn('Verbosity (normal):', text)
+        self.assertIn('Output log (off):', text)
+        self.assertIn('Tools:', text)
+        self.assertIn('○ Provider (none)', text)
+        self.assertIn('○ Model (none)', text)
+        self.assertIn('● Mode (read)', text)
+        self.assertIn('/connect to add new', text)
+        self.assertIn('/model to show or select', text)
+        self.assertIn('/mode to show or switch', text)
+        self.assertIn('/config system_prompt to show or change later', text)
+        self.assertIn('/verbosity [normal/quiet/verbose] to show or change later',
+                      text)
+        self.assertIn('/verbosity subruns [off/summary/full]', text)
+        self.assertIn('/config output_log [off/plain/ansi]', text)
+        self.assertIn('/print', text)
+        self.assertIn('/diff', text)
+        self.assertIn('/config to show every setting', text)
+        self.assertNotIn('Polyglav setup', text)
+        self.assertTrue(chat.banner_printed)
+        self.assertNotIn('Provider (ollama)', text)
 
-    def test_run_sets_visibility_scopes(self):
+    def test_run_shows_connected_provider_and_model(self):
+        self.config.set('model', 'ollama/llama3.2', scope='local')
         chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '1',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_REASONING: 'agent',
-            plugin.PROMPT_OUTPUT_SCOPE: 'on',
-            plugin.PROMPT_OUTPUT: 'n',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertEqual(self.config.get('verbosity.thinking'), 'agent')
-        self.assertEqual(self.config.get('verbosity.output'), 'on')
-        self.assertIsNone(self.config.get('verbosity.tools'))
-        self.assertIsNone(self.config.get('verbosity.stats'))
-
-    def test_run_keeps_stored_key(self):
-        chat = self._chat()
-        chat.providers.keys['ollama'] = 'stored-key'
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '',
-            plugin.PROMPT_KEY.format(default='stored'): '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertEqual(chat.providers.keys['ollama'], 'stored-key')
-
-    def test_run_selects_model_by_number(self):
-        chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: 'key-123',
-            plugin.PROMPT_MODEL.format(default='model-a'): '2',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: 'key-123'))
-        self.assertEqual(chat.providers.keys['ollama'], 'key-123')
-        self.assertEqual(self.config.get('model'), 'ollama/model-b')
-
-    def test_provider_presets_include_lmstudio_and_custom(self):
-        names, _ = plugin._provider_names(self._chat())
-        self.assertIn('lmstudio', names)
-        self.assertIn('custom', names)
-
-    def test_run_custom_provider_url(self):
-        chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): 'https://llm.example/v1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '1',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertEqual(self.config.get('base_url'), 'https://llm.example/v1')
-        self.assertEqual(self.config.get('model'), 'llm-example/model-a')
-
-    def test_run_openai_compatible_asks_base_url(self):
-        chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): 'openai-compatible',
-            'Base URL: ': 'https://gateway.example/v1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertEqual(self.config.get('base_url'), 'https://gateway.example/v1')
-        self.assertEqual(self.config.get('model'), 'openai-compatible/model-a')
-
-    def test_run_manual_model_when_probe_fails(self):
-        chat = self._chat(connected=False)
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default=self.config.get('model')):
-                'manual-model',
-            plugin.PROMPT_SAVE_ANYWAY: 'y',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertEqual(self.config.get('model'), 'ollama/manual-model')
-
-    def test_run_unknown_mode_keeps_current(self):
-        chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '',
-            plugin.PROMPT_MODE.format(default='read'): 'bogus',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertEqual(self.config.get('mode'), 'read')
-
-    def test_run_warm_welcome_and_option_hint(self):
-        chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertTrue(plugin.run(chat, ask=answers,
-                                       secret=lambda _: ''))
+            ok = plugin.run(chat, force=True)
         text = out.getvalue()
-        self.assertIn('Welcome to Polyglav', text)
-        self.assertIn('This short setup connects a model provider', text)
-        self.assertIn('Choose a provider', text)
-        self.assertIn('A stored key is marked (key).', text)
-        self.assertIn('Choose a model', text)
-        self.assertIn('These are the models ollama reports.', text)
-        self.assertIn('Choose a mode', text)
-        self.assertIn('Enter the ollama API key.', text)
-        self.assertIn('never in this project', text)
-        self.assertIn('/connect', text)
-        self.assertIn('/model', text)
-        self.assertIn('/modes', text)
-        self.assertIn('/config --verbose', text)
-        self.assertNotIn('\033[90m', text)
-        self.assertIn('\n1. ollama', text)
-        self.assertIn('\n1. model-a', text)
+        self.assertTrue(ok)
+        self.assertIn('● Provider (ollama)', text)
+        self.assertIn('● Model (ollama/llama3.2)', text)
+        self.assertIn('/connect to change', text)
 
-    def test_run_output_log_default_on(self):
+    def test_run_shows_provider_entry_without_model(self):
         chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, ask=answers, secret=lambda _: ''))
-        self.assertTrue(self.config.get('output_log'))
+        chat.providers.entries['ollama'] = FakeEntry(
+            'ollama', '2026-01-01T00:00:00+00:00')
+        ok, text = self._run(chat)
+        self.assertTrue(ok)
+        self.assertIn('● Provider (ollama)', text)
+        self.assertIn('○ Model (none)', text)
+
+    def test_run_shows_current_prompt_and_does_not_overwrite(self):
+        self.config.set('system_prompt', 'Custom prompt.', scope='global')
+        chat = self._chat()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = plugin.run(chat, force=True)
+        text = out.getvalue()
+        self.assertTrue(ok)
+        self.assertEqual(self.config.get('system_prompt'), 'Custom prompt.')
+        self.assertIn('"Custom prompt."', text)
+        self.assertTrue(self.config.local_path.exists())
+
+    def test_run_hides_operating_block_from_prompt_line(self):
+        self.config.set('system_prompt',
+                        plugin.compose_prompt('a widget factory',
+                                              'You are Widget.'),
+                        scope='local')
+        chat = self._chat()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = plugin.run(chat, force=True)
+        text = out.getvalue()
+        self.assertTrue(ok)
+        self.assertIn('You are Widget.', text)
+        self.assertIn('Project purpose: a widget factory', text)
+        self.assertNotIn('Delegate work bigger than one step', text)
+
+    def test_run_shows_output_log_mode_and_saved_line(self):
+        self.config.set('output_log', 'plain', scope='local')
+        chat = self._chat()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = plugin.run(chat, force=True)
+        text = out.getvalue()
+        self.assertTrue(ok)
+        self.assertIn('Output log (plain):', text)
+        self.assertIn('Saved output log to', text)
+        self.assertIn('ses_test.txt', text)
+
+    def test_run_ansi_output_log(self):
+        self.config.set('output_log', 'ansi', scope='local')
+        chat = self._chat()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = plugin.run(chat, force=True)
+        text = out.getvalue()
+        self.assertTrue(ok)
+        self.assertIn('Output log (ansi):', text)
+        self.assertIn('Saved output log to', text)
+
+    def test_run_quiet_and_verbose_verbosity_labels(self):
+        self.config.set('verbosity', 'quiet', scope='local')
+        chat = self._chat()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = plugin.run(chat, force=True)
+        text = out.getvalue()
+        self.assertTrue(ok)
+        self.assertIn('Verbosity (quiet):', text)
+
+    def test_run_hints_are_dimmed(self):
+        with patch.object(plugin, 'colors_enabled', return_value=True):
+            ok, text = self._run(self._chat())
+        self.assertTrue(ok)
+        self.assertIn(DIM, text)
+        self.assertIn(f'{DIM}/config system_prompt', text)
+
+    def test_run_plain_when_colors_disabled(self):
+        with patch.object(plugin, 'colors_enabled', return_value=False):
+            ok, text = self._run(self._chat())
+        self.assertTrue(ok)
+        self.assertNotIn('\033[', text)
 
     def test_run_skips_when_configured(self):
         self.config.local_path.parent.mkdir(parents=True, exist_ok=True)
         self.config.local_path.write_text('{}')
-        self.assertFalse(plugin.run(self._chat(), ask=lambda q: 'x'))
+        self.assertFalse(plugin.run(self._chat()))
+        self.assertFalse(self._run(self._chat())[0])
 
     def test_run_force_overrides_guard(self):
         self.config.local_path.parent.mkdir(parents=True, exist_ok=True)
         self.config.local_path.write_text('{}')
         chat = self._chat()
-        answers = self._answers(**{
-            plugin.PROMPT_PROVIDER.format(default='ollama'): '1',
-            plugin.PROMPT_KEY_EMPTY: '',
-            plugin.PROMPT_MODEL.format(default='model-a'): '',
-            plugin.PROMPT_MODE.format(default='read'): '',
-            plugin.PROMPT_PURPOSE: '',
-            plugin.PROMPT_PERSONA: '',
-            plugin.PROMPT_OUTPUT: '',
-        })
-        self.assertTrue(plugin.run(chat, force=True, ask=answers,
-                                   secret=lambda _: ''))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(plugin.run(chat, force=True))
 
     def test_register_startup_appends_run(self):
         hooks = []
@@ -386,6 +267,7 @@ class TestOnboarding(unittest.TestCase):
         registry = FakeRegistry()
         plugin.register_commands(registry)
         self.assertIn('onboard', registry.commands)
+        self.assertIn('init', registry.commands)
 
 
 if __name__ == '__main__':

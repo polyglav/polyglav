@@ -49,7 +49,7 @@ class TestDelegateTool(unittest.TestCase):
         self.assertNotIn('delegated sibling agent', prompt)
 
     def test_delegate_prints_step_summary(self):
-        self.chat.config.set('verbosity.tools', 'full')
+        self.chat.config.set('verbosity.tools', 'all')
         call = {
             'id': 'call_1',
             'type': 'function',
@@ -111,7 +111,7 @@ class TestDelegateTool(unittest.TestCase):
         return None
 
     def test_child_pause_hands_back_to_caller(self):
-        self.chat.config.set('verbosity.output', 'off')
+        self.chat.config.set('verbosity.subruns', 'off')
         call = {
             'id': 'call_1',
             'type': 'function',
@@ -143,7 +143,7 @@ class TestDelegateTool(unittest.TestCase):
         self.assertEqual(self.chat.runs.runs()[-1].status, 'done')
 
     def test_cancel_hands_cancellation_to_caller(self):
-        self.chat.config.set('verbosity.output', 'off')
+        self.chat.config.set('verbosity.subruns', 'off')
         call = {
             'id': 'call_1',
             'type': 'function',

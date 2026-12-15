@@ -6,7 +6,7 @@ import signal
 import threading
 from pathlib import Path
 
-from polyglav.config import Config, config_bool
+from polyglav.config import Config, output_log_mode
 from polyglav.engine import Engine
 from polyglav.ui import DIM, MAGENTA, RESET, display_width
 from repl_ui import ReplUI
@@ -332,7 +332,8 @@ class ChatLoop(Engine):
         return CONT_PROMPT
 
     def _open_output_log(self):
-        if not config_bool(self.config.get('output_log', False)):
+        mode = output_log_mode(self.config)
+        if mode == 'off':
             return None
         from polyglav.ui import TeeStream
         worktree = self.config.local_path.parent.parent
@@ -345,8 +346,7 @@ class ChatLoop(Engine):
             name = self.current_session.session_name or 'output'
             path = base / f'{name}.txt'
             stream = TeeStream(
-                sys.stdout, path,
-                ansi=config_bool(self.config.get('output_log_ansi', False)))
+                sys.stdout, path, ansi=(mode == 'ansi'))
             stream.write(f'# Polyglav output log - {path.name}\n')
             return stream
         except OSError:
@@ -363,7 +363,7 @@ class ChatLoop(Engine):
 
     def _sync_output_log(self):
         name = self.current_session.session_name if self.current_session else ''
-        if not config_bool(self.config.get('output_log', False)):
+        if output_log_mode(self.config) == 'off':
             self._close_output_log()
             return
         if (getattr(self, '_output_log', None) is not None
@@ -405,14 +405,7 @@ class ChatLoop(Engine):
             self._restore_resize_handler(installed)
             self._close_output_log()
 
-    def print_header(self):
-        provider_str, _, model_str = self.model_target()
-        session_mode = self.current_session.mode or None
-        unknown = unknown_mode(self.config, session_mode)
-        if unknown:
-            print(f'Unknown mode "{unknown}" - using read mode')
-        spec, _ = resolve_mode(self.config, session_mode)
-        mode_str = spec.name.capitalize()
+    def print_banner(self):
         worktree = self.config.local_path.parent.parent
         location = _display_path(worktree)
         branch = _git_branch(worktree)
@@ -421,6 +414,16 @@ class ChatLoop(Engine):
         title = f'Polyglav v{get_version()}' if self.config.get('show_version', True) else 'Polyglav'
         print(f'\033[1m{title}\033[0m {DIM}{location}{RESET}')
         print(f'{DIM}\033[3m/help to list commands{RESET}')
+
+    def print_header(self):
+        provider_str, _, model_str = self.model_target()
+        session_mode = self.current_session.mode or None
+        unknown = unknown_mode(self.config, session_mode)
+        if unknown:
+            print(f'Unknown mode "{unknown}" - using read mode')
+        spec, _ = resolve_mode(self.config, session_mode)
+        mode_str = spec.name.capitalize()
+        self.print_banner()
         print(f'{DIM}@ {mode_str} mode ({provider_str}/{model_str}){RESET}')
 
     def redraw(self):

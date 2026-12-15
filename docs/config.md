@@ -74,7 +74,6 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `grant_permission`          | `{}`                   | Optional narrowing of the mode-derived delegation ceiling. In `write` mode the mode itself grants write keys, in `read` mode grants are denied, and this key can only narrow the result (for example `{"bash": "ask"}`). See [Permission authority](#permission-authority) |
 | `hide_confirm_input`        | `true`                 | Hide the typed input for the REPL `[Y/n]` tool confirm prompt (the answer is not echoed). Free-text `ask` answers stay visible |
 | `list_dir_max_entries`      | `200`                  | Cap entries `list_dir` returns (`... (showing first N of M entries)` appended). `0` = unlimited |
-| `markdown_streaming`        | `false`                | Basic markdown-aware streaming                                         |
 | `max_team_depth`            | `2`                    | Maximum nested team runs (a `call` stage that itself runs a team). `0` = unlimited. Cycles are refused regardless. See [teams.md](teams.md#the-team-tool) |
 | `max_tokens`                | `8192`                 | Output token cap sent to the provider. `0` = unset (provider default applies, e.g. Ollama caps at 2048). When left at the default and the model entry has a provider `limit.output`, that limit is used. An explicit global or local value wins |
 | `mcp.servers`               | `[]`                   | MCP client server definitions (owned by `polyglav-core-mcp`, see [mcp.md](mcp.md)) |
@@ -84,8 +83,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `memory_scopes`             | `{"role": true, "team": true, "job": true}` | Per-scope memory toggles, applied on top of `memory` |
 | `mode`                      | `"read"`               | Active agent mode: `read` (default, plan) or `write` (work). `read` adds the bookkeeping tools `plan_write` and `todo`. Any unknown value falls back to `read` with a warning. Switch the session with `/mode <name>` or persist with `/config mode <value>`. See [modes.md](modes.md) |
 | `model`                     | `"llama3.2"`           | Model name or `provider/model` ref. The ref is the single source of truth: its prefix picks the provider, and a bare model uses `base_url` detection. `/model <ref>` stores the ref. A known ref must be approved (see [Model refs and approval](providers.md#model-refs-and-approval)) |
-| `output_log`                | `false`                | Write everything the REPL prints to a file, plain text (ANSI stripped), so a mis-rendered line can be inspected later. Settled lines are logged after carriage-return updates, so transient spinner repaints and cleared rows are omitted. The config default is off, and onboarding defaults it on |
-| `output_log_ansi`           | `false`                | Write the raw stream to the output log (ANSI colors and control characters kept, including transient cursor writes) instead of plain text, for manual inspection |
+| `output_log`                | `"off"`                | Terminal transcript: `off`, `plain`, or `ansi`. Write everything the REPL prints to a file per session, plain text (ANSI stripped) by default, so a mis-rendered line can be inspected later. `ansi` keeps colors and control characters for manual inspection. Settled lines are logged after carriage-return updates, so transient spinner repaints and cleared rows are omitted |
 | `output_log_dir`            | `".polyglav/output"`     | Directory for the output log, relative to the worktree (or absolute). One file per session, named after it |
 | `plan`                      | `{"dir": ".polyglav/plans"}` | Plan file directory, relative to the worktree or absolute. Plans are local by default and ignored by the `.polyglav/*` rule. See [modes.md](modes.md) |
 | `plugins`                   | *(bundled)*            | Plugins to load. Empty = all discovered plugins load                   |
@@ -102,31 +100,31 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `show_version`              | `true`                 | Show the version in the REPL banner                                    |
 | `stream_retries`            | `2`                    | Extra attempts (after the first) when a provider stream ends before a completion event without content |
 | `stream_retry_delay`        | `0.5`                  | Seconds to wait between stream retries                                  |
-| `system_prompt`             | `""`                   | The root instruction, injected for every front-end (REPL, `run`, `serve`) and composed with the active mode. Onboarding sets it later, and empty means no root persona |
+| `streaming`                 | `"word"`               | Streaming mode: `plain` streams character by character, `word` buffers to word boundaries (default), and `markdown` adds basic markdown rendering |
+| `system_prompt`             | `""`                   | The root instruction, injected for every front-end (REPL, `run`, `serve`) and composed with the active mode. Onboarding writes the default persona and operating guidance when it is empty, and `/config system_prompt` shows or changes it later |
 | `temperature`               | `0.7`                  | Sampling temperature                                                   |
 | `tool_calling`              | `true`                 | Enable OpenAI-compatible function calling                              |
 | `tool_max_result_chars`     | `100000`               | Cap tool-result content returned to the model (`... (truncated)` appended). `0` = unlimited. With the default, the model sizes files via the `file_read` header and pages with `offset`/`limit` |
-| `tool_output_log`           | `true`                 | Append every tool result to `<session>.tools.log` and keep a summary and line-range ref on the part. `false` keeps inline output |
 | `tool_permission`           | *(see below)*          | Category permission actions                                            |
 | `tools.allow`               | `[]`                   | Name-level allowlist. Empty means no restriction                       |
 | `tools.deny`                | `[]`                   | Name-level deny list (takes precedence over allow)                     |
 | `verbosity`                 | `"normal"`             | Display preset: `quiet`, `normal`, or `verbose`                         |
-| `verbosity.output`          | `"inherit"`            | Sub-run text: `off`, `on`, or `inherit`. Default `off`                 |
 | `verbosity.stats`           | `"inherit"`            | Duration and token stats: `off`, `footer`, `all`, or `inherit`. Default `footer` |
-| `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `assistant`, `agent`, `all`, or `inherit`. `off` hides the text and counts each thought in the step summary |
-| `verbosity.tools`           | `"inherit"`            | Tool detail: `off`, `summary`, `full`, or `inherit`. Default `off`      |
-| `word_streaming`            | `true`                 | Buffer REPL output to word boundaries so words render fully formed (no mid-word pauses). `false` streams character-by-character |
+| `verbosity.subruns`         | `"inherit"`            | Sub-run detail: `off`, `summary`, `full`, or `inherit`. Default `summary` |
+| `verbosity.thinking`        | `"inherit"`            | Reasoning scope: `off`, `main`, `all`, or `inherit`. `main` is the agent the user talks to, with or without a role. `off` hides the text and counts each thought in the step summary |
+| `verbosity.tools`           | `"inherit"`            | Tool call lines: `off`, `all`, or `inherit`. Default `off` keeps the compact step summary, and `all` shows one line per call. Tool contents never print live |
 
 The reasoning scopes are:
 
-- `off` - the reasoning text is hidden and each thought is counted in the step summary, for example `1 command, 10 thoughts`. This is the normal default, and `summary` is accepted as an alias.
-- `assistant` - the top-level assistant only.
-- `agent` - the assistant plus every role-bearing sub-run at any depth. Role-less `delegate` siblings are excluded.
-- `all` - the assistant plus every sub-run, including role-less siblings.
+- `off` - the reasoning text is hidden and each thought is counted in the step summary, for example `1 command, 10 thoughts`. This is the normal default.
+- `main` - the agent the user talks to, with or without a role.
+- `all` - the user-facing agent plus every sub-run, including role-less siblings.
 
-`verbosity.output` controls sub-run detail. `off` hides the task, streamed text, thinking, and result, but the sub-run still shows its activity line and step summary. `on` prints the task, streams the text, and prints the final answer as the tool result. Both cover roles and role-less `delegate` siblings alike, and any legacy value falls back to `off`.
+`verbosity.subruns` controls sub-run detail. `off` hides the task and result and keeps the stage line and step summary. `summary` shows the task and final result, both dimmed, and `full` also streams the sub-run work dimmed. Presets map `quiet` to `off`, `normal` to `summary`, and `verbose` to `full`. Old keys and values are not migrated and fall back to the preset default.
 
-`verbosity.stats` controls every duration and token number. `off` hides them all, `footer` shows them on `✓ Worked` and the `✓ Done` footer and keeps the live elapsed time, and `all` also adds them to `~` step summaries, reports model speed on the footer, and appends the per-tool token estimate at `verbosity.tools=full`. `verbosity.tools` controls per-call detail: `off` shows no individual call lines, `summary` shows one line per call, and `full` adds parameters and result bodies. The REPL always prints the compact step summary. With `tools=off` it prints one summary line per run of non-call steps, for example `~ 1 command, 1 edit, 1 read`, and each Call, Delegate, question, or tool error breaks the summary into a new segment. The footer uses parentheses, for example `✓ Done (24m 44s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, defaults, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
+`verbosity.tools` controls per-call lines. `off` keeps the compact step summary and hides individual call lines, so tool occurrences still show as `~ 1 command, 1 edit, 1 read`. `all` prints one glyph line per call, such as `← Read engine.py`, without parameters or result contents. Tool output is never printed live. `/print` reprints a tool part, and `/history` lists the parts. `/diff` prints changed files in git diff style. The summary always prints, and each Call, Delegate, question, or tool error breaks it into a new segment. The footer uses parentheses, for example `✓ Done (24m 44s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, what each level hides, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
+
+`verbosity.stats` controls every duration and token number. `off` hides them all, `footer` shows them on `✓ Worked` and the `✓ Done` footer and keeps the live elapsed time, and `all` also adds them to `~` step summaries, reports model speed on the footer, and appends the per-tool token estimate at `verbosity.tools=all`.
 
 ### `modes`
 

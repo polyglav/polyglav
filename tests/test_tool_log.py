@@ -69,13 +69,13 @@ class TestToolLog(unittest.TestCase):
         finally:
             chat._tmp.cleanup()
 
-    def test_engine_skips_log_when_disabled(self):
+    def test_engine_always_stores_log(self):
         chat = make_chat({'tool_output_log': False})
         try:
             part = chat.current_session.add_tool('file_read', {})
             ref = chat._store_tool_output(part, 'body', 1, 0, 'file_read')
-            self.assertEqual(ref, '')
-            self.assertNotIn('ref', part)
+            self.assertTrue(ref.endswith('.tools.log#L1-L4'))
+            self.assertIn('ref', part)
         finally:
             chat._tmp.cleanup()
 

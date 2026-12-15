@@ -91,7 +91,6 @@ DEFAULT_CONFIG = {
     'temperature': 0.7,
     'tool_calling': True,
     'tool_max_result_chars': 100000,
-    'tool_output_log': True,
     'tool_permission': {
         'ask': 'allow',
         'bash': 'ask',
@@ -109,41 +108,43 @@ DEFAULT_CONFIG = {
     'tools.deny': [],
 }
 
-VERBOSITY_SCOPES = ('thinking', 'output', 'tools', 'stats')
+VERBOSITY_SCOPES = ('thinking', 'subruns', 'tools', 'stats')
 VERBOSITY_VALUES = {
-    'thinking': ('off', 'assistant', 'agent', 'all'),
-    'output': ('off', 'on'),
-    'tools': ('off', 'summary', 'full'),
+    'thinking': ('off', 'main', 'all'),
+    'subruns': ('off', 'summary', 'full'),
+    'tools': ('off', 'all'),
     'stats': ('off', 'footer', 'all'),
 }
 VERBOSITY_PRESETS = {
-    'quiet': {'thinking': 'off', 'output': 'off',
+    'quiet': {'thinking': 'off', 'subruns': 'off',
               'tools': 'off', 'stats': 'off'},
-    'normal': {'thinking': 'off', 'output': 'off',
+    'normal': {'thinking': 'off', 'subruns': 'summary',
                'tools': 'off', 'stats': 'footer'},
-    'verbose': {'thinking': 'all', 'output': 'on',
-                'tools': 'full', 'stats': 'all'},
+    'verbose': {'thinking': 'all', 'subruns': 'full',
+                'tools': 'all', 'stats': 'all'},
 }
 
 def verbosity_level(config, scope: str) -> str:
     name = str(scope or '').strip().lower()
     if name not in VERBOSITY_SCOPES:
-        return 'summary'
+        return 'off'
     values = VERBOSITY_VALUES.get(name, ())
     if config is None:
-        return values[0] if values else 'summary'
+        return values[0] if values else 'off'
     value = str(config.get(f'verbosity.{name}', 'inherit') or 'inherit')
     value = value.strip().lower()
     if value in values:
         return value
-    if name == 'thinking' and value == 'summary':
-        return 'off'
-    if name == 'thinking' and value == 'full':
-        return 'all'
-    if name == 'output' and value != 'inherit':
-        return 'off'
     preset = str(config.get('verbosity', 'normal') or 'normal').strip().lower()
     return VERBOSITY_PRESETS.get(preset, VERBOSITY_PRESETS['normal'])[name]
+
+def output_log_mode(config) -> str:
+    value = str(config.get('output_log', 'off') or 'off').strip().lower()
+    return value if value in ('off', 'plain', 'ansi') else 'off'
+
+def streaming_mode(config) -> str:
+    value = str(config.get('streaming', 'word') or 'word').strip().lower()
+    return value if value in ('plain', 'word', 'markdown') else 'word'
 
 def config_bool(value, default: bool = False) -> bool:
     if isinstance(value, bool):
@@ -191,7 +192,6 @@ CONFIG_DESCRIPTIONS = {
     'temperature': 'Sampling temperature',
     'tool_calling': 'Enable OpenAI-compatible function calling',
     'tool_max_result_chars': 'Cap tool-result content returned to the model',
-    'tool_output_log': 'Append tool results to one log beside the session',
     'tool_permission': 'Category permission actions',
     'tools.allow': 'Name-level allowlist',
     'tools.deny': 'Name-level deny list',
@@ -200,12 +200,13 @@ CONFIG_DESCRIPTIONS = {
 CONFIG_VALUE_INLINE = 40
 
 CONFIG_CHOICES = {
+    'output_log': ('off', 'plain', 'ansi'),
+    'streaming': ('plain', 'word', 'markdown'),
     'verbosity': ('quiet', 'normal', 'verbose'),
-    'verbosity.thinking': ('off', 'assistant', 'agent', 'all', 'inherit'),
-    'verbosity.output': ('off', 'on', 'inherit'),
-    'verbosity.tools': ('off', 'summary', 'full', 'inherit'),
+    'verbosity.thinking': ('off', 'main', 'all', 'inherit'),
+    'verbosity.subruns': ('off', 'summary', 'full', 'inherit'),
+    'verbosity.tools': ('off', 'all', 'inherit'),
     'verbosity.stats': ('off', 'footer', 'all', 'inherit'),
-    'word_streaming': ('true', 'false'),
 }
 
 

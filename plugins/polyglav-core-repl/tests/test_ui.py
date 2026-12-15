@@ -64,7 +64,7 @@ class TestGlyphActivityLines(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
         self.chat._init_tooling()
         self.chat._show_tool_status = Engine._show_tool_status.__get__(self.chat)
 
@@ -102,15 +102,16 @@ class TestGlyphActivityLines(unittest.TestCase):
         self.assertIn(BRIGHT_BLUE, out.getvalue())
 
     def test_large_params_are_omitted(self):
-        self.chat.config.set('verbosity.tools', 'full')
+        self.chat.config.set('verbosity.tools', 'all')
         value = self._capture_status(
             'plan_write', {'content': 'x' * 100, 'status': 'draft'})
         self.assertNotIn('chars>', value)
         self.assertNotIn('content=', value)
-        self.assertIn('status=draft', value)
+        self.assertNotIn('status=draft', value)
+        self.assertIn('plan_write', value)
 
     def test_core_verdict_lines_are_hidden(self):
-        self.chat.config.set('verbosity.output', 'on')
+        self.chat.config.set('verbosity.subruns', 'full')
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.sub_result('VERDICT: PASS\nok', role='writer')
@@ -192,14 +193,14 @@ class TestThinkingSpinner(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
 
     def tearDown(self):
         self.chat._ui._stop_spinner()
         self.chat._tmp.cleanup()
 
     def test_spinner_starts_when_thinking_hidden(self):
-        self.chat.config.set('verbosity.thinking', 'assistant')
+        self.chat.config.set('verbosity.thinking', 'main')
         self.chat._ui.thinking_begin()
         self.assertIsNotNone(self.chat._ui._spinner_thread)
         self.assertTrue(self.chat._ui._spinner_thread.is_alive())
@@ -211,7 +212,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertTrue(self.chat._ui._spinner_thread.is_alive())
 
     def test_thinking_end_stops_spinner(self):
-        self.chat.config.set('verbosity.thinking', 'assistant')
+        self.chat.config.set('verbosity.thinking', 'main')
         self.chat._ui.thinking_begin()
         thread = self.chat._ui._spinner_thread
         out = io.StringIO()
@@ -225,7 +226,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertNotIn('Thought', value)
 
     def test_thinking_end_without_spinner_is_clean(self):
-        self.chat.config.set('verbosity.thinking', 'assistant')
+        self.chat.config.set('verbosity.thinking', 'main')
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(1.0)
@@ -262,7 +263,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.chat._ui._stop_spinner()
 
     def test_word_buffer_flushes_long_token(self):
-        self.chat.config.set('word_streaming', True)
+        self.chat.config.set('streaming', 'word')
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.token('x' * 200)
@@ -279,7 +280,7 @@ class TestThinkingSpinner(unittest.TestCase):
 
     def test_tool_status_shows_result_tokens(self):
         self.chat._init_tooling()
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
         self.chat.config.set('verbosity.stats', 'all')
         from polyglav.engine import Engine
         out = io.StringIO()
@@ -336,7 +337,7 @@ class TestThinkingSpinner(unittest.TestCase):
         ui._stop_spinner()
 
     def test_request_spinner_starts_and_stops(self):
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
         ui = self.chat._ui
         ui.request_begin()
         self.assertIsNotNone(ui._spinner_thread)
@@ -346,7 +347,7 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIsNone(ui._spinner_thread)
 
     def test_status_line_ignores_output_scope(self):
-        self.chat.config.set('verbosity.output', 'off')
+        self.chat.config.set('verbosity.subruns', 'off')
         self.chat._ui.status_begin('Delegating...')
         self.assertIsNotNone(self.chat._ui._spinner_thread)
         self.chat._ui._stop_spinner()
@@ -454,7 +455,7 @@ class TestWordStreaming(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
         self.ui = self.chat._ui
 
     def tearDown(self):
@@ -467,9 +468,8 @@ class TestWordStreaming(unittest.TestCase):
             fn()
         return out.getvalue()
 
-    def test_word_streaming_default_true(self):
-        from polyglav.config import DEFAULT_CONFIG
-        self.assertTrue(self.chat.config.get('word_streaming'))
+    def test_streaming_default_word(self):
+        self.assertEqual(self.chat.config.get('streaming'), 'word')
 
     def test_partial_word_held_until_boundary(self):
         def run():
@@ -544,8 +544,8 @@ class TestWordStreaming(unittest.TestCase):
         self.assertIn('✓ Done', value)
         self.assertNotIn('(', value)
 
-    def test_word_streaming_off_writes_immediately(self):
-        self.chat.config.set('word_streaming', False)
+    def test_plain_streaming_writes_immediately(self):
+        self.chat.config.set('streaming', 'plain')
 
         def run():
             self.ui.token('app')
@@ -554,7 +554,7 @@ class TestWordStreaming(unittest.TestCase):
         self.assertEqual(self.ui._word_buffer, '')
 
     def test_markdown_bold_across_flush_boundary(self):
-        self.chat.config.set('markdown_streaming', True)
+        self.chat.config.set('streaming', 'markdown')
 
         def run():
             self.ui.token('**bo')
@@ -886,7 +886,7 @@ class TestReplColors(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
         self.ui = self.chat._ui
 
     def tearDown(self):
@@ -910,8 +910,9 @@ class TestReplColors(unittest.TestCase):
         self.assertIn(GREEN, value)
 
     def test_tool_body_hidden_by_default(self):
-        value = self._capture(
-            lambda: self.ui.activity('→', 'Write', 'a.md', ['+ secret']))
+        value = self._capture(lambda: (
+            self.ui.activity('→', 'Write', 'a.md', ['+ secret']),
+            self.ui.tool_result('+ secret')))
         self.assertNotIn('+ secret', value)
         self.assertIn('/print', value)
         self.assertIn(ITALIC_GRAY, value)
@@ -921,11 +922,10 @@ class TestReplColors(unittest.TestCase):
         self.assertNotIn('secret output', value)
         self.assertIn('/print', value)
 
-    def test_tool_result_shown_when_enabled(self):
-        self.chat.config.set('verbosity.tools', 'full')
+    def test_tool_result_hidden_when_enabled(self):
+        self.chat.config.set('verbosity.tools', 'all')
         value = self._capture(lambda: self.ui.tool_result('secret output'))
-        self.assertIn('secret output', value)
-        self.assertNotIn('/print', value)
+        self.assertNotIn('secret output', value)
 
     def test_tool_hint_once_per_session(self):
         self._capture(lambda: self.ui.tool_result('one'))
@@ -936,11 +936,11 @@ class TestReplColors(unittest.TestCase):
         value = self._capture(lambda: self.ui.tool_error('Error: boom'))
         self.assertIn(RED, value)
 
-    def test_tool_error_result_prints_all_lines_red(self):
+    def test_tool_error_result_prints_first_line_red(self):
         value = self._capture(
             lambda: self.ui.tool_error_result('$ cmd\nexit 1\nboom'))
-        self.assertIn('exit 1', value)
-        self.assertIn('boom', value)
+        self.assertIn('$ cmd', value)
+        self.assertNotIn('exit 1', value)
         self.assertIn(RED, value)
 
     def test_thinking_begin_is_quiet(self):
@@ -1119,7 +1119,7 @@ class TestCompactSteps(unittest.TestCase):
         self.ui._stop_spinner()
 
     def test_live_counts_in_full_mode(self):
-        self.chat.config.set('verbosity.tools', 'full')
+        self.chat.config.set('verbosity.tools', 'all')
         self.chat.config.set('verbosity.stats', 'off')
         self.ui.turn_begin()
         self.ui.status_begin('Delegate scan', name='scan')
@@ -1131,7 +1131,7 @@ class TestCompactSteps(unittest.TestCase):
         self.ui.status_end()
 
     def test_stage_summary_prints_in_full_mode(self):
-        self.chat.config.set('verbosity.tools', 'full')
+        self.chat.config.set('verbosity.tools', 'all')
 
         def run():
             self.ui.turn_begin()

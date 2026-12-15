@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
@@ -226,3 +227,73 @@ class TestGitTools(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class TestDiffCommand(unittest.TestCase):
+
+    class _Chat:
+        def __init__(self, root: Path):
+            self.config = type('Cfg', (), {
+                'local_path': root / '.polyglav' / 'config.json'})()
+
+    class _Registry:
+        def __init__(self, chat):
+            self.chat_loop = chat
+            self.commands = {}
+
+        def register(self, name, handler=None, description=''):
+            def decorator(fn):
+                self.commands[name] = fn
+                return fn
+            if handler is not None:
+                self.commands[name] = handler
+                return handler
+            return decorator
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        _init_repo(self.repo)
+        (self.repo / '.polyglav').mkdir()
+        self.registry = self._Registry(self._Chat(self.repo))
+        git_plugin.register_commands(self.registry)
+        self.cmd = self.registry.commands['diff']
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _run(self, arg='', colors=False):
+        import io
+        out = io.StringIO()
+        with unittest.mock.patch('sys.stdout', new=out), \
+             unittest.mock.patch.object(git_plugin, 'colors_enabled',
+                                        return_value=colors):
+            self.cmd(arg)
+        return out.getvalue()
+
+    def test_no_changes(self):
+        self.assertIn('No changes', self._run())
+
+    def test_diff_shows_removed_and_added_lines(self):
+        (self.repo / 'a.txt').write_text('two\n')
+        value = self._run()
+        self.assertIn('-one', value)
+        self.assertIn('+two', value)
+
+    def test_diff_colors(self):
+        (self.repo / 'a.txt').write_text('two\n')
+        value = self._run(colors=True)
+        self.assertIn('\033[91m-one', value)
+        self.assertIn('\033[92m+two', value)
+
+    def test_diff_lists_untracked(self):
+        (self.repo / 'new.txt').write_text('x\n')
+        value = self._run()
+        self.assertIn('Untracked:', value)
+        self.assertIn('+ new.txt', value)
+
+    def test_diff_path_filter(self):
+        (self.repo / 'a.txt').write_text('two\n')
+        (self.repo / 'b.txt').write_text('b\n')
+        value = self._run('a.txt')
+        self.assertIn('a.txt', value)
+        self.assertNotIn('b.txt', value)

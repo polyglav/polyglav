@@ -1,6 +1,7 @@
 import subprocess
 from pathlib import Path
 
+from polyglav.ui import CYAN, DIM, GREEN, RED, RESET, colors_enabled
 from polyglav.tools.output import cap_from_config as _cap
 from polyglav.tools.output import truncate as _truncate
 
@@ -189,3 +190,78 @@ def register_tools(registry):
             parts.append(_run(['add', '-A'], cwd, _config))
         parts.append(_run(['commit', '-m', message], cwd, _config))
         return '\n'.join(parts)
+
+def _color_diff(text: str) -> list[str]:
+    color = colors_enabled()
+    lines: list[str] = []
+    for line in str(text or '').splitlines():
+        if not color:
+            lines.append(line)
+            continue
+        if line.startswith(('+++', '---')) or line.startswith(
+                ('diff --git', 'index ')):
+            lines.append(f'{DIM}{line}{RESET}')
+        elif line.startswith('+'):
+            lines.append(f'{GREEN}{line}{RESET}')
+        elif line.startswith('-'):
+            lines.append(f'{RED}{line}{RESET}')
+        elif line.startswith('@@'):
+            lines.append(f'{CYAN}{line}{RESET}')
+        else:
+            lines.append(line)
+    return lines
+
+
+def _git_output(argv: list[str], cwd: Path) -> tuple[int, str, str]:
+    try:
+        proc = subprocess.run(
+            ['git'] + argv, capture_output=True, text=True,
+            cwd=str(cwd), timeout=DEFAULT_TIMEOUT)
+    except FileNotFoundError:
+        return 127, '', 'git is not installed or not on PATH'
+    except subprocess.TimeoutExpired:
+        return 124, '', f'git command timed out after {DEFAULT_TIMEOUT}s'
+    except OSError as e:
+        return 1, '', f'Error running git: {e}'
+    return proc.returncode, proc.stdout or '', proc.stderr or ''
+
+
+def register_commands(commands):
+    registry = commands
+    chat = commands.chat_loop
+
+    @registry.register('diff', description='Show changed files in git diff style')
+    def diff_cmd(arg=''):
+        worktree = chat.config.local_path.parent.parent
+        path = arg.strip()
+        code, _, err = _git_output(
+            ['rev-parse', '--is-inside-work-tree'], worktree)
+        if code != 0 or err:
+            print(f'{RED}✗ Not a git repository: {worktree}{RESET}')
+            return
+        code, _, _ = _git_output(['rev-parse', '--verify', 'HEAD'], worktree)
+        argv = ['diff', '--no-ext-diff', '--color=never']
+        argv.append('HEAD' if code == 0 else '--cached')
+        if path:
+            argv.extend(['--', path])
+        code, stdout, stderr = _git_output(argv, worktree)
+        if code not in (0, 1):
+            print(f'{RED}✗ {stderr.strip() or "git diff failed"}{RESET}')
+            return
+        untracked: list[str] = []
+        u_argv = ['ls-files', '--others', '--exclude-standard']
+        if path:
+            u_argv.extend(['--', path])
+        u_code, u_out, _ = _git_output(u_argv, worktree)
+        if u_code == 0:
+            untracked = [line for line in u_out.splitlines() if line.strip()]
+        if not stdout.strip() and not untracked:
+            print(f'{DIM}No changes{RESET}')
+            return
+        if stdout.strip():
+            for line in _color_diff(stdout):
+                print(line)
+        if untracked:
+            print(f'{DIM}Untracked:{RESET}')
+            for name in untracked:
+                print(f'{GREEN}+ {name}{RESET}')

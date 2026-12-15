@@ -220,25 +220,25 @@ class TestOutputLog(unittest.TestCase):
         return self.chat.config.local_path.parent.parent
 
     def test_output_log_written_when_enabled(self):
-        worktree = self._run({'output_log': True})
+        worktree = self._run({'output_log': 'plain'})
         logs = list((worktree / '.polyglav' / 'output').glob('*.txt'))
         self.assertEqual(len(logs), 1)
         self.assertIn('Polyglav', logs[0].read_text())
 
     def test_output_log_strips_ansi_by_default(self):
-        worktree = self._run({'output_log': True})
+        worktree = self._run({'output_log': 'plain'})
         log = next((worktree / '.polyglav' / 'output').glob('*.txt'))
         text = log.read_text()
         self.assertNotIn('\x1b', text)
         self.assertIn('Polyglav', text)
 
     def test_output_log_keeps_ansi_when_configured(self):
-        worktree = self._run({'output_log': True, 'output_log_ansi': True})
+        worktree = self._run({'output_log': 'ansi'})
         log = next((worktree / '.polyglav' / 'output').glob('*.txt'))
         self.assertIn('\x1b', log.read_text())
 
     def test_output_log_rotates_on_session_switch(self):
-        worktree = self._run({'output_log': True},
+        worktree = self._run({'output_log': 'plain'},
                              lines=('/session new', 'hello', EOFError))
         logs = list((worktree / '.polyglav' / 'output').glob('*.txt'))
         self.assertEqual(len(logs), 2)
@@ -252,7 +252,7 @@ class TestOutputLog(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._sync_output_log()
             self.assertIsNone(self.chat._output_log)
-            self.chat.config.set('output_log', True)
+            self.chat.config.set('output_log', 'plain')
             self.chat._sync_output_log()
             self.assertIsNotNone(self.chat._output_log)
             self.chat._close_output_log()
@@ -261,14 +261,14 @@ class TestOutputLog(unittest.TestCase):
         self.assertEqual(len(logs), 1)
 
     def test_output_log_reprints_colored_chat_input(self):
-        worktree = self._run({'output_log': True, 'output_log_ansi': True},
+        worktree = self._run({'output_log': 'ansi'},
                              lines=('hello', EOFError))
         log = next((worktree / '.polyglav' / 'output').glob('*.txt'))
         self.assertIn(f'\001{TEAL}\002> hello\001\033[0m\002',
                       log.read_text())
 
     def test_output_log_reprints_colored_command_input(self):
-        worktree = self._run({'output_log': True, 'output_log_ansi': True},
+        worktree = self._run({'output_log': 'ansi'},
                              lines=('/sessions list', EOFError))
         log = next((worktree / '.polyglav' / 'output').glob('*.txt'))
         self.assertIn(f'\001{MAGENTA}\002/ sessions list\001\033[0m\002',

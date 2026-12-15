@@ -544,8 +544,6 @@ class Engine:
                            part_index: int, name: str = '') -> str:
         if not isinstance(output, str) or not output:
             return ''
-        if not self.config.get('tool_output_log', True):
-            return ''
         try:
             stored = tool_log.append(
                 self.sessions.sessions_dir, self.current_session.session_name,
@@ -835,7 +833,7 @@ class Engine:
         paused = result.status == 'paused'
         result.streamed = bool(getattr(sub.ui, 'streamed', False))
         if (ok and (result.content or '').strip()
-                and verbosity_level(self.config, 'output') == 'on'):
+                and verbosity_level(self.config, 'subruns') in ('summary', 'full')):
             self.ui.sub_result(result.content, role=role_name)
         self.ui.status_end(self._run_stats(result), ok=ok, paused=paused)
         self._last_sub_session = result.session
@@ -1686,9 +1684,6 @@ class Engine:
             label = f'{name} {shorten(value, 80)}'
         else:
             label = name
-        params = self._tool_registry.params_str(name, args)
-        if params and verbosity_level(self.config, 'tools') == 'full':
-            label = f'{label} [{params}]'
         return self.ui.confirm(name, label)
 
     @staticmethod
@@ -1712,9 +1707,7 @@ class Engine:
                   else 0)
         suffix = f' ({int(tokens):,} tokens)' if tokens else ''
         if activity is not None:
-            glyph, verb, label, params = activity
-            if params and level == 'full':
-                label = f'{label} [{params}]'
+            glyph, verb, label, _params = activity
             self.ui.activity(glyph, verb, f'{label}{suffix}', body)
         else:
             self.ui.tool_status(name, f'{value}{suffix}', body)

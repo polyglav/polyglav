@@ -31,17 +31,9 @@
         "default": true,
         "description": "Hide typed input for the tool confirm prompt"
       },
-      "markdown_streaming": {
-        "default": false,
-        "description": "Basic markdown-aware streaming"
-      },
       "output_log": {
-        "default": false,
-        "description": "Write everything the REPL prints to a file"
-      },
-      "output_log_ansi": {
-        "default": false,
-        "description": "Keep ANSI colors in the output log"
+        "default": "off",
+        "description": "Terminal transcript: off, plain, or ansi"
       },
       "output_log_dir": {
         "default": ".polyglav/output",
@@ -51,33 +43,29 @@
         "default": true,
         "description": "Show the version in the startup header"
       },
+      "streaming": {
+        "default": "word",
+        "description": "Streaming mode: plain, word, or markdown"
+      },
       "verbosity": {
         "default": "normal",
         "description": "Display volume: quiet, normal, or verbose"
       },
-      "verbosity.footer": {
+      "verbosity.stats": {
         "default": "inherit",
-        "description": "Footer detail: off, summary, full, or inherit"
+        "description": "Duration and token stats: off, footer, all, or inherit"
       },
-      "verbosity.output": {
+      "verbosity.subruns": {
         "default": "inherit",
-        "description": "Sub-run text: off, on, or inherit"
-      },
-      "verbosity.status": {
-        "default": "inherit",
-        "description": "Live status time and approximate tokens: off, on, or inherit"
+        "description": "Sub-run detail: off, summary, full, or inherit"
       },
       "verbosity.thinking": {
         "default": "inherit",
-        "description": "Reasoning scope: off, assistant, agent, all, or inherit"
+        "description": "Reasoning scope: off, main, all, or inherit"
       },
       "verbosity.tools": {
         "default": "inherit",
-        "description": "Tool detail: off, summary, full, or inherit"
-      },
-      "word_streaming": {
-        "default": true,
-        "description": "Buffer output to word boundaries"
+        "description": "Tool call lines: off, all, or inherit"
       }
     }
   }

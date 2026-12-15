@@ -84,7 +84,7 @@ class TestDelegateTool(unittest.TestCase):
 
     def test_echo_on_prints_result(self):
         self._allow_delegate()
-        self.chat.config.apply('verbosity.output', 'on')
+        self.chat.config.apply('verbosity.subruns', 'full')
         self.chat._ui.sub_result = MagicMock()
         self.chat.provider.chat.side_effect = [
             [{'type': 'tool_calls', 'tool_calls': self._delegate_call()}],
@@ -101,7 +101,7 @@ class TestDelegateTool(unittest.TestCase):
 
     def test_echo_off_hides_result(self):
         self._allow_delegate()
-        self.chat.config.apply('verbosity.output', 'off')
+        self.chat.config.apply('verbosity.subruns', 'off')
         self.chat._ui.sub_result = MagicMock()
         self.chat.provider.chat.side_effect = [
             [{'type': 'tool_calls', 'tool_calls': self._delegate_call()}],
@@ -177,7 +177,7 @@ class TestDelegateTool(unittest.TestCase):
 
     def test_tool_command_delegates_single_print(self):
         self._allow_delegate()
-        self.chat.config.apply('verbosity.output', 'on')
+        self.chat.config.apply('verbosity.subruns', 'full')
         self.chat.provider.chat.side_effect = [
             [{'type': 'token', 'content': 'Sub result.'},
              {'type': 'done', 'reason': 'stop'}],

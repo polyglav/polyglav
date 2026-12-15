@@ -486,10 +486,8 @@ def reasoning_visible(config, role: str = '', sub_run: bool = False) -> bool:
         return False
     if scope == 'all':
         return True
-    if scope == 'assistant':
-        return not sub_run and not role
-    if scope == 'agent':
-        return not sub_run or bool(role)
+    if scope == 'main':
+        return not sub_run
     return False
 
 

@@ -274,7 +274,7 @@ Then ask the lead model to delegate the task, and it proposes the `call` tool as
 Implement the task against the plan, run the tests, and report changed files.
 ```
 
-The result is the sub-agent's final answer, printed in the REPL (`verbosity.output=on`) and fed back to the caller model. Every call writes its own complete `sub_<ts>_<id>` session log under the lead's `.polyglav/sessions/`, linked to the caller session via `sub_sessions`/`parent_id`, so the audit trail is per sub-agent. If the sub-agent finishes without prose, the call result summarizes its activity (files written, test runs) from that log instead of reporting empty.
+The result is the sub-agent's final answer, shown in the REPL at `verbosity.subruns=summary` or `full` and fed back to the caller model. Every call writes its own complete `sub_<ts>_<id>` session log under the lead's `.polyglav/sessions/`, linked to the caller session via `sub_sessions`/`parent_id`, so the audit trail is per sub-agent. If the sub-agent finishes without prose, the call result summarizes its activity (files written, test runs) from that log instead of reporting empty.
 
 The trust trade-off is the deciding factor between the two paths:
 

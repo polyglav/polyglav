@@ -1,27 +1,11 @@
-import getpass
-import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
-WELCOME = ("Welcome to Polyglav.\n"
-           "This short setup connects a model provider and sets how the assistant "
-           "works in this project.\n"
-           "It can read code, search the web, edit files, and run teams of "
-           "specialists when a task is bigger than one step.\n"
-           "Press Enter to accept any default.")
-PROMPT_PURPOSE = 'What is this project for? '
-PROMPT_PERSONA = 'How should the assistant introduce itself and work? '
-PROMPT_OUTPUT = 'Create a file with everything printed to the terminal? [Y/n] '
-PROMPT_REASONING = 'Reasoning (off/assistant/agent/all) [off]: '
-PROMPT_OUTPUT_SCOPE = 'Sub-run output (off/on) [off]: '
-PROMPT_PROVIDER = 'Provider [{default}]: '
-PROMPT_BASE_URL = 'Base URL [{default}]: '
-PROMPT_KEY = 'API key [{default}]: '
-PROMPT_KEY_EMPTY = 'API key (leave empty to skip): '
-PROMPT_MODEL = 'Model [{default}]: '
-PROMPT_MODE = 'Mode [read/write] ({default}): '
-PROMPT_SAVE_ANYWAY = 'Save this provider anyway? [Y/n] '
+from polyglav.config import output_log_mode
+from polyglav.modes import mode_name
+from polyglav.ui import DIM, GREEN, RESET, YELLOW, colors_enabled
+
+BOLD = '\033[1m'
 
 DEFAULT_PERSONA = ("You are the assistant for this project and the "
                    "user's single point of contact.")
@@ -32,12 +16,28 @@ OPERATING = ('Delegate work bigger than one step: create the roles, teams, and '
              'or a hierarchical orchestrator that calls roles, and the per-role '
              'permissions. Keep answers short.')
 
-HINT = ('Change these later with /connect, /model, /modes, and /config --verbose.')
+VERBOSITY_TEXT = ('Quiet keeps stage lines and step counts, normal adds '
+                  'sub-run task and result, verbose streams sub-run work.')
 
 
-def _say(message: str = '') -> None:
-    print(message, flush=True)
+def _paint(text: str, color: str) -> str:
+    if not colors_enabled() or not color:
+        return text
+    return f'{color}{text}{RESET}'
 
+
+def _print_dim(text: str = '') -> None:
+    print(_paint(text, DIM), flush=True)
+
+
+def _print_bold(text: str = '') -> None:
+    print(_paint(text, BOLD), flush=True)
+
+
+def _circle(filled: bool) -> str:
+    mark = '●' if filled else '○'
+    color = GREEN if filled else YELLOW
+    return _paint(mark, color)
 
 
 def compose_prompt(purpose: str, persona: str) -> str:
@@ -65,270 +65,126 @@ def should_run(chat) -> bool:
         return False
 
 
-def _ask(ask, prompt: str, default: str = '') -> str:
-    try:
-        answer = ask(prompt)
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return default
-    if answer is None:
-        return default
-    return str(answer).strip() or default
+def _visible_prompt(text: str) -> str:
+    raw = str(text or '').strip()
+    if raw.endswith(OPERATING):
+        body = raw[:-len(OPERATING)].rstrip()
+        if body.endswith('\n\n'):
+            body = body[:-2]
+        return body.strip()
+    return raw
 
 
-def _secret(chat, secret, prompt: str, default: str = '') -> str:
-    ui = getattr(chat, '_ui', None)
-    reader = getattr(ui, 'secret', None)
-    try:
-        answer = reader(prompt) if callable(reader) else secret(prompt)
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return default
-    if answer is None:
-        return default
-    return str(answer).strip() or default
+def _provider_and_model(chat) -> tuple[str, str]:
+    config = chat.config
+    model_set = config.origin('model') != 'default'
+    model = str(config.get('model') or '').strip() if model_set else ''
+    entries = sorted(
+        chat.providers.all(),
+        key=lambda e: str(getattr(e, 'last_used', '') or ''),
+        reverse=True)
+    if model_set:
+        try:
+            provider, _, _ = chat.model_target()
+        except Exception:
+            provider = ''
+        return str(provider or ''), model
+    if entries:
+        return str(entries[0].provider or ''), ''
+    return '', ''
 
 
-def _confirm(chat, ask, prompt: str, default: str = 'y') -> bool:
-    ui = getattr(chat, '_ui', None)
-    reader = getattr(ui, 'confirm_text', None)
-    try:
-        if callable(reader):
-            return bool(reader(prompt, default=default))
-        return _ask(ask, prompt, default).lower() not in ('n', 'no')
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return False
+def _output_log_path(chat) -> Path:
+    config = chat.config
+    worktree = config.local_path.parent.parent
+    base = Path(str(config.get('output_log_dir', '.polyglav/output')
+                     or '.polyglav/output'))
+    if not base.is_absolute():
+        base = worktree / base
+    session = getattr(chat, 'current_session', None)
+    name = str(getattr(session, 'session_name', '') or '') or 'output'
+    return base / f'{name}.txt'
 
 
-def _warn(chat, message: str) -> None:
-    ui = getattr(chat, '_ui', None)
-    if ui is not None and hasattr(ui, 'warning'):
-        ui.warning(message)
+def _clear_and_banner(chat) -> None:
+    config = chat.config
+    if config.get('clear_screen', True):
+        if sys.stdout.isatty():
+            sys.stdout.write('\033[3J\033[2J\033[H')
+            sys.stdout.flush()
+        banner = getattr(chat, 'print_banner', None)
+        if callable(banner):
+            banner()
+    print(flush=True)
+
+
+def _print_connection(chat, provider: str, model: str, mode: str) -> None:
+    print('Connection:')
+    if provider:
+        hint = _paint('/connect to change', DIM)
+        print(f'{_circle(True)} Provider ({provider})  {hint}')
     else:
-        print(message, flush=True)
-
-
-def _providers_path(chat) -> str:
-    path = getattr(getattr(chat, 'providers', None), 'path', None)
-    return str(path) if path else '~/.config/polyglav/providers.json'
-
-
-def _normalize_url(url: str) -> str:
-    if '://' not in url:
-        url = 'https://' + url
-    return url
-
-
-def _derive_name(url: str) -> str:
-    host = [label for label in (urlparse(url).hostname or '').lower().split('.')
-            if label]
-    if host[:1] == ['www']:
-        host = host[1:]
-    name = '-'.join(host[-2:]) if len(host) > 1 else (host[0] if host else '')
-    name = re.sub(r'[^a-z0-9-]', '-', name)
-    return name or 'custom'
-
-
-PRESETS = {'lmstudio': 'http://localhost:1234/v1'}
-
-
-def _current_provider(chat) -> str:
-    try:
-        provider, _, _ = chat.model_target()
-        return str(provider or '')
-    except Exception:
-        return ''
-
-
-def _current_model(chat) -> str:
-    try:
-        _, _, model = chat.model_target()
-        return str(model or '')
-    except Exception:
-        return str(chat.config.get('model') or '').split('/', 1)[-1]
-
-
-def _provider_names(chat):
-    merged = chat._merged_providers()
-    names = [n for n in sorted(merged) if n != 'openai-compatible']
-    if 'ollama' in names:
-        names.remove('ollama')
-        names.insert(0, 'ollama')
-    for name in PRESETS:
-        if name not in names:
-            names.append(name)
-    names.append('openai-compatible')
-    names.append('custom')
-    extras = sorted({entry.provider for entry in chat.providers.all()}
-                    - set(names))
-    return names + extras, merged
-
-
-def _pick_provider(chat, ask, names):
-    current = _current_provider(chat) or names[0]
-    print()
-    _say('Choose a provider')
-    _say('This is where the model runs. A stored key is marked (key).')
-    for i, name in enumerate(names, 1):
-        key = ' (key)' if chat.providers.api_key_for(name) else ''
-        _say(f'{i}. {name}{key}')
-    choice = _ask(ask, PROMPT_PROVIDER.format(default=current), current)
-    if choice.isdigit():
-        index = int(choice) - 1
-        if 0 <= index < len(names):
-            return names[index], ''
-        _warn(chat, f'Unknown provider number "{choice}"')
-        return current, ''
-    if choice in names:
-        return choice, ''
-    if '.' in choice or '://' in choice:
-        return '', choice
-    _warn(chat, f'Unknown provider "{choice}"')
-    return current, ''
-
-
-def _provider_setup(chat, ask, secret):
-    names, merged = _provider_names(chat)
-    provider, url = _pick_provider(chat, ask, names)
-    if url:
-        from polyglav.providers import detect_provider
-        url = _normalize_url(url)
-        detected = detect_provider(url, merged)
-        provider = detected if detected != 'openai-compatible' else _derive_name(url)
-        base_url = url
+        hint = _paint('/connect to add new', DIM)
+        print(f'{_circle(False)} Provider (none)  {hint}')
+    if model:
+        hint = _paint('/model to show or select', DIM)
+        print(f'{_circle(True)} Model ({model})  {hint}')
     else:
-        if provider == 'custom':
-            base_url = _ask(ask, 'Custom base URL: ', '')
-        else:
-            factory = merged.get(provider)
-            base_url = PRESETS.get(provider) or (
-                '' if provider == 'openai-compatible' else (
-                    chat.providers.base_url_for(provider) or (
-                        getattr(factory, 'DEFAULT_BASE_URL', '') if factory else '')))
-        if not base_url:
-            default_url = '' if provider == 'openai-compatible' else (
-                chat.config.get('base_url') or '')
-            prompt = (PROMPT_BASE_URL.format(default=default_url)
-                      if default_url else 'Base URL: ')
-            base_url = _ask(ask, prompt, default_url)
-        if not base_url:
-            _warn(chat, 'No base URL set; provider not saved.')
-            return None
-
-    stored = chat.providers.api_key_for(provider)
-    print()
-    _say(f'Enter the {provider} API key.')
-    _say(f'It is stored in {_providers_path(chat)}, never in this project.')
-    if stored:
-        _say('Leave it empty to reuse the saved key.')
-    else:
-        _say('Leave it empty to skip this provider for now.')
-    prompt = (PROMPT_KEY.format(default='stored') if stored
-              else PROMPT_KEY_EMPTY)
-    api_key = _secret(chat, secret, prompt, stored)
-    if not api_key and not stored:
-        _say('No API key entered.')
-
-    models = []
-    ok, message, models = chat.check_connection(
-        base_url=base_url, api_key=api_key, provider=provider)
-    if not ok:
-        _warn(chat, f'Connection test failed: {message}')
-        if not _confirm(chat, ask, PROMPT_SAVE_ANYWAY, 'y'):
-            _warn(chat, 'Provider not saved.')
-            return None
-
-    chat.providers.put(provider, base_url, api_key)
-    chat.config.set('base_url', base_url, scope='local')
-    _say(f'Connected to {provider} ({base_url}).')
-    return provider, base_url, api_key, models
+        hint = _paint('/model to show or select', DIM)
+        print(f'{_circle(False)} Model (none)  {hint}')
+    hint = _paint('/mode to show or switch', DIM)
+    print(f'{_circle(True)} Mode ({mode})  {hint}')
 
 
-def _pick_model(chat, provider, base_url, api_key, models, ask):
-    current = _current_model(chat)
-    if current.startswith(provider + '/'):
-        current = current.split('/', 1)[1]
-    elif '/' in current:
-        current = ''
-    print()
-    _say('Choose a model')
-    if models:
-        _say(f'These are the models {provider} reports. The first 20 are listed.')
-        for i, model in enumerate(models[:20], 1):
-            _say(f'{i}. {model}')
-        default = current if current in models else models[0]
-        prompt = PROMPT_MODEL.format(default=default)
-        choice = _ask(ask, prompt, default)
-        if choice.isdigit():
-            index = int(choice) - 1
-            if 0 <= index < min(len(models), 20):
-                return models[index]
-            _warn(chat, f'Unknown model number "{choice}"')
-            return default
-        return choice
-    _say('No model list was returned. Enter a model name, or leave it empty '
-         'to set one later with /model.')
-    prompt = PROMPT_MODEL.format(default=current) if current else 'Model: '
-    return _ask(ask, prompt, current)
-
-
-def run(chat, force: bool = False, ask=input, secret=getpass.getpass) -> bool:
+def run(chat, force: bool = False) -> bool:
     if not force and not should_run(chat):
         return False
-    _say(WELCOME)
-
-    setup = _provider_setup(chat, ask, secret)
-    provider = ''
-    base_url = ''
-    api_key = ''
-    models = []
-    if setup is not None:
-        provider, base_url, api_key, models = setup
-        model = _pick_model(chat, provider, base_url, api_key, models, ask)
-        if model:
-            chat.models.put(provider, model)
-            chat.config.set('model', f'{provider}/{model}', scope='local')
-        else:
-            _say('No model selected; set one later with /model.')
-
-    print()
-    _say('Choose a mode')
-    _say('read is read-only. write allows file edits and commands.')
-    current_mode = chat.config.get('mode') or 'read'
-    mode = _ask(ask, PROMPT_MODE.format(default=current_mode), current_mode)
-    if mode not in ('read', 'write'):
-        _warn(chat, f'Unknown mode "{mode}", keeping {current_mode}.')
-        mode = current_mode
-    chat.config.set('mode', mode, scope='local')
-
-    print()
-    _say('Describe this project and the assistant (optional).')
-    purpose = _ask(ask, PROMPT_PURPOSE)
-    persona = _ask(ask, PROMPT_PERSONA)
-    reasoning = _ask(ask, PROMPT_REASONING, 'off').lower()
-    if reasoning not in ('off', 'assistant', 'agent', 'all'):
-        _warn(chat, f'Unknown reasoning scope "{reasoning}", keeping off.')
-        reasoning = 'off'
-    output_scope = _ask(ask, PROMPT_OUTPUT_SCOPE, 'off').lower()
-    if output_scope not in ('off', 'on'):
-        _warn(chat, f'Unknown output scope "{output_scope}", keeping off.')
-        output_scope = 'off'
-    output = _ask(ask, PROMPT_OUTPUT, 'y')
-
     config = chat.config
-    config.set('system_prompt', compose_prompt(purpose, persona), scope='local')
-    config.set('output_log',
-               str(output).strip().lower().startswith('y'), scope='local')
-    config.set('verbosity.thinking', reasoning, scope='local')
-    config.set('verbosity.output', output_scope, scope='local')
-    if provider:
-        chat._reinit_provider()
+    if not str(config.get('system_prompt') or '').strip():
+        config.set('system_prompt', compose_prompt('', ''), scope='local')
+    elif not config.local_path.exists():
+        config.save()
+
+    session = getattr(chat, 'current_session', None)
+    session_mode = getattr(session, 'mode', '') or None
+    mode = mode_name(config, session_mode)
+    provider, model = _provider_and_model(chat)
+    prompt = _visible_prompt(str(config.get('system_prompt') or ''))
+    preset = str(config.get('verbosity', 'normal') or 'normal').strip().lower()
+    if preset not in ('quiet', 'normal', 'verbose'):
+        preset = 'normal'
+    log_mode = output_log_mode(config)
+    worktree = config.local_path.parent.parent
+
+    _clear_and_banner(chat)
+    _print_bold('Welcome to Polyglav')
     print()
-    _say(f'Saved project setup to {config.local_path}')
-    _say(HINT)
-    if not (config.local_path.parent.parent / 'AGENTS.md').exists():
-        _say('No AGENTS.md found - run /init to create one.')
+    _print_connection(chat, provider, model, mode)
+    print()
+    print('System prompt:')
+    print(f'"{prompt}"')
+    _print_dim('/config system_prompt to show or change later')
+    print()
+    print(f'Verbosity ({preset}):')
+    print(VERBOSITY_TEXT)
+    _print_dim('/verbosity [normal/quiet/verbose] to show or change later')
+    _print_dim('/verbosity subruns [off/summary/full] to control sub-run detail')
+    print()
+    print(f'Output log ({log_mode}):')
+    print('Writes everything printed to the terminal to a file per session.')
+    _print_dim('/config output_log [off/plain/ansi] to show or change later')
+    print()
+    print('Tools:')
+    print('Tool output is hidden. Use /print to read a tool part and /diff '
+          'for changed files.')
+    _print_dim('/verbosity tools [off/all] to show or hide individual call lines')
+    print()
+    print(f'Saved project setup to {config.local_path}')
+    if log_mode != 'off':
+        print(f'Saved output log to {_output_log_path(chat)}')
+    if not (worktree / 'AGENTS.md').exists():
+        _print_dim('No AGENTS.md found - run /init to create one.')
+    _print_dim('/config to show every setting, /config --verbose for descriptions')
     return True
 
 
@@ -342,7 +198,7 @@ def register_commands(registry) -> None:
 
     registry.register(
         'onboard', handler=onboard_cmd,
-        description='Set up this project (provider, model, mode, assistant, output log)')
+        description='Show project setup and commands for this project')
 
     def init_cmd(arg: str = ''):
         tokens = arg.split()

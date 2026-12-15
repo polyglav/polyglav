@@ -15,7 +15,7 @@ class TestReplOutput(unittest.TestCase):
 
     def setUp(self):
         self.chat = make_chat()
-        self.chat.config.set('verbosity.tools', 'summary')
+        self.chat.config.set('verbosity.tools', 'all')
         self.ui = self.chat._ui
 
     def tearDown(self):
@@ -77,7 +77,7 @@ class TestReplOutput(unittest.TestCase):
         self.assertEqual(_display_width('e\u0301'), 1)
 
     def test_thinking_and_footer(self):
-        self.chat.config.set('verbosity.thinking', 'assistant')
+        self.chat.config.set('verbosity.thinking', 'main')
 
         def run():
             self.ui.thinking_begin()
@@ -93,8 +93,9 @@ class TestReplOutput(unittest.TestCase):
         self.assertIn('✓ Done (1s, 42 tokens)', value)
 
     def test_tool_output_hidden(self):
-        value = self._capture(
-            lambda: self.ui.activity('→', 'Write', 'hello.py', ['+ secret']))
+        value = self._capture(lambda: (
+            self.ui.activity('→', 'Write', 'hello.py', ['+ secret']),
+            self.ui.tool_result('+ secret')))
         self.assertIn('→ Write hello.py', value)
         self.assertNotIn('+ secret', value)
         self.assertIn('/print', value)
@@ -108,7 +109,7 @@ class TestReplOutput(unittest.TestCase):
         value = self._capture(run)
         self.assertIn('↳ Call writer (1/2)', value)
         self.assertIn('✓ Worked: writer (0s, 120 tokens)', value)
-        self.chat.config.set('verbosity.output', 'on')
+        self.chat.config.set('verbosity.subruns', 'full')
         value = self._capture(
             lambda: self.ui.sub_result('[call writer] Draft done.', role='writer'))
         self.assertIn('↲ Draft done.', value)

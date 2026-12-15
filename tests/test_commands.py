@@ -948,11 +948,16 @@ class TestThinkingCommand(unittest.TestCase):
         self.assertIn('@ Thinking: off', output)
         self.assertEqual(self.chat.config.get('verbosity.thinking'), 'off')
 
-    def test_thinking_summary_is_rejected(self):
+    def test_thinking_old_scope_is_rejected(self):
         output = self._dispatch('/thinking summary')
-        self.assertIn('Usage: /thinking [off|assistant|agent|all]', output)
+        self.assertIn('Usage: /thinking [off|main|all]', output)
         self.assertEqual(self.chat.config.get('verbosity.thinking'),
                          'inherit')
+
+    def test_thinking_main(self):
+        output = self._dispatch('/thinking main')
+        self.assertIn('@ Thinking: main', output)
+        self.assertEqual(self.chat.config.get('verbosity.thinking'), 'main')
 
     def test_thinking_on(self):
         output = self._dispatch('/thinking on')
@@ -975,17 +980,20 @@ class TestThinkingCommand(unittest.TestCase):
     def test_verbosity_table(self):
         output = self._dispatch('/verbosity')
         self.assertIn('thinking', output)
-        self.assertIn('output', output)
-        self.assertIn('output', output)
-        self.assertIn('off|on', output)
+        self.assertIn('subruns', output)
+        self.assertIn('tools', output)
+        self.assertIn('off|summary|full', output)
+        self.assertIn('shows task and result', output)
 
     def test_verbosity_sets_scope(self):
-        output = self._dispatch('/verbosity thinking assistant')
-        self.assertIn('@ Verbosity thinking: assistant', output)
-        self.assertEqual(self.chat.config.get('verbosity.thinking'), 'assistant')
-        output = self._dispatch('/verbosity output on')
-        self.assertIn('@ Verbosity output: on', output)
-        self.assertEqual(self.chat.config.get('verbosity.output'), 'on')
+        output = self._dispatch('/verbosity thinking main')
+        self.assertIn('@ Verbosity thinking: main', output)
+        self.assertEqual(self.chat.config.get('verbosity.thinking'), 'main')
+        output = self._dispatch('/verbosity subruns full')
+        self.assertIn('@ Verbosity subruns: full', output)
+        self.assertEqual(self.chat.config.get('verbosity.subruns'), 'full')
+        output = self._dispatch('/verbosity tools off')
+        self.assertIn('hides call lines', output)
 
     def test_verbosity_invalid_value(self):
         output = self._dispatch('/verbosity thinking sometimes')
@@ -996,7 +1004,12 @@ class TestThinkingCommand(unittest.TestCase):
         self.assertIn('@ Verbosity: verbose', output)
         from polyglav.config import verbosity_level
         self.assertEqual(verbosity_level(self.chat.config, 'thinking'), 'all')
-        self.assertEqual(verbosity_level(self.chat.config, 'output'), 'on')
+        self.assertEqual(verbosity_level(self.chat.config, 'subruns'), 'full')
+
+    def test_verbosity_direct_preset(self):
+        output = self._dispatch('/verbosity quiet')
+        self.assertIn('@ Verbosity: quiet', output)
+        self.assertEqual(self.chat.config.get('verbosity'), 'quiet')
 
 
 class TestModeCommand(unittest.TestCase):

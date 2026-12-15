@@ -404,46 +404,47 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(perms[0]['path'], '/definitely/not/here.txt')
         self.assertEqual(perms[0]['decision'], 'granted')
 
-    def test_show_tool_status_renders_params_when_enabled(self):
+    def test_show_tool_status_omits_params(self):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'full')
+        self.engine.config.set('verbosity.tools', 'all')
         self.engine._show_tool_status(
             'run_command', {'command': 'ls', 'cwd': '/workspace', 'timeout': 10000})
-        self.assertEqual(ui.labels, ['$ Shell ls [cwd=/workspace, timeout=10000]'])
+        self.assertEqual(ui.labels, ['$ Shell ls'])
 
-    def test_show_tool_status_omits_params_when_disabled(self):
+    def test_show_tool_status_hidden_when_off(self):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'summary')
-        self.engine._show_tool_status('run_command', {'command': 'ls', 'cwd': '/workspace'})
-        self.assertEqual(ui.labels, ['$ Shell ls'])
+        self.engine.config.set('verbosity.tools', 'off')
+        self.engine._show_tool_status(
+            'run_command', {'command': 'ls', 'cwd': '/workspace'})
+        self.assertEqual(ui.labels, [])
 
     def test_show_tool_status_includes_result_tokens(self):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.tools', 'all')
         self.engine.config.set('verbosity.stats', 'all')
         self.engine._show_tool_status(
             'run_command', {'command': 'ls', 'cwd': '/workspace'}, tokens=1234)
         self.assertEqual(ui.labels, ['$ Shell ls (1,234 tokens)'])
 
-    def test_confirm_label_includes_params(self):
+    def test_confirm_label_omits_params(self):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'full')
+        self.engine.config.set('verbosity.tools', 'all')
         self.engine._confirm_tool('run_command', {'command': 'ls', 'cwd': '/x'})
-        self.assertEqual(ui.labels, ['confirm: Shell ls [cwd=/x]'])
+        self.assertEqual(ui.labels, ['confirm: Shell ls'])
 
     def test_run_tool_error_renders_error_line(self):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.tools', 'all')
         self.engine.config.set('verbosity.stats', 'all')
         out = self.engine._run_tool('read_file', {'path': '/definitely/not/here.txt'})
         self.assertIn('Error: file not found', out)
@@ -459,7 +460,7 @@ class TestEngine(unittest.TestCase):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.tools', 'off')
         self.engine._run_tool('read_file', {'path': '/definitely/not/here.txt'})
         self.assertIn('! Error: file not found: /definitely/not/here.txt',
                       ui.labels)
@@ -468,7 +469,7 @@ class TestEngine(unittest.TestCase):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.tools', 'all')
         self.engine.config.set('verbosity.stats', 'all')
         self.engine._run_tool('run_command', {'command': 'echo hi'})
         self.assertEqual(ui.labels[0], 'confirm: Shell echo hi')
@@ -480,9 +481,9 @@ class TestEngine(unittest.TestCase):
         ui = _CaptureUI()
         self.engine._init_tooling()
         self.engine._ui = ui
-        self.engine.config.set('verbosity.tools', 'summary')
+        self.engine.config.set('verbosity.tools', 'all')
         self.engine.config.set('verbosity.stats', 'all')
-        empty = Path(self.engine._tmp.name) / 'empty.txt'
+        empty = Path(self.engine._tmp.name) / 'readme.txt'
         empty.write_text('')
         out = self.engine._run_tool('read_file', {'path': str(empty)})
         self.assertIn('(empty file)', out)

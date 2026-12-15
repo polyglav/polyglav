@@ -289,25 +289,50 @@ def register_builtins(registry):
         print(f'Polyglav {get_version()}')
 
     @registry.register('verbosity', aliases=['verbose'],
-                       description='Show or set display scopes')
+                       description='Show or set display presets and scopes')
     def verbosity_cmd(arg=''):
         parts = arg.strip().split()
+        effects = {
+            'thinking': {
+                'off': 'hides reasoning text',
+                'main': 'the agent you talk to',
+                'all': 'main and sub-runs'},
+            'subruns': {
+                'off': 'hides task and result, keeps stage line and step summary',
+                'summary': 'shows task and result',
+                'full': 'streams sub-run work'},
+            'tools': {
+                'off': 'keeps step summaries, hides call lines',
+                'all': 'one line per call, no contents'},
+            'stats': {
+                'off': 'hides durations and tokens',
+                'footer': 'footer only',
+                'all': 'summaries, call lines, and speed'},
+        }
         if not parts:
-            print(f'{DIM}@ Verbosity: {chat.config.get("verbosity")}{RESET}')
+            preset = chat.config.get('verbosity') or 'normal'
+            print(f'{DIM}@ Verbosity: {preset}{RESET}')
             for scope in VERBOSITY_SCOPES:
                 value = verbosity_level(chat.config, scope)
                 options = '|'.join(VERBOSITY_VALUES[scope])
-                print(f'  {scope:<10} {value:<10} {DIM}{options}{RESET}')
+                effect = effects.get(scope, {}).get(value, '')
+                print(f'  {scope:<10} {value:<10} {DIM}{effect}{RESET}')
+                print(f'    {DIM}{options}{RESET}')
             return
-        if parts[0] in ('preset', 'profile'):
+        first = parts[0].lower()
+        if first in VERBOSITY_PRESETS and len(parts) == 1:
+            chat.config.set('verbosity', first)
+            print(f'{DIM}@ Verbosity: {first}{RESET}')
+            return
+        if first in ('preset', 'profile'):
             name = parts[1].lower() if len(parts) > 1 else ''
             if name not in VERBOSITY_PRESETS:
-                print('Usage: /verbosity preset quiet|normal|verbose')
+                print('Usage: /verbosity quiet|normal|verbose')
                 return
             chat.config.set('verbosity', name)
             print(f'{DIM}@ Verbosity: {name}{RESET}')
             return
-        if parts[0] == 'reset':
+        if first == 'reset':
             if len(parts) == 1:
                 for scope in VERBOSITY_SCOPES:
                     chat.config.unset(f'verbosity.{scope}')
@@ -316,20 +341,24 @@ def register_builtins(registry):
                 return
             scope = parts[1].lower()
             if scope not in VERBOSITY_SCOPES:
-                print('Usage: /verbosity reset [thinking|output|tools|stats]')
+                print('Usage: /verbosity reset [thinking|subruns|tools|stats]')
                 return
             chat.config.unset(f'verbosity.{scope}')
             print(f'{DIM}@ Verbosity {scope}: {verbosity_level(chat.config, scope)}{RESET}')
             return
-        scope = parts[0].lower()
+        scope = first
         if scope not in VERBOSITY_SCOPES:
-            print('Usage: /verbosity [thinking|output|tools|stats] [value]')
+            print('Usage: /verbosity [quiet|normal|verbose] or '
+                  '/verbosity [thinking|subruns|tools|stats] [value]')
             return
         value = parts[1].lower() if len(parts) > 1 else ''
         if not value:
             current = verbosity_level(chat.config, scope)
             options = ' | '.join(VERBOSITY_VALUES[scope])
+            effect = effects.get(scope, {}).get(current, '')
             print(f'{DIM}@ Verbosity {scope}: {current}{RESET}')
+            if effect:
+                print(f'  {DIM}{effect}{RESET}')
             print(f'  options: {options}')
             return
         if value not in VERBOSITY_VALUES[scope]:
@@ -337,10 +366,13 @@ def register_builtins(registry):
             print(f'Usage: /verbosity {scope} [{options}]')
             return
         chat.config.set(f'verbosity.{scope}', value)
+        effect = effects.get(scope, {}).get(value, '')
         print(f'{DIM}@ Verbosity {scope}: {value}{RESET}')
+        if effect:
+            print(f'  {DIM}{effect}{RESET}')
 
     @registry.register('thinking', aliases=['reasoning'],
-                       description='Show or set reasoning scope (off, assistant, agent, all)')
+                       description='Show or set reasoning scope (off, main, all)')
     def thinking_cmd(arg=''):
         arg = arg.strip().lower()
         current = verbosity_level(chat.config, 'thinking')
@@ -348,12 +380,12 @@ def register_builtins(registry):
             new = 'all'
         elif arg in ('off', '0', 'false', 'no', 'hide'):
             new = 'off'
-        elif arg in ('assistant', 'agent', 'all'):
+        elif arg in ('main', 'all'):
             new = arg
         elif arg in ('', '?', 'status'):
             new = None
         else:
-            print('Usage: /thinking [off|assistant|agent|all]'
+            print('Usage: /thinking [off|main|all]'
                   f'  (current: {current})')
             return
         if new is None:

@@ -63,7 +63,7 @@ pipx install polyglav
 polyglav
 ```
 
-On first run, Polyglav asks for your provider, model, mode, and project setup. After that, it can run without you. You can rerun onboarding with `/onboard`, or change the connection later with `/connect` and `/model`.
+On first run, Polyglav shows your provider, model, mode, system prompt, verbosity, output log, and the commands to change them. After that, it can run without you. You can rerun onboarding with `/onboard`, connect a provider with `/connect`, and pick a model with `/model`.
 
 For source installs, the REPL, the headless CLI, the HTTP API, Docker, plugins, and the full command reference, see [INSTALL.md](INSTALL.md).
 

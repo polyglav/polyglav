@@ -4,7 +4,7 @@ import sys
 import threading
 import time
 
-from polyglav.config import verbosity_level
+from polyglav.config import streaming_mode, verbosity_level
 from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
@@ -56,6 +56,12 @@ class ReplUI:
 
     def _compact_mode(self) -> bool:
         return verbosity_level(self._loop.config, 'tools') == 'off'
+
+    def subruns_level(self) -> str:
+        return verbosity_level(self._loop.config, 'subruns')
+
+    def subruns_visible(self) -> bool:
+        return self.subruns_level() in ('summary', 'full')
 
     def _frame_indent(self) -> str:
         return '  ' * (self._step_frames[-1].indent
@@ -120,14 +126,14 @@ class ReplUI:
     def token(self, text):
         if self._compact_mode() and str(text or '').strip():
             self._flush_step()
-        if self._loop.config.get('word_streaming', True):
+        if streaming_mode(self._loop.config) != 'plain':
             self._word_buffer += text
             self._flush_words()
         else:
             self._render(text)
 
     def _render(self, text):
-        if self._loop.config.get('markdown_streaming'):
+        if streaming_mode(self._loop.config) == 'markdown':
             for seg, ansi in render_markdown(text, self.md_state):
                 self._write(seg, ansi)
         else:
@@ -158,7 +164,7 @@ class ReplUI:
             sub_run=bool(getattr(self._loop, '_sub_run', False)))
 
     def output_visible(self, role: str = '') -> bool:
-        return verbosity_level(self._loop.config, 'output') == 'on'
+        return self.subruns_level() == 'full'
 
     def _output_visible(self, role: str = '') -> bool:
         return self.output_visible(role)
@@ -482,28 +488,16 @@ class ReplUI:
 
     def tool_status(self, name, value, body, prefix: str = ''):
         self._stop_spinner()
-        if self._compact_mode():
-            return
-        level = verbosity_level(self._loop.config, 'tools')
-        if level == 'off':
+        if verbosity_level(self._loop.config, 'tools') != 'all':
             return
         self.flush()
         self._ensure_newline()
         mark = glyph(self._loop.config, 'default', '*')
         self._emit(f'{prefix}{mark} {name} {value}', DIM)
-        if level == 'full':
-            for line in body:
-                if not is_internal_verdict_line(line):
-                    self._emit(line, DIM)
-        elif body:
-            self._tool_output_hint()
 
     def activity(self, glyph, verb, label, body, prefix: str = ''):
         self._stop_spinner()
-        if self._compact_mode():
-            return
-        level = verbosity_level(self._loop.config, 'tools')
-        if level == 'off':
+        if verbosity_level(self._loop.config, 'tools') != 'all':
             return
         self.flush()
         self._ensure_newline()
@@ -514,12 +508,6 @@ class ReplUI:
         else:
             color = DIM
         self._emit(f'{prefix}{glyph} {verb} {label}', color)
-        if level == 'full':
-            for line in body:
-                if not is_internal_verdict_line(line):
-                    self._emit(line, DIM)
-        elif body:
-            self._tool_output_hint()
 
     def tool_error(self, msg):
         if self._compact_mode():
@@ -539,43 +527,29 @@ class ReplUI:
         if not lines:
             return
         mark = glyph(self._loop.config, 'error', '✗')
-        if self._compact_mode():
-            self._emit(f'{self._frame_indent()}{mark} {lines[0]}', RED)
-            return
-        self._emit(f'{mark} {lines[0]}', RED)
-        for line in lines[1:]:
-            self._emit(f'  {line}', DIM)
+        indent = self._frame_indent() if self._compact_mode() else ''
+        self._emit(f'{indent}{mark} {lines[0]}', RED)
 
     def tool_note(self, output):
-        if verbosity_level(self._loop.config, 'tools') == 'off':
-            return
         self.flush()
         self._ensure_newline()
         lines = [l for l in output.splitlines() if l]
-        self._emit(lines[-1], DIM)
+        if lines:
+            self._emit(lines[-1], DIM)
 
     def tool_result(self, output):
-        level = verbosity_level(self._loop.config, 'tools')
-        if level == 'off':
-            return
-        self.flush()
-        self._ensure_newline()
-        if level == 'summary':
+        if str(output or '').strip():
             self._tool_output_hint()
-            return
-        for line in output.splitlines():
-            if not is_internal_verdict_line(line):
-                self._emit(line, DIM)
 
     def sub_task(self, text: str):
-        if not self._output_visible() or not str(text or '').strip():
+        if not self.subruns_visible() or not str(text or '').strip():
             return
         self.flush()
         self._ensure_newline()
         self._emit(f'  task: {str(text).strip()}', DIM)
 
     def sub_result(self, text, role: str = ''):
-        if not self._output_visible():
+        if not self.subruns_visible():
             return
         lines = []
         first = ''
@@ -835,7 +809,7 @@ class SubRunUI:
             if self._at_line_start:
                 self.parent._write(self._prefix, DIM)
                 self._at_line_start = False
-            self.parent._write(chunk, ansi)
+            self.parent._write(chunk, ansi or DIM)
             if chunk.endswith('\n'):
                 self._at_line_start = True
         if not text.endswith('\n'):
@@ -895,11 +869,11 @@ class SubRunUI:
         return self.parent.output_visible(role)
 
     def sub_task(self, text):
-        if self.parent.output_visible():
+        if self.parent.subruns_visible():
             self.parent.sub_task(text)
 
     def sub_result(self, text, role=''):
-        if self.parent.output_visible():
+        if self.parent.subruns_visible():
             self.parent.sub_result(text, role=role)
 
     def warning(self, msg):
@@ -943,14 +917,7 @@ class SubRunUI:
         self.parent.tool_note(output)
 
     def tool_result(self, output):
-        if self._compact():
-            return
-        level = verbosity_level(self._loop.config, 'tools')
-        if level == 'full':
-            for line in str(output or '').splitlines():
-                self._line(line, DIM)
-        elif level != 'off':
-            self.parent._tool_output_hint()
+        self.parent.tool_result(output)
 
     def tool_refine(self, old, new):
         self.parent.tool_refine(old, new)

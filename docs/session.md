@@ -243,9 +243,9 @@ Turns and errors are only ever appended. Compaction stores the summary in a `com
 
 ## Serialization-time transforms
 
-Every tool result appends to one log beside the session, `.polyglav/sessions/<session>.tools.log`, when `tool_output_log` is true (the default). The `tool` part records a relative line-range `ref` such as `.polyglav/sessions/<session>.tools.log#L120-L180`, plus `bytes`, `lines`, and `summary`. The session keeps the summary as its inline `output`, while `/print` and Markdown export resolve the line range to the full section. Small results are logged too.
+Every tool result appends to one log beside the session, `.polyglav/sessions/<session>.tools.log`. The `tool` part records a relative line-range `ref` such as `.polyglav/sessions/<session>.tools.log#L120-L180`, plus `bytes`, `lines`, and `summary`. The session keeps the summary as its inline `output`, while `/print` and Markdown export resolve the line range to the full section. Small results are logged too.
 
-Disabling `tool_output_log` keeps the full inline output and accepts a larger session file. The log is deleted with its session, is never pruned partially, and a missing ref renders `[tool log missing]`. Old sessions with inline output load as-is.
+The log is deleted with its session, is never pruned partially, and a missing ref renders `[tool log missing]`. Old sessions with inline output load as-is.
 
 ## Preparing the provider context
 
