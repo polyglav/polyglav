@@ -177,6 +177,47 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(result.thinking, 'reasoning')
         self.assertEqual(result.content, 'Answer')
 
+    def test_thinking_tag_split_across_chunks(self):
+        self.engine.provider.chat.return_value = [
+            {'type': 'token', 'content': '<thi'},
+            {'type': 'token', 'content': 'nking>hm'},
+            {'type': 'token', 'content': 'm</think'},
+            {'type': 'token', 'content': 'ing>Answer'},
+            {'type': 'done', 'reason': 'stop'},
+        ]
+        result = self.engine.chat('q')
+        self.assertEqual(result.thinking, '<thinking>hmm')
+        self.assertEqual(result.content, 'Answer')
+
+    def test_thinking_tag_accepts_mixed_spellings(self):
+        self.engine.provider.chat.return_value = [
+            {'type': 'token', 'content': 'A<Think>secret</THINK >B'},
+            {'type': 'done', 'reason': 'stop'},
+        ]
+        result = self.engine.chat('q')
+        self.assertEqual(result.thinking, '<Think>secret')
+        self.assertEqual(result.content, 'AB')
+
+    def test_literal_less_than_stays_content(self):
+        self.engine.provider.chat.return_value = [
+            {'type': 'token', 'content': '1 <'},
+            {'type': 'token', 'content': ' 2'},
+            {'type': 'done', 'reason': 'stop'},
+        ]
+        result = self.engine.chat('q')
+        self.assertEqual(result.content, '1 < 2')
+        self.assertIsNone(result.thinking)
+
+    def test_provider_reasoning_makes_content_tags_literal(self):
+        self.engine.provider.chat.return_value = [
+            {'type': 'thinking', 'content': 'reason'},
+            {'type': 'token', 'content': '<thinking>literal</thinking>'},
+            {'type': 'done', 'reason': 'stop'},
+        ]
+        result = self.engine.chat('q')
+        self.assertEqual(result.thinking, 'reason')
+        self.assertEqual(result.content, '<thinking>literal</thinking>')
+
     def test_reasoning_and_thinking_persisted_to_session(self):
         self.engine.config.set('reasoning', 'high')
         self.engine.provider.chat.return_value = [

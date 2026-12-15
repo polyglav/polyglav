@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -60,6 +61,56 @@ CONTINUE_INSTRUCTION = ('Continue exactly where you stopped. '
                         'Do not repeat what was already written.')
 
 _MAX_DENIED_STREAK = 3
+
+_OPEN_THINKING_RE = re.compile(
+    r'<\s*(?:thinking|think)(?:\s[^<>]*)?>', re.I)
+_CLOSE_THINKING_RE = re.compile(r'</\s*(?:thinking|think)\s*>', re.I)
+_TAG_BUFFER_LIMIT = 64
+
+
+class _ThinkingTagParser:
+    def __init__(self, in_thinking: bool = False):
+        self.in_thinking = in_thinking
+        self.buffer = ''
+
+    def feed(self, text: str) -> list[tuple[str, str]]:
+        self.buffer += str(text or '')
+        return self._drain(False)
+
+    def finish(self) -> list[tuple[str, str]]:
+        return self._drain(True)
+
+    def _drain(self, final: bool) -> list[tuple[str, str]]:
+        segments: list[tuple[str, str]] = []
+        while self.buffer:
+            kind = 'thinking' if self.in_thinking else 'content'
+            pattern = _CLOSE_THINKING_RE if self.in_thinking else _OPEN_THINKING_RE
+            match = pattern.search(self.buffer)
+            if match is not None:
+                before = self.buffer[:match.start()]
+                if before:
+                    segments.append((kind, before))
+                if self.in_thinking:
+                    self.buffer = self.buffer[match.end():]
+                    self.in_thinking = False
+                else:
+                    segments.append(('thinking', match.group(0)))
+                    self.buffer = self.buffer[match.end():]
+                    self.in_thinking = True
+                continue
+            if not final:
+                idx = self.buffer.rfind('<')
+                if idx != -1:
+                    tail = self.buffer[idx:]
+                    if '>' not in tail and len(tail) < _TAG_BUFFER_LIMIT:
+                        before = self.buffer[:idx]
+                        if before:
+                            segments.append((kind, before))
+                        self.buffer = tail
+                        break
+            segments.append((kind, self.buffer))
+            self.buffer = ''
+        return segments
 
 _SIBLING_NOTE = (
     'You are a delegated sibling agent, not the root. Do only the task in '
@@ -1109,7 +1160,31 @@ class Engine:
                         })
                     s_content = ''
                     s_thinking = ''
-                    in_thinking = False
+                    parser = _ThinkingTagParser()
+                    provider_reasoning = False
+
+                    def route(segments):
+                        nonlocal s_content, s_thinking
+                        for kind, text in segments:
+                            if not text:
+                                continue
+                            if kind == 'thinking':
+                                s_thinking += text
+                                self._note_stream(text)
+                                feed_thinking(text)
+                            else:
+                                end_thinking()
+                                s_content += text
+                                self._note_stream(text)
+                                self.ui.token(text)
+
+                    def flush_parser():
+                        if provider_reasoning:
+                            return
+                        segments = parser.finish()
+                        if segments:
+                            route(segments)
+
                     tool_calls_detected = False
                     got_done = False
                     aborted = False
@@ -1121,48 +1196,20 @@ class Engine:
                         for event in self.provider.chat(stream_messages, tools=tools_schema):
                             t = event.get('type', '')
                             if t == 'thinking':
-                                s_thinking += event['content']
-                                self._note_stream(event['content'])
-                                feed_thinking(event['content'])
+                                if not provider_reasoning:
+                                    if parser.buffer:
+                                        route(parser.finish())
+                                    parser.in_thinking = False
+                                    provider_reasoning = True
+                                route([('thinking', event['content'])])
                             elif t == 'token':
                                 token = event['content']
-                                while token:
-                                    if not in_thinking:
-                                        marker = '<thinking>'
-                                        idx = token.find(marker)
-                                        if idx != -1:
-                                            before = token[:idx]
-                                            if before:
-                                                end_thinking()
-                                                s_content += before
-                                                self._note_stream(before)
-                                                self.ui.token(before)
-                                            s_thinking += marker
-                                            feed_thinking(marker)
-                                            token = token[idx + len(marker):]
-                                            in_thinking = True
-                                        else:
-                                            end_thinking()
-                                            s_content += token
-                                            self._note_stream(token)
-                                            self.ui.token(token)
-                                            token = ''
-                                    else:
-                                        closer = '</thinking>'
-                                        idx = token.find(closer)
-                                        if idx != -1:
-                                            before = token[:idx]
-                                            if before:
-                                                s_thinking += before
-                                                feed_thinking(before)
-                                            end_thinking()
-                                            token = token[idx + len(closer):]
-                                            in_thinking = False
-                                        else:
-                                            s_thinking += token
-                                            feed_thinking(token)
-                                            token = ''
+                                if provider_reasoning:
+                                    route([('content', token)])
+                                else:
+                                    route(parser.feed(token))
                             elif t == 'tool_call_delta':
+                                flush_parser()
                                 end_thinking()
                                 self.ui.tool_call_progress(
                                     event.get('name', 'tool'),
@@ -1171,6 +1218,7 @@ class Engine:
                                 tool_calls_detected = True
                                 request_usage = event.get('usage') or request_usage
                                 merge_usage(event.get('usage'))
+                                flush_parser()
                                 end_thinking()
                                 executed_tool_calls += self._execute_tool_calls(
                                     event['tool_calls'], s_thinking or None,
@@ -1189,6 +1237,7 @@ class Engine:
                             elif t == 'error':
                                 code = event.get('code', '')
                                 msg = event.get('message', 'Unknown error')
+                                flush_parser()
                                 end_thinking()
                                 self.current_session.add_error(code, msg)
                                 self.ui.error(code, msg)
@@ -1200,9 +1249,12 @@ class Engine:
                                 request_usage = event.get('usage') or request_usage
                                 merge_usage(event.get('usage'))
                                 reason = event.get('reason', '')
+                                flush_parser()
                                 end_thinking()
                                 break
+                        flush_parser()
                     except KeyboardInterrupt:
+                        flush_parser()
                         end_thinking()
                         content += s_content
                         thinking += s_thinking
@@ -1216,6 +1268,7 @@ class Engine:
                             paused = True
                         aborted = True
                     except Exception as e:
+                        flush_parser()
                         end_thinking()
                         content += s_content
                         thinking += s_thinking
