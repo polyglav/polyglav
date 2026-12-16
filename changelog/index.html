@@ -404,6 +404,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v0590-2026-12-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.59.0 - 2026-12-16
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0580-2026-12-13" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1802,6 +1813,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v0590-2026-12-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.59.0 - 2026-12-16
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0580-2026-12-13" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2457,6 +2479,29 @@
 
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="v0590-2026-12-16">v0.59.0 - 2026-12-16<a class="headerlink" href="#v0590-2026-12-16" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Fixed verbosity preset echo - direct <code>/verbosity quiet|normal|verbose</code> changes the preset without printing a confirmation line after the echoed command. Tests: <code>test_commands.py</code></li>
+<li>Changed onboarding model fetch and system prompt summary - fetching provider models before the <code>/model &lt;provider&gt;/</code> prompt shows the REPL spinner while input stays blocked, with a short <code>Fetching models ...</code> fallback when no spinner UI is available, and the System prompt section now prints a one-line description before its command hint. Tests: <code>polyglav-core-onboarding</code></li>
+<li>Fixed onboarding prefill and config feedback - prefilled commands render through the readline startup hook before the first key, repeated slashes in model commands normalize before parsing and re-prompt when incomplete, zero-width terminal sizes fall back to 80 columns, and <code>/config</code> sets no longer print a duplicate confirmation line. Tests: <code>polyglav-core-onboarding</code>, <code>test_commands.py</code>, <code>polyglav-core-repl</code></li>
+<li>Changed onboarding prompts - onboarding walks through connection, system prompt, verbosity, output log, and tool output line by line with prefilled slash commands, prints each dim hint before its prompt, echoes submitted commands in the command color, and keeps direct values and diff-only local saves. Missing provider or model pauses with <code>/connect</code> or <code>/model &lt;provider&gt;/</code>, prefers the first provider with a stored key, preloads model completion for Tab, and never reprints the filled provider line after <code>/connect</code>. Tests: <code>polyglav-core-onboarding</code></li>
+<li>Fixed onboarding prompt startup crash - prefilled system prompt input no longer calls the missing <code>readline.get_pre_input_hook</code> getter, clears its hook directly, and falls back to plain input, so onboarding prompts appear and write the local config. Tests: <code>polyglav-core-onboarding</code></li>
+<li>Fixed onboarding defaults and local config - onboarding now asks inline prompts on first run and active <code>/onboard</code> with the current or global value as default, prefills the system prompt for in-place editing, creates <code>.polyglav/config.json</code> when missing, and writes a local value only when it differs from global or default. <code>output_log</code> defaults to <code>ansi</code>, provider and model stay global or unset with command hints, and the Tools section reads <code>Tool output (hidden)</code>. Tests: <code>polyglav-core-onboarding</code></li>
+<li>Changed onboarding - the first-run screen is a read-only overview with filled and outlined status circles, the current provider, model, mode, system prompt, verbosity, output log, and command hints. It writes the default system prompt once, clears and reprints the banner, and no longer connects providers or prompts for setup. Docs (<code>plugins.md</code>, <code>commands.md</code>). Tests: <code>polyglav-core-onboarding</code></li>
+<li>Changed tool output display - live tool contents and parameters are never printed, while tool errors keep their first line and notes stay. <code>/print</code> and <code>/history</code> remain the way to read tool output. <code>verbosity.tools</code> takes <code>off</code> (step summary only) or <code>all</code> (one line per call), and the compact step summary always prints. Added <code>/diff</code> to print changed files with red minus and green plus lines. Docs (<code>config.md</code>, <code>tools.md</code>, <code>commands.md</code>). Tests: <code>polyglav-core-repl</code>, <code>polyglav-core-git</code></li>
+<li>Changed display config - <code>verbosity.thinking</code> takes <code>off</code>, <code>main</code>, or <code>all</code>, <code>verbosity.output</code> is replaced by <code>verbosity.subruns</code> with <code>off</code>, <code>summary</code>, and <code>full</code>, <code>verbosity.tools</code> takes <code>off</code> or <code>all</code>, and presets map to the new levels. <code>output_log</code> takes <code>off</code>, <code>plain</code>, or <code>ansi</code> replacing <code>output_log_ansi</code>, <code>streaming</code> takes <code>plain</code>, <code>word</code>, or <code>markdown</code> replacing <code>word_streaming</code> and <code>markdown_streaming</code>, and <code>tool_output_log</code> is removed with tool results always written to the session sidecar. Old keys and values are not migrated and fall back to defaults. Docs (<code>config.md</code>, <code>session.md</code>, <code>architecture.md</code>, <code>swarm.md</code>, <code>jobs.md</code>). Tests: <code>test_verbosity.py</code>, <code>test_commands.py</code></li>
+<li>Changed sub-run display - <code>verbosity.subruns=summary</code> adds the dimmed task and result, <code>full</code> also streams the sub-run work dimmed, and <code>off</code> keeps only the stage line and step summary.</li>
+<li>Fixed output log line buffering - the plain-text output log applies carriage returns to the current line and writes it when it settles, so transient spinner frames and cleared text no longer appear as fragments or stale lines. The ANSI log still keeps raw cursor writes. Docs (<code>config.md</code>)</li>
+<li>Fixed resumed thinking after interrupt - an open inline thinking block carries across requests of the same turn, so a continuation that starts inside reasoning stays in the thinking part until its closing tag arrives. A new turn resets the state.</li>
+<li>Fixed split thinking tags - inline reasoning parsing buffers a partial tag across chunks and accepts <code>&lt;thinking&gt;</code>, <code>&lt;think&gt;</code>, and their closers with optional whitespace and case differences. Provider reasoning events take precedence, so tag-like text in an answer stays content.</li>
+<li>Fixed prompt reprint after resize - a no-op resize guard stops GNU readline from redrawing over terminal-reflowed rows, the submitted line clears every wrapped row using the current width and raw input width, and unresolvable width races still print a fresh line below. The spinner is paused for the whole prompt read.</li>
+<li>Fixed status row rendering - the spinner and live status use one tracked row with width clamping and color resets instead of cursor save and restore, terminal echo is suppressed while the row is active so Enter cannot leave a duplicate frame, and a resize clears every row the reflowed status line occupies without erasing body text or using erase-to-end-of-screen.</li>
+<li>Changed site and SVG to current stats - step summaries show counts only, Worked and Done show duration and tokens, and both assets report v0.59.0.</li>
+<li>Changed onboarding defaults - the tool detail and live status questions are removed, so a new project keeps the compact display. Tests: <code>polyglav-core-onboarding</code></li>
+<li>Changed verbosity stats - <code>verbosity.stats</code> replaces <code>verbosity.footer</code> and <code>verbosity.status</code> with <code>off</code>, <code>footer</code>, and <code>all</code>. <code>footer</code>, the default, shows duration and tokens on Worked and Done, and <code>all</code> also adds them to step summaries, model speed, and per-tool lines. Older <code>verbosity.footer</code> and <code>verbosity.status</code> values are ignored. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Added team demo to site - the landing page opens with the catalog session that creates a hierarchical team of four roles, for five scenes in all.</li>
+<li>Added static site installer - <code>site/install.sh</code> provisions nginx, a Let's Encrypt certificate, and a firewall for the static site from <code>POLYGLAV_DOMAIN</code> and an optional <code>POLYGLAV_EMAIL</code>, with no domain or contact address in the repository. Docs (<code>deploy.md</code>)</li>
+</ul>
 <h2 id="v0580-2026-12-13">v0.58.0 - 2026-12-13<a class="headerlink" href="#v0580-2026-12-13" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Fixed tool error summary order - a tool error flushes the pending step summary first, so the summary line stays above the error and the error no longer pushes it down. Docs (<code>config.md</code>, <code>tools.md</code>)</li>

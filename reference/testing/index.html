@@ -1359,7 +1359,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_call.py</code></td>
-<td><code>call</code> tool: role allow default (no prompt) / <code>ask</code> confirm grant-decline / unknown-role deny, <code>verbosity.output</code> display, streamed sub-run suppression of the duplicate echo, direct <code>call</code> tool single print, empty-content log-summary fallback, sub-agent session persistence + resolver actions</td>
+<td><code>call</code> tool: role allow default (no prompt) / <code>ask</code> confirm grant-decline / unknown-role deny, <code>verbosity.subruns</code> display, streamed sub-run suppression of the duplicate echo, direct <code>call</code> tool single print, empty-content log-summary fallback, sub-agent session persistence + resolver actions</td>
 </tr>
 <tr>
 <td><code>test_catalog.py</code></td>
@@ -1447,11 +1447,11 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_repl_output.py</code></td>
-<td>Golden REPL vocabulary: header, mode-colored live prompt, colored submitted-line reprint, wrapped input clearing, wide-character width, thinking, tool summary and hidden body, flat stage lines, ask block and indented context, warning and error colors</td>
+<td>Golden REPL vocabulary: header, mode-colored live prompt, colored submitted-line reprint, wrapped and resized input clearing, raw-width row counting, width-race fallback, resize guard installed and restored, wide-character width, thinking, tool lines without contents, flat stage lines, ask block and indented context, warning and error colors</td>
 </tr>
 <tr>
 <td><code>test_repl_input.py</code></td>
-<td>REPL input: multi-line <code>"""</code>/<code>'''</code> block detection, framing strip (pure, lead-in, indentation and trailing spaces preserved), blank lines kept inside a block, EOF exit during an open block, slash commands single-line, output log written only when enabled and rotated per session, plain text by default (no ANSI) with <code>output_log_ansi</code> keeping the colors, banner precedes startup hooks, mode-colored live prompt and <code>NO_COLOR</code> fallback, submitted-line reprint in the mode and command colors</td>
+<td>REPL input: multi-line <code>"""</code>/<code>'''</code> block detection, framing strip (pure, lead-in, indentation and trailing spaces preserved), blank lines kept inside a block, EOF exit during an open block, slash commands single-line, output log written only when enabled and rotated per session, plain text with <code>output_log=plain</code> and colors with <code>output_log=ansi</code>, banner precedes startup hooks, mode-colored live prompt and <code>NO_COLOR</code> fallback, submitted-line reprint in the mode and command colors</td>
 </tr>
 <tr>
 <td><code>polyglav-core-bookkeeping/tests/test_plan_todo.py</code></td>
@@ -1459,7 +1459,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_verbosity.py</code></td>
-<td>Verbosity resolution, presets, scoped overrides, invalid fallbacks, old-key migration, and rendering for thinking and output scopes, status, tools, and footer</td>
+<td>Verbosity resolution, presets, scoped overrides, invalid fallbacks, old keys ignored, output log and streaming modes, and rendering for thinking, sub-run, status, tool, and footer scopes</td>
 </tr>
 <tr>
 <td><code>test_call_target.py</code></td>
@@ -1523,7 +1523,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_tool_log.py</code></td>
-<td>Session tool log: append and line-range refs, summaries, engine refs, <code>tool_output_log</code> off, auto-save summary, <code>/print</code> resolution, and sidecar deletion</td>
+<td>Session tool log: append and line-range refs, summaries, engine refs, always-on sidecar, auto-save summary, <code>/print</code> resolution, and sidecar deletion</td>
 </tr>
 <tr>
 <td><code>test_subagent.py</code></td>
@@ -1567,7 +1567,7 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </tr>
 <tr>
 <td><code>test_ui.py</code></td>
-<td>UI sinks: glyph activity lines, bright-blue call and delegate lines, tool summary/hidden body with oversized params omitted, compact step segments (<code>= ... (duration, tokens)</code>), call-question segmentation, status oneliner fallback, headless verbose rendering, <code>✗</code> tool-error lines, word-streaming buffering (boundary flush, tail flush, off-mode immediate writes, markdown across boundaries, flush before status/confirm), thinking spinner and thought counts in the step summary, flat <code>↳ Call</code>/<code>✓ Worked</code> status, single-key confirm with Enter default and a silent decline, hidden confirm input, secret masked input, core-rendered <code>VERDICT:</code> hiding with model stream preserved, ask numbered block and <code>&gt;</code> prompt, number/letter/free-text selection, origin prefix, ask prompt layout (question on its own line, context before options), and verbosity levels, live status metrics, tool round tokens, and scoped output</td>
+<td>UI sinks: glyph activity lines, bright-blue call and delegate lines, tool summary/hidden body with oversized params omitted, compact step segments (<code>= ... (duration, tokens)</code>), call-question segmentation, status oneliner fallback, headless verbose rendering, <code>✗</code> tool-error lines, streaming modes (word buffering, plain immediate writes, markdown across boundaries, flush before status/confirm), thinking spinner and thought counts in the step summary, flat <code>↳ Call</code>/<code>✓ Worked</code> status, single-key confirm with Enter default and a silent decline, hidden confirm input, secret masked input, core-rendered <code>VERDICT:</code> hiding with model stream preserved, ask numbered block and <code>&gt;</code> prompt, number/letter/free-text selection, origin prefix, ask prompt layout (question on its own line, context before options), and verbosity levels, live status metrics, multi-row reflow clear on resize, terminal-width lookup ignoring environment overrides, tool round tokens, and scoped output</td>
 </tr>
 </tbody>
 </table>

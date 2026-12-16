@@ -1593,11 +1593,6 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Cap entries <code>list_dir</code> returns (<code>... (showing first N of M entries)</code> appended). <code>0</code> = unlimited</td>
 </tr>
 <tr>
-<td><code>markdown_streaming</code></td>
-<td><code>false</code></td>
-<td>Basic markdown-aware streaming</td>
-</tr>
-<tr>
 <td><code>max_team_depth</code></td>
 <td><code>2</code></td>
 <td>Maximum nested team runs (a <code>call</code> stage that itself runs a team). <code>0</code> = unlimited. Cycles are refused regardless. See <a href="../teams/#the-team-tool">teams.md</a></td>
@@ -1644,13 +1639,8 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 </tr>
 <tr>
 <td><code>output_log</code></td>
-<td><code>false</code></td>
-<td>Write everything the REPL prints to a file, plain text (ANSI stripped), so a mis-rendered line can be inspected later. Spinner repaints are skipped. The config default is off, and onboarding defaults it on</td>
-</tr>
-<tr>
-<td><code>output_log_ansi</code></td>
-<td><code>false</code></td>
-<td>Write the raw stream to the output log (ANSI colors and control characters kept) instead of plain text, for manual inspection</td>
+<td><code>"off"</code></td>
+<td>Terminal transcript: <code>off</code>, <code>plain</code>, or <code>ansi</code>. Write everything the REPL prints to a file per session, plain text (ANSI stripped) by default, so a mis-rendered line can be inspected later. <code>ansi</code> keeps colors and control characters for manual inspection. Settled lines are logged after carriage-return updates, so transient spinner repaints and cleared rows are omitted. Onboarding defaults the local value to <code>ansi</code> when no global value is set</td>
 </tr>
 <tr>
 <td><code>output_log_dir</code></td>
@@ -1733,9 +1723,14 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Seconds to wait between stream retries</td>
 </tr>
 <tr>
+<td><code>streaming</code></td>
+<td><code>"word"</code></td>
+<td>Streaming mode: <code>plain</code> streams character by character, <code>word</code> buffers to word boundaries (default), and <code>markdown</code> adds basic markdown rendering</td>
+</tr>
+<tr>
 <td><code>system_prompt</code></td>
 <td><code>""</code></td>
-<td>The root instruction, injected for every front-end (REPL, <code>run</code>, <code>serve</code>) and composed with the active mode. Onboarding sets it later, and empty means no root persona</td>
+<td>The root instruction, injected for every front-end (REPL, <code>run</code>, <code>serve</code>) and composed with the active mode. Onboarding uses the global value when set, otherwise the built-in persona and operating guidance as the local default, and <code>/config system_prompt</code> shows or changes it later</td>
 </tr>
 <tr>
 <td><code>temperature</code></td>
@@ -1751,11 +1746,6 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td><code>tool_max_result_chars</code></td>
 <td><code>100000</code></td>
 <td>Cap tool-result content returned to the model (<code>... (truncated)</code> appended). <code>0</code> = unlimited. With the default, the model sizes files via the <code>file_read</code> header and pages with <code>offset</code>/<code>limit</code></td>
-</tr>
-<tr>
-<td><code>tool_output_log</code></td>
-<td><code>true</code></td>
-<td>Append every tool result to <code>&lt;session&gt;.tools.log</code> and keep a summary and line-range ref on the part. <code>false</code> keeps inline output</td>
 </tr>
 <tr>
 <td><code>tool_permission</code></td>
@@ -1778,46 +1768,36 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Display preset: <code>quiet</code>, <code>normal</code>, or <code>verbose</code></td>
 </tr>
 <tr>
-<td><code>verbosity.footer</code></td>
+<td><code>verbosity.stats</code></td>
 <td><code>"inherit"</code></td>
-<td>Footer detail: <code>off</code>, <code>summary</code>, <code>full</code>, or <code>inherit</code>. <code>full</code> adds model speed</td>
+<td>Duration and token stats: <code>off</code>, <code>footer</code>, <code>all</code>, or <code>inherit</code>. Default <code>footer</code></td>
 </tr>
 <tr>
-<td><code>verbosity.output</code></td>
+<td><code>verbosity.subruns</code></td>
 <td><code>"inherit"</code></td>
-<td>Sub-run text: <code>off</code>, <code>on</code>, or <code>inherit</code>. Default <code>off</code></td>
-</tr>
-<tr>
-<td><code>verbosity.status</code></td>
-<td><code>"inherit"</code></td>
-<td>Live status time and approximate tokens: <code>off</code>, <code>on</code>, or <code>inherit</code></td>
+<td>Sub-run detail: <code>off</code>, <code>summary</code>, <code>full</code>, or <code>inherit</code>. Default <code>summary</code></td>
 </tr>
 <tr>
 <td><code>verbosity.thinking</code></td>
 <td><code>"inherit"</code></td>
-<td>Reasoning scope: <code>off</code>, <code>assistant</code>, <code>agent</code>, <code>all</code>, or <code>inherit</code>. <code>off</code> hides the text and counts each thought in the step summary</td>
+<td>Reasoning scope: <code>off</code>, <code>main</code>, <code>all</code>, or <code>inherit</code>. <code>main</code> is the agent the user talks to, with or without a role. <code>off</code> hides the text and counts each thought in the step summary</td>
 </tr>
 <tr>
 <td><code>verbosity.tools</code></td>
 <td><code>"inherit"</code></td>
-<td>Tool detail: <code>off</code>, <code>summary</code>, <code>full</code>, or <code>inherit</code>. Default <code>off</code></td>
-</tr>
-<tr>
-<td><code>word_streaming</code></td>
-<td><code>true</code></td>
-<td>Buffer REPL output to word boundaries so words render fully formed (no mid-word pauses). <code>false</code> streams character-by-character</td>
+<td>Tool call lines: <code>off</code>, <code>all</code>, or <code>inherit</code>. Default <code>off</code> keeps the compact step summary, and <code>all</code> shows one line per call. Tool contents never print live</td>
 </tr>
 </tbody>
 </table>
 <p>The reasoning scopes are:</p>
 <ul>
-<li><code>off</code> - the reasoning text is hidden and each thought is counted in the step summary, for example <code>1 command, 10 thoughts</code>. This is the normal default, and <code>summary</code> is accepted as an alias.</li>
-<li><code>assistant</code> - the top-level assistant only.</li>
-<li><code>agent</code> - the assistant plus every role-bearing sub-run at any depth. Role-less <code>delegate</code> siblings are excluded.</li>
-<li><code>all</code> - the assistant plus every sub-run, including role-less siblings.</li>
+<li><code>off</code> - the reasoning text is hidden and each thought is counted in the step summary, for example <code>1 command, 10 thoughts</code>. This is the normal default.</li>
+<li><code>main</code> - the agent the user talks to, with or without a role.</li>
+<li><code>all</code> - the user-facing agent plus every sub-run, including role-less siblings.</li>
 </ul>
-<p><code>verbosity.output</code> controls sub-run detail. <code>off</code> hides the task, streamed text, thinking, and result, but the sub-run still shows its activity line and step summary. <code>on</code> prints the task, streams the text, and prints the final answer as the tool result. Both cover roles and role-less <code>delegate</code> siblings alike, and any legacy value falls back to <code>off</code>.</p>
-<p><code>verbosity.status</code> controls the live elapsed time on sub-run lines. The live line shows the accumulating step counts and keeps the stage label only until the first step, and each stage ends with one summary line. <code>verbosity.tools</code> controls per-call detail: <code>off</code> shows no individual call lines, <code>summary</code> shows one line per call, and <code>full</code> adds parameters and result bodies. The REPL always prints the compact step summary. With <code>tools=off</code> it prints one summary line per run of non-call steps, for example <code>~ 1 command, 1 edit, 1 read (12s, 4.2k tokens)</code>, and each Call, Delegate, question, or tool error breaks the summary into a new segment. The final footer uses the same parentheses, for example <code>✓ Done (24m 44s, 5.1M tokens)</code>, and at <code>verbosity.footer=full</code> it also reports model speed as tokens per second. Context size stays in <code>/status</code> and <code>/context</code>, and each sub-agent reports its own tokens when it returns. <code>/verbosity</code> shows the effective values, defaults, and allowed options. <code>/status</code> and <code>/context</code> report context, input, output, thinking, and request token counts.</p>
+<p><code>verbosity.subruns</code> controls sub-run detail. <code>off</code> hides the task and result and keeps the stage line and step summary. <code>summary</code> shows the task and final result, both dimmed, and <code>full</code> also streams the sub-run work dimmed. Presets map <code>quiet</code> to <code>off</code>, <code>normal</code> to <code>summary</code>, and <code>verbose</code> to <code>full</code>. Old keys and values are not migrated and fall back to the preset default.</p>
+<p><code>verbosity.tools</code> controls per-call lines. <code>off</code> keeps the compact step summary and hides individual call lines, so tool occurrences still show as <code>~ 1 command, 1 edit, 1 read</code>. <code>all</code> prints one glyph line per call, such as <code>← Read engine.py</code>, without parameters or result contents. Tool output is never printed live. <code>/print</code> reprints a tool part, and <code>/history</code> lists the parts. <code>/diff</code> prints changed files in git diff style. The summary always prints, and each Call, Delegate, question, or tool error breaks it into a new segment. The footer uses parentheses, for example <code>✓ Done (24m 44s, 5.1M tokens)</code>. Context size stays in <code>/status</code> and <code>/context</code>, and each sub-agent reports its own tokens when it returns. <code>/verbosity</code> shows the effective values, what each level hides, and allowed options. <code>/status</code> and <code>/context</code> report context, input, output, thinking, and request token counts.</p>
+<p><code>verbosity.stats</code> controls every duration and token number. <code>off</code> hides them all, <code>footer</code> shows them on <code>✓ Worked</code> and the <code>✓ Done</code> footer and keeps the live elapsed time, and <code>all</code> also adds them to <code>~</code> step summaries, reports model speed on the footer, and appends the per-tool token estimate at <code>verbosity.tools=all</code>.</p>
 <h3 id="modes"><code>modes</code><a class="headerlink" href="#modes" title="Permanent link">&para;</a></h3>
 <p>There are two modes: <code>read</code> (default, described as <strong>plan</strong>) and <code>write</code> (described as <strong>work</strong>). <code>read</code> allows read-class permission keys plus the bookkeeping tools <code>plan_write</code> and <code>todo</code>, and denies every workspace write key. <code>write</code> leaves write keys to <code>tool_permission</code>. A mode may set a <code>cap</code>, a description, an instruction block, and a submitted-line color:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

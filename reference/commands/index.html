@@ -1603,6 +1603,11 @@
 <td>Resume the last active paused turn, or <code>parent</code> or a run or session ID</td>
 </tr>
 <tr>
+<td><code>/diff</code></td>
+<td></td>
+<td>Show changed files in git diff style, with <code>-</code> lines red and <code>+</code> lines green. Optional path restricts the diff</td>
+</tr>
+<tr>
 <td><code>/exit</code></td>
 <td><code>/quit</code></td>
 <td>Save and exit</td>
@@ -1665,7 +1670,7 @@
 <tr>
 <td><code>/onboard</code></td>
 <td></td>
-<td>Set up this project (provider, model, mode, purpose, assistant, output log). See <a href="../plugins/">plugins.md</a></td>
+<td>Walk through project setup line by line with prefilled commands, confirming or overwriting local defaults. See <a href="../plugins/">plugins.md</a></td>
 </tr>
 <tr>
 <td><code>/plan</code></td>
@@ -1745,12 +1750,12 @@
 <tr>
 <td><code>/thinking</code></td>
 <td><code>/reasoning</code></td>
-<td>Show or set the reasoning scope: <code>off</code>, <code>assistant</code>, <code>agent</code>, or <code>all</code> (<code>/thinking on</code> = <code>all</code>, <code>off</code> = <code>off</code>). <code>off</code> hides the reasoning text and counts it in the step summary. Prints <code>@ Thinking: &lt;scope&gt;</code></td>
+<td>Show or set the reasoning scope: <code>off</code>, <code>main</code>, or <code>all</code> (<code>/thinking on</code> = <code>all</code>, <code>off</code> = <code>off</code>). <code>main</code> shows the agent the user talks to, with or without a role. <code>off</code> hides the reasoning text and counts it in the step summary. Prints <code>@ Thinking: &lt;scope&gt;</code></td>
 </tr>
 <tr>
 <td><code>/verbosity</code></td>
 <td><code>/verbose</code></td>
-<td>Show or set display scopes: <code>/verbosity</code>, <code>/verbosity &lt;scope&gt;</code>, <code>/verbosity &lt;scope&gt; &lt;value&gt;</code>, <code>/verbosity preset quiet\|normal\|verbose</code>, <code>/verbosity reset [scope]</code></td>
+<td>Show or set display presets and scopes: <code>/verbosity</code>, <code>/verbosity quiet\|normal\|verbose</code>, <code>/verbosity &lt;scope&gt;</code> (<code>thinking</code>, <code>subruns</code>, <code>tools</code>, <code>stats</code>), <code>/verbosity &lt;scope&gt; &lt;value&gt;</code>, <code>/verbosity reset [scope]</code>. Each level notes what it hides, such as <code>subruns off</code> hiding the task and result or <code>tools off</code> keeping only the step summary</td>
 </tr>
 <tr>
 <td><code>/todo</code></td>

@@ -659,6 +659,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#static-site-on-a-vps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static site on a VPS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#health-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1255,6 +1266,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#static-site-on-a-vps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static site on a VPS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#health-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1363,6 +1385,37 @@
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
 <p>Compose's <code>restart: unless-stopped</code> restarts a dead agent. See <a href="../usage/programming/">docs/usage/programming.md</a> for a full role-based programming fleet built on this template.</p>
+<h2 id="static-site-on-a-vps">Static site on a VPS<a class="headerlink" href="#static-site-on-a-vps" title="Permanent link">&para;</a></h2>
+<p><code>site/install.sh</code> provisions the static landing page on a fresh Debian or Ubuntu server. It installs nginx, certbot, and ufw, clones the repository into <code>/var/www/polyglav</code>, serves <code>site/</code>, issues a Let's Encrypt certificate, redirects HTTP to HTTPS, and opens ports 22, 80, and 443. The script is idempotent, so a second run updates the checkout and keeps an existing certificate.</p>
+<p>Configuration comes from the environment, so no domain or contact address is stored in the repository:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Required</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POLYGLAV_DOMAIN</code></td>
+<td>yes</td>
+<td>Hostname for the nginx server block and the certificate</td>
+</tr>
+<tr>
+<td><code>POLYGLAV_EMAIL</code></td>
+<td>no</td>
+<td>Let's Encrypt contact address. When unset, certbot registers without one</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="nv">POLYGLAV_DOMAIN</span><span class="o">=</span>example.com<span class="w"> </span><span class="nv">POLYGLAV_EMAIL</span><span class="o">=</span>you@example.com<span class="w"> </span>sh<span class="w"> </span>site/install.sh
+</code></pre></div>
+<p>The same call works over the network, with <code>sudo</code> when the login user is not root:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://raw.githubusercontent.com/polyglav/polyglav/refs/heads/main/site/install.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>env<span class="w"> </span><span class="nv">POLYGLAV_DOMAIN</span><span class="o">=</span>example.com<span class="w"> </span>sh
+</code></pre></div>
+<p>Point the domain's DNS at the host before running the script, since the certificate challenge resolves over the public address. The script never enables ufw, so it cannot lock out an SSH session on a host where the firewall is still inactive. A renewal dry run finishes the run.</p>
 <h2 id="health-checks">Health checks<a class="headerlink" href="#health-checks" title="Permanent link">&para;</a></h2>
 <p>Every deployed agent exposes <code>GET /health</code>, which returns <code>{"status": "ok"}</code>. For an external monitor, poll the health endpoint on each agent's port:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>localhost:8781/health
