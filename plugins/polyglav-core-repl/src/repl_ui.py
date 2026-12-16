@@ -1,5 +1,4 @@
 import re
-import shutil
 import sys
 import threading
 import time
@@ -9,10 +8,11 @@ from polyglav.steps import StepCounts, bucket_for_tool, is_separator
 from polyglav.ui import (
     BRIGHT_BLUE, CYAN, DIM, GREEN, ITALIC_GRAY, MAGENTA, ORANGE, RED, RESET,
     YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled,
-    format_duration, format_speed, format_tokens,
+    display_width, format_duration, format_speed, format_tokens,
     glyph, glyph_map, reasoning_visible,
-    render_markdown, truncate_display, _hidden_input, _key_input,
-    _select_option, _timed_input, is_internal_verdict_line,
+    render_markdown, terminal_columns, truncate_display, _hidden_input,
+    _key_input, _select_option, _timed_input,
+    is_internal_verdict_line,
 )
 
 
@@ -41,8 +41,9 @@ class ReplUI:
         self._spinner_frame = 0
         self._spinner_label = 'Thinking'
         self._prompting = threading.Event()
-        self._resize_flag = threading.Event()
         self._status_visible = False
+        self._status_width = 0
+        self._status_drawn_columns = 0
         self._echo_saved = None
         self._word_buffer = ''
         self._thinking_streamed = False
@@ -299,25 +300,39 @@ class ReplUI:
         return SPINNER_FRAMES
 
     def _status_columns(self) -> int:
-        try:
-            return max(1, shutil.get_terminal_size().columns)
-        except OSError:
-            return 80
+        return terminal_columns()
 
     def _clear_status_locked(self) -> None:
         if not self._status_visible:
             return
-        sys.stdout.write(f'\r{RESET}\033[K')
+        columns = self._status_columns()
+        width = self._status_width
+        rows = max(1, (width + columns - 1) // columns) if width else 1
+        if rows > 1:
+            sys.stdout.write(f'\033[{rows - 1}A')
+        for index in range(rows):
+            sys.stdout.write(f'\r{RESET}\033[K')
+            if index < rows - 1:
+                sys.stdout.write('\033[B')
+        if rows > 1:
+            sys.stdout.write(f'\033[{rows - 1}A\r')
         sys.stdout.flush()
         self._status_visible = False
+        self._status_width = 0
+        self._status_drawn_columns = 0
 
     def _draw_status_locked(self, text: str) -> None:
+        columns = self._status_columns()
+        if self._status_visible and columns != self._status_drawn_columns:
+            self._clear_status_locked()
         line = truncate_display(
             ' '.join(str(text or '').splitlines()),
-            max(1, self._status_columns() - 1))
+            max(1, columns - 1))
         sys.stdout.write(f'\r{RESET}\033[K{line}{RESET}')
         sys.stdout.flush()
         self._status_visible = True
+        self._status_width = display_width(line)
+        self._status_drawn_columns = columns
 
     def _disable_echo(self) -> None:
         if self._echo_saved is not None:
@@ -362,9 +377,6 @@ class ReplUI:
             with self._spinner_lock:
                 if self._spinner_stop.is_set():
                     break
-                if self._resize_flag.is_set():
-                    self._resize_flag.clear()
-                    self._clear_status_locked()
                 self._draw_status_locked(f'{frame} {self._spinner_text()}')
             self._spinner_stop.wait(SPINNER_INTERVAL)
 

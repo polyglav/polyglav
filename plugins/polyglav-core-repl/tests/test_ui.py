@@ -1,4 +1,5 @@
 import io
+import os
 import sys
 import time
 import unittest
@@ -319,6 +320,52 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIn('\033[K', out.getvalue())
         self.assertNotIn('\033[J', out.getvalue())
         self.assertFalse(ui._status_visible)
+
+    def test_status_clear_handles_reflowed_rows_after_resize(self):
+        ui = self.chat._ui
+        out = io.StringIO()
+        with patch('sys.stdout', new=out), \
+             patch.object(ui, '_status_columns', return_value=30):
+            with ui._spinner_lock:
+                ui._draw_status_locked('hello world')
+        out.seek(0)
+        out.truncate(0)
+        with patch('sys.stdout', new=out), \
+             patch.object(ui, '_status_columns', return_value=5):
+            ui._stop_spinner()
+        value = out.getvalue()
+        self.assertEqual(value.count('\033[2A'), 2)
+        self.assertEqual(value.count('\033[B'), 2)
+        self.assertEqual(value.count('\033[K'), 3)
+        self.assertNotIn('\033[J', value)
+        self.assertFalse(ui._status_visible)
+
+    def test_status_draw_clears_reflowed_rows_when_width_changes(self):
+        ui = self.chat._ui
+        out = io.StringIO()
+        with patch('sys.stdout', new=out), \
+             patch.object(ui, '_status_columns', return_value=30):
+            with ui._spinner_lock:
+                ui._draw_status_locked('hello world')
+        out.seek(0)
+        out.truncate(0)
+        with patch('sys.stdout', new=out), \
+             patch.object(ui, '_status_columns', return_value=5):
+            with ui._spinner_lock:
+                ui._draw_status_locked('ok')
+        value = out.getvalue()
+        self.assertEqual(value.count('\033[2A'), 2)
+        self.assertIn('ok', value)
+        self.assertIn('\033[K', value)
+        with patch('sys.stdout', new=io.StringIO()):
+            ui._stop_spinner()
+
+    def test_terminal_columns_ignores_environment(self):
+        from polyglav.ui import terminal_columns
+        size = os.terminal_size((80, 24))
+        with patch.dict('os.environ', {'COLUMNS': '5'}):
+            with patch('polyglav.ui.os.get_terminal_size', return_value=size):
+                self.assertEqual(terminal_columns(), 80)
 
     def test_stopped_spinner_without_draw_writes_nothing(self):
         out = io.StringIO()

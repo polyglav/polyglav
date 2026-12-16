@@ -1,6 +1,7 @@
 import os
 import re
 import select
+import shutil
 import sys
 import threading
 import time
@@ -138,6 +139,19 @@ def truncate_display(text: str, width: int) -> str:
         out.append(char)
         used += char_width
     return ''.join(out) + '…'
+
+
+def terminal_columns() -> int:
+    try:
+        out = sys.__stdout__
+        if out is not None:
+            return max(1, os.get_terminal_size(out.fileno()).columns)
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        return max(1, shutil.get_terminal_size().columns)
+    except OSError:
+        return 80
 
 
 def is_internal_verdict_line(line: str) -> bool:
