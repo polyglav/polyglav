@@ -35,7 +35,7 @@ Run `polyglav` and type `/` to tab-complete commands. Use `/help` or `/help <cmd
 | `/models`                |                | List configured models, or probe a provider's available models. `/models` shows the approved-model history grouped by provider (`(key)` when the provider has a stored key), marking `(unused)` when a model never completed a run and `(failed)` when its last run errored. `/models list [provider]` probes a provider's advertised models live (default: current provider), and `/models remove <provider>/<model>` drops a model from the registry, asking first when it is the active one |
 | `/modes`                |                | List the available agent modes, marking the current one. `/modes --verbose` adds each mode's description, and `/modes <name>` prints that mode's instruction. See [modes.md](modes.md) |
 | `/new`                  |                | Start a new session, the same as `/session new` |
-| `/onboard`              |                | Show the project setup and command hints. See [plugins.md](plugins.md) |
+| `/onboard`              |                | Show the project setup and command hints, and ask to confirm or overwrite local defaults. See [plugins.md](plugins.md) |
 | `/plan`                 |                | Show the current run's internal plan, attach one (`use <path>`), or detach it (`off`). See [modes.md](modes.md) |
 | `/plans`                |                | List every stored plan, marking the attached one. `/plans <id>` prints one by plan id or session id. See [modes.md](modes.md) |
 | `/plugins`              | `/plugin`      | Manage plugins: `disable`, `enable`, `install`, `list`, `uninstall`, `update` |

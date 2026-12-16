@@ -137,7 +137,7 @@ The bundled `polyglav-core-web` registers `services['search']` with `search(quer
 
 ### Startup
 
-`register_startup(hooks)` appends a `callable(chat)` that the REPL runs once when it starts, after plugins load, after the banner, and before the first prompt. It is the first-run hook: the bundled `polyglav-core-onboarding` plugin uses it to detect an unconfigured project, write the default system prompt, and show the current provider, model, mode, verbosity, output log, and command hints as a read-only setup screen. A hook that raises is swallowed so one plugin cannot stop the REPL from starting. Only `ChatLoop` runs startup hooks, so headless `run`/`serve` engines never prompt.
+`register_startup(hooks)` appends a `callable(chat)` that the REPL runs once when it starts, after plugins load, after the banner, and before the first prompt. It is the first-run hook: the bundled `polyglav-core-onboarding` plugin uses it to detect an unconfigured project, show the current provider, model, mode, system prompt, verbosity, output log, and command hints, and ask inline prompts to confirm defaults. It writes local values only when they differ from the global value or built-in default, creates the local config file when missing, and defaults the output log to `ansi`. `/onboard` reruns the same prompts actively. A hook that raises is swallowed so one plugin cannot stop the REPL from starting. Only `ChatLoop` runs startup hooks, so headless `run`/`serve` engines never prompt.
 
 ### Lazy dependencies
 

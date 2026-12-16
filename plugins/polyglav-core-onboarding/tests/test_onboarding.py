@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -85,11 +86,16 @@ class TestOnboarding(unittest.TestCase):
     def _chat(self):
         return FakeChat(self.config)
 
-    def _run(self, chat):
+    def _run(self, chat, ask=None, force=False):
+        if ask is None:
+            ask = lambda prompt: ''
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat)
+            ok = plugin.run(chat, force=force, ask=ask)
         return ok, out.getvalue()
+
+    def _local(self):
+        return getattr(self.config, '_local_raw', None) or {}
 
     def test_compose_prompt_includes_purpose_and_persona(self):
         prompt = plugin.compose_prompt('a CLI for widgets', 'You are Widget.')
@@ -113,18 +119,40 @@ class TestOnboarding(unittest.TestCase):
         self.config.local_path.write_text('{}')
         self.assertFalse(plugin.should_run(self._chat()))
 
-    def test_run_writes_default_prompt_and_config(self):
+    def test_run_first_run_prompts_and_writes_local_defaults(self):
         chat = self._chat()
-        ok, text = self._run(chat)
+        prompts = []
+
+        def ask(prompt):
+            prompts.append(prompt)
+            return ''
+
+        ok, text = self._run(chat, ask=ask)
         self.assertTrue(ok)
         self.assertTrue(self.config.local_path.exists())
-        self.assertIn(plugin.DEFAULT_PERSONA, self.config.get('system_prompt'))
+        self.assertEqual(prompts, [
+            'System prompt (Enter keeps current): ',
+            'Verbosity (quiet/normal/verbose) [normal]: ',
+            'Output log (off/plain/ansi) [ansi]: ',
+        ])
+        local = self._local()
+        self.assertIn(plugin.DEFAULT_PERSONA, local['system_prompt'])
+        self.assertIn(plugin.OPERATING, local['system_prompt'])
+        self.assertEqual(local['output_log'], 'ansi')
+        self.assertNotIn('verbosity', local)
+        self.assertNotIn('base_url', local)
+        self.assertNotIn('model', local)
+        self.assertNotIn('mode', local)
         self.assertIn('Welcome to Polyglav', text)
         self.assertIn('Connection:', text)
         self.assertIn('System prompt:', text)
         self.assertIn('Verbosity (normal):', text)
-        self.assertIn('Output log (off):', text)
-        self.assertIn('Tools:', text)
+        self.assertIn('Output log (ansi):', text)
+        self.assertIn('Tool output (hidden)', text)
+        self.assertIn('Use /print to read a tool part and /diff for changed files.',
+                      text)
+        self.assertNotIn('Tools:', text)
+        self.assertNotIn('Tool output is hidden.', text)
         self.assertIn('○ Provider (none)', text)
         self.assertIn('○ Model (none)', text)
         self.assertIn('● Mode (read)', text)
@@ -136,45 +164,127 @@ class TestOnboarding(unittest.TestCase):
                       text)
         self.assertIn('/verbosity subruns [off/summary/full]', text)
         self.assertIn('/config output_log [off/plain/ansi]', text)
-        self.assertIn('/print', text)
-        self.assertIn('/diff', text)
         self.assertIn('/config to show every setting', text)
+        self.assertIn('Saved output log to', text)
         self.assertNotIn('Polyglav setup', text)
         self.assertTrue(chat.banner_printed)
         self.assertNotIn('Provider (ollama)', text)
 
+    def test_run_global_system_prompt_is_default_not_saved_local(self):
+        self.config.set('system_prompt', 'Custom prompt.', scope='global')
+        chat = self._chat()
+        ok, text = self._run(chat, ask=lambda prompt: '')
+        self.assertTrue(ok)
+        self.assertIn('"Custom prompt."', text)
+        self.assertEqual(self.config.get('system_prompt'), 'Custom prompt.')
+        self.assertNotIn('system_prompt', self._local())
+        self.assertTrue(self.config.local_path.exists())
+        self.assertEqual(self._local().get('output_log'), 'ansi')
+
+    def test_run_global_output_log_kept_not_saved_local(self):
+        self.config.set('output_log', 'plain', scope='global')
+        chat = self._chat()
+        ok, text = self._run(chat, ask=lambda prompt: '')
+        self.assertTrue(ok)
+        self.assertIn('Output log (plain):', text)
+        self.assertNotIn('output_log', self._local())
+        self.assertIn('system_prompt', self._local())
+
+    def test_run_creates_empty_local_config_when_all_defaults_match_global(self):
+        self.config.set('system_prompt', 'Custom prompt.', scope='global')
+        self.config.set('verbosity', 'normal', scope='global')
+        self.config.set('output_log', 'plain', scope='global')
+        ok, text = self._run(self._chat(), ask=lambda prompt: '')
+        self.assertTrue(ok)
+        self.assertTrue(self.config.local_path.exists())
+        self.assertEqual(self._local(), {})
+        self.assertIn('Saved project setup to', text)
+
+    def test_run_invalid_values_warn_and_keep_current(self):
+        chat = self._chat()
+
+        def ask(prompt):
+            if prompt.startswith('Verbosity'):
+                return 'bogus'
+            if prompt.startswith('Output log'):
+                return 'bogus'
+            return ''
+
+        ok, text = self._run(chat, ask=ask)
+        self.assertTrue(ok)
+        self.assertIn('Unknown verbosity "bogus", keeping normal.', text)
+        self.assertIn('Unknown output log "bogus", keeping ansi.', text)
+        self.assertNotIn('verbosity', self._local())
+        self.assertEqual(self._local()['output_log'], 'ansi')
+
+    def test_active_onboard_overwrites_local_values(self):
+        chat = self._chat()
+
+        def ask(prompt):
+            if prompt.startswith('System prompt'):
+                return 'New prompt.'
+            if prompt.startswith('Verbosity'):
+                return 'quiet'
+            if prompt.startswith('Output log'):
+                return 'plain'
+            return ''
+
+        ok, text = self._run(chat, ask=ask, force=True)
+        self.assertTrue(ok)
+        local = self._local()
+        self.assertTrue(local['system_prompt'].startswith('New prompt.'))
+        self.assertIn(plugin.OPERATING, local['system_prompt'])
+        self.assertEqual(local['verbosity'], 'quiet')
+        self.assertEqual(local['output_log'], 'plain')
+        self.assertIn('Verbosity (normal):', text)
+
+    def test_active_onboard_resets_overrides_to_global_or_default(self):
+        self.config.set('system_prompt', 'Custom prompt.', scope='global')
+        self.config.set('verbosity', 'normal', scope='global')
+        self.config.local_path.parent.mkdir(parents=True, exist_ok=True)
+        self.config.local_path.write_text(json.dumps({
+            'system_prompt': 'Local prompt.',
+            'verbosity': 'quiet',
+            'output_log': 'plain',
+        }))
+        self.config.reload()
+        chat = self._chat()
+
+        def ask(prompt):
+            if prompt.startswith('System prompt'):
+                return 'Custom prompt.'
+            if prompt.startswith('Verbosity'):
+                return 'normal'
+            if prompt.startswith('Output log'):
+                return 'off'
+            return ''
+
+        ok, text = self._run(chat, ask=ask, force=True)
+        self.assertTrue(ok)
+        local = self._local()
+        self.assertNotIn('system_prompt', local)
+        self.assertNotIn('verbosity', local)
+        self.assertNotIn('output_log', local)
+        self.assertIn('"Local prompt."', text)
+
     def test_run_shows_connected_provider_and_model(self):
         self.config.set('model', 'ollama/llama3.2', scope='local')
         chat = self._chat()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat, force=True)
-        text = out.getvalue()
+        ok, text = self._run(chat, ask=lambda prompt: '', force=True)
         self.assertTrue(ok)
         self.assertIn('● Provider (ollama)', text)
         self.assertIn('● Model (ollama/llama3.2)', text)
         self.assertIn('/connect to change', text)
+        self.assertEqual(self._local().get('model'), 'ollama/llama3.2')
 
     def test_run_shows_provider_entry_without_model(self):
         chat = self._chat()
         chat.providers.entries['ollama'] = FakeEntry(
             'ollama', '2026-01-01T00:00:00+00:00')
-        ok, text = self._run(chat)
+        ok, text = self._run(chat, ask=lambda prompt: '')
         self.assertTrue(ok)
         self.assertIn('● Provider (ollama)', text)
         self.assertIn('○ Model (none)', text)
-
-    def test_run_shows_current_prompt_and_does_not_overwrite(self):
-        self.config.set('system_prompt', 'Custom prompt.', scope='global')
-        chat = self._chat()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat, force=True)
-        text = out.getvalue()
-        self.assertTrue(ok)
-        self.assertEqual(self.config.get('system_prompt'), 'Custom prompt.')
-        self.assertIn('"Custom prompt."', text)
-        self.assertTrue(self.config.local_path.exists())
 
     def test_run_hides_operating_block_from_prompt_line(self):
         self.config.set('system_prompt',
@@ -182,58 +292,34 @@ class TestOnboarding(unittest.TestCase):
                                               'You are Widget.'),
                         scope='local')
         chat = self._chat()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat, force=True)
-        text = out.getvalue()
+        ok, text = self._run(chat, ask=lambda prompt: '', force=True)
         self.assertTrue(ok)
         self.assertIn('You are Widget.', text)
         self.assertIn('Project purpose: a widget factory', text)
         self.assertNotIn('Delegate work bigger than one step', text)
 
-    def test_run_shows_output_log_mode_and_saved_line(self):
-        self.config.set('output_log', 'plain', scope='local')
+    def test_run_prefills_system_prompt_when_ask_not_injected(self):
         chat = self._chat()
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat, force=True)
-        text = out.getvalue()
+        with patch.object(plugin, '_prefilled_input',
+                          return_value=plugin.DEFAULT_PERSONA) as prefilled, \
+             patch('builtins.input', side_effect=['', '']), \
+             contextlib.redirect_stdout(out):
+            ok = plugin.run(chat)
         self.assertTrue(ok)
-        self.assertIn('Output log (plain):', text)
-        self.assertIn('Saved output log to', text)
-        self.assertIn('ses_test.txt', text)
-
-    def test_run_ansi_output_log(self):
-        self.config.set('output_log', 'ansi', scope='local')
-        chat = self._chat()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat, force=True)
-        text = out.getvalue()
-        self.assertTrue(ok)
-        self.assertIn('Output log (ansi):', text)
-        self.assertIn('Saved output log to', text)
-
-    def test_run_quiet_and_verbose_verbosity_labels(self):
-        self.config.set('verbosity', 'quiet', scope='local')
-        chat = self._chat()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            ok = plugin.run(chat, force=True)
-        text = out.getvalue()
-        self.assertTrue(ok)
-        self.assertIn('Verbosity (quiet):', text)
+        prefilled.assert_called_once_with(
+            'System prompt: ', plugin.DEFAULT_PERSONA)
 
     def test_run_hints_are_dimmed(self):
         with patch.object(plugin, 'colors_enabled', return_value=True):
-            ok, text = self._run(self._chat())
+            ok, text = self._run(self._chat(), ask=lambda prompt: '')
         self.assertTrue(ok)
         self.assertIn(DIM, text)
         self.assertIn(f'{DIM}/config system_prompt', text)
 
     def test_run_plain_when_colors_disabled(self):
         with patch.object(plugin, 'colors_enabled', return_value=False):
-            ok, text = self._run(self._chat())
+            ok, text = self._run(self._chat(), ask=lambda prompt: '')
         self.assertTrue(ok)
         self.assertNotIn('\033[', text)
 
@@ -247,9 +333,9 @@ class TestOnboarding(unittest.TestCase):
         self.config.local_path.parent.mkdir(parents=True, exist_ok=True)
         self.config.local_path.write_text('{}')
         chat = self._chat()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertTrue(plugin.run(chat, force=True))
+        ok, text = self._run(chat, ask=lambda prompt: '', force=True)
+        self.assertTrue(ok)
+        self.assertIn('Saved project setup to', text)
 
     def test_register_startup_appends_run(self):
         hooks = []
@@ -268,10 +354,6 @@ class TestOnboarding(unittest.TestCase):
         plugin.register_commands(registry)
         self.assertIn('onboard', registry.commands)
         self.assertIn('init', registry.commands)
-
-
-if __name__ == '__main__':
-    unittest.main()
 
 
 class TestInit(unittest.TestCase):
