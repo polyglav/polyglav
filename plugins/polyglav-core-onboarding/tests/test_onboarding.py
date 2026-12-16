@@ -355,6 +355,52 @@ class TestOnboarding(unittest.TestCase):
         self.assertEqual(self._local().get('model'),
                          'opencode-go/deepseek-v4.1-flash')
 
+    def test_model_prompt_normalizes_doubled_slashes(self):
+        chat = self._chat()
+        chat.providers.entries['opencode-go'] = FakeEntry(
+            'opencode-go', last_used='2026-01-01T00:00:00+00:00',
+            api_key='secret')
+        chat.available_models = ['model-a']
+        answers = iter(['//model opencode-go//',
+                        '/model opencode-go/model-a'])
+
+        def ask(prompt):
+            if prompt.startswith('/model '):
+                return next(answers)
+            return None
+
+        ok, text = self._run(chat, ask=ask)
+        self.assertTrue(ok)
+        self.assertIn('Available models for opencode-go: model-a.', text)
+        self.assertNotIn('//model', text)
+        self.assertEqual(self._local().get('model'),
+                         'opencode-go/model-a')
+        sent = [line for line in chat.registry.dispatched
+                if line.startswith('/model')]
+        self.assertEqual(sent, ['/model opencode-go/model-a'])
+
+    def test_model_prompt_single_slash_re_prompts_and_can_skip(self):
+        chat = self._chat()
+        chat.providers.entries['opencode-go'] = FakeEntry(
+            'opencode-go', last_used='2026-01-01T00:00:00+00:00',
+            api_key='secret')
+        chat.available_models = ['model-a']
+        answers = iter(['/', ''])
+
+        def ask(prompt):
+            if prompt.startswith('/model '):
+                return next(answers)
+            return None
+
+        ok, text = self._run(chat, ask=ask)
+        self.assertTrue(ok)
+        self.assertIn('Available models for opencode-go: model-a.', text)
+        self.assertNotIn('model', self._local())
+        self.assertEqual(
+            [line for line in chat.registry.dispatched
+             if line.startswith('/model')],
+            [])
+
     def test_model_prompt_clear_line_skips(self):
         chat = self._chat()
         chat.providers.entries['opencode-go'] = FakeEntry(
@@ -582,6 +628,44 @@ class TestOnboarding(unittest.TestCase):
         self.assertEqual(value, 'Default text')
         self.assertTrue(fake.cleared)
         self.assertEqual(fake.text, 'Default text')
+
+    def test_prefilled_input_uses_startup_hook(self):
+        class FakeReadline:
+            def __init__(self):
+                self.startup = None
+                self.pre_input = None
+                self.text = ''
+                self.cleared = False
+                self.redisplayed = False
+
+            def set_startup_hook(self, hook):
+                self.startup = hook
+                if hook is None:
+                    self.cleared = True
+
+            def set_pre_input_hook(self, hook):
+                self.pre_input = hook
+
+            def insert_text(self, text):
+                self.text += text
+
+            def redisplay(self):
+                self.redisplayed = True
+
+        fake = FakeReadline()
+
+        def fake_input(prompt):
+            if fake.startup is not None:
+                fake.startup()
+            return fake.text
+
+        with patch.dict(sys.modules, {'readline': fake}), \
+             patch('builtins.input', side_effect=fake_input):
+            value = plugin._prefilled_input('', '/model opencode-go/')
+        self.assertEqual(value, '/model opencode-go/')
+        self.assertTrue(fake.cleared)
+        self.assertIsNone(fake.pre_input)
+        self.assertFalse(fake.redisplayed)
 
     def test_prefilled_input_falls_back_without_readline_hooks(self):
         class FakeReadline:

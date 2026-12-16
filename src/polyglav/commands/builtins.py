@@ -548,7 +548,6 @@ def register_builtins(registry):
         except ConfigError as e:
             print(f'{RED}✗ {e}{RESET}')
             return
-        print(f'Config {key} = {value} ({scope})')
 
     @registry.register('session', description='Show or switch the active session', subcommands=[
         ('new', 'Start a new session'),

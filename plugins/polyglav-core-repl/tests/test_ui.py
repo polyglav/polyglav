@@ -367,6 +367,13 @@ class TestThinkingSpinner(unittest.TestCase):
             with patch('polyglav.ui.os.get_terminal_size', return_value=size):
                 self.assertEqual(terminal_columns(), 80)
 
+    def test_terminal_columns_zero_falls_back_to_80(self):
+        from polyglav.ui import terminal_columns
+        zero = os.terminal_size((0, 24))
+        with patch('polyglav.ui.os.get_terminal_size', return_value=zero), \
+             patch('polyglav.ui.shutil.get_terminal_size', return_value=zero):
+            self.assertEqual(terminal_columns(), 80)
+
     def test_stopped_spinner_without_draw_writes_nothing(self):
         out = io.StringIO()
         with patch('sys.stdout', new=out):

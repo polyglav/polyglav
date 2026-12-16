@@ -145,11 +145,14 @@ def terminal_columns() -> int:
     try:
         out = sys.__stdout__
         if out is not None:
-            return max(1, os.get_terminal_size(out.fileno()).columns)
+            columns = os.get_terminal_size(out.fileno()).columns
+            if columns > 0:
+                return columns
     except (AttributeError, OSError, ValueError):
         pass
     try:
-        return max(1, shutil.get_terminal_size().columns)
+        columns = shutil.get_terminal_size().columns
+        return columns if columns > 0 else 80
     except OSError:
         return 80
 

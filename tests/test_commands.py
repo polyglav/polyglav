@@ -287,9 +287,13 @@ class TestToolCommand(unittest.TestCase):
 
     def test_config_global_flag_writes_global(self):
         output = self._dispatch('/config --global temperature 0.3')
-        self.assertIn('(global)', output)
+        self.assertNotIn('Config temperature =', output)
         self.assertEqual(self._global_raw().get('temperature'), 0.3)
         self.assertEqual(self._local_raw().get('temperature'), 0.7)
+
+    def test_config_set_has_no_confirmation_line(self):
+        output = self._dispatch('/config temperature 0.3')
+        self.assertEqual(output, '')
 
     def test_config_local_flag_explicit(self):
         self._dispatch('/config --local temperature 0.4')

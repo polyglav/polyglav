@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -174,32 +175,55 @@ def _prefilled_input(prompt: str, default: str) -> str:
         import readline
     except ImportError:
         return input(fallback_prompt)
-    if not (hasattr(readline, 'set_pre_input_hook')
-            and hasattr(readline, 'insert_text')):
+    if not hasattr(readline, 'insert_text'):
         return input(fallback_prompt)
     inserted = {'done': False}
 
-    def hook():
+    def insert_once():
         if inserted['done']:
             return
         inserted['done'] = True
         try:
             readline.insert_text(default)
-            readline.redisplay()
         except Exception:
             pass
 
-    try:
-        readline.set_pre_input_hook(hook)
-    except Exception:
-        return input(fallback_prompt)
-    try:
-        return input(prompt)
-    finally:
+    if hasattr(readline, 'set_startup_hook'):
+        def startup_hook():
+            insert_once()
+
         try:
-            readline.set_pre_input_hook(None)
+            readline.set_startup_hook(startup_hook)
         except Exception:
             pass
+        else:
+            try:
+                return input(prompt)
+            finally:
+                try:
+                    readline.set_startup_hook(None)
+                except Exception:
+                    pass
+    if hasattr(readline, 'set_pre_input_hook'):
+        def pre_input_hook():
+            insert_once()
+            try:
+                readline.redisplay()
+            except Exception:
+                pass
+
+        try:
+            readline.set_pre_input_hook(pre_input_hook)
+        except Exception:
+            return input(fallback_prompt)
+        try:
+            return input(prompt)
+        finally:
+            try:
+                readline.set_pre_input_hook(None)
+            except Exception:
+                pass
+    return input(fallback_prompt)
 
 
 def _prompt_command(ask, command: str) -> str:
@@ -230,7 +254,9 @@ def _echo_command(chat, line: str, replace: bool = True) -> None:
         return
     text = _paint(line, MAGENTA)
     if replace and sys.stdout.isatty():
-        columns = max(1, terminal_columns())
+        columns = terminal_columns()
+        if columns <= 1:
+            columns = 80
         rows = max(1, (display_width(line) + columns - 1) // columns)
         sys.stdout.write('\033[A\r\033[K' * rows)
         sys.stdout.write(text + '\n')
@@ -398,8 +424,16 @@ def _cache_provider_models(chat, provider: str) -> list[str]:
     return _known_models(chat, provider)
 
 
-def _model_command_arg(line: str):
+def _normalize_model_command(line: str) -> str:
     text = str(line or '').strip()
+    if not text.startswith('/'):
+        return text
+    text = '/' + text.lstrip('/')
+    return re.sub(r'/{2,}', '/', text)
+
+
+def _model_command_arg(line: str):
+    text = _normalize_model_command(line)
     if not text.startswith('/model'):
         return None
     rest = text[len('/model'):]
@@ -482,8 +516,11 @@ def _connection_section(chat, ask, mode: str) -> None:
                     line = f'/model {provider}/{line}'
                 else:
                     line = f'/model {line}'
+            line = _normalize_model_command(line)
             if not provider and line in ('/model', '/model/'):
                 break
+            if provider and line == '/':
+                line = f'/model {provider}/'
             arg = _model_command_arg(line)
             if arg is not None and (not arg or arg.endswith('/')):
                 if incomplete_seen:
