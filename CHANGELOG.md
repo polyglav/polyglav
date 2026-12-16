@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.59.0
+## v0.59.0 - 2026-12-16
 
 - Fixed verbosity preset echo - direct `/verbosity quiet|normal|verbose` changes the preset without printing a confirmation line after the echoed command. Tests: `test_commands.py`
 - Changed onboarding model fetch and system prompt summary - fetching provider models before the `/model <provider>/` prompt shows the REPL spinner while input stays blocked, with a short `Fetching models ...` fallback when no spinner UI is available, and the System prompt section now prints a one-line description before its command hint. Tests: `polyglav-core-onboarding`
@@ -15,7 +15,7 @@
 - Fixed output log line buffering - the plain-text output log applies carriage returns to the current line and writes it when it settles, so transient spinner frames and cleared text no longer appear as fragments or stale lines. The ANSI log still keeps raw cursor writes. Docs (`config.md`)
 - Fixed resumed thinking after interrupt - an open inline thinking block carries across requests of the same turn, so a continuation that starts inside reasoning stays in the thinking part until its closing tag arrives. A new turn resets the state.
 - Fixed split thinking tags - inline reasoning parsing buffers a partial tag across chunks and accepts `<thinking>`, `<think>`, and their closers with optional whitespace and case differences. Provider reasoning events take precedence, so tag-like text in an answer stays content.
-- Fixed prompt reprint after resize - the REPL keeps readline's resize handler so a long or resized prompt redraws at the new width, clears every wrapped row before printing the formatted line, and counts rows from the raw input width. The spinner is paused for the whole prompt read, and unresolvable width races still print a fresh line below the readline output.
+- Fixed prompt reprint after resize - a no-op resize guard stops GNU readline from redrawing over terminal-reflowed rows, the submitted line clears every wrapped row using the current width and raw input width, and unresolvable width races still print a fresh line below. The spinner is paused for the whole prompt read.
 - Fixed status row rendering - the spinner and live status use one tracked row with width clamping and color resets instead of cursor save and restore, terminal echo is suppressed while the row is active so Enter cannot leave a duplicate frame, and a resize clears every row the reflowed status line occupies without erasing body text or using erase-to-end-of-screen.
 - Changed site and SVG to current stats - step summaries show counts only, Worked and Done show duration and tokens, and both assets report v0.59.0.
 - Changed onboarding defaults - the tool detail and live status questions are removed, so a new project keeps the compact display. Tests: `polyglav-core-onboarding`

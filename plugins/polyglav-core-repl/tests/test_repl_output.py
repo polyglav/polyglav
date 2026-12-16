@@ -80,11 +80,11 @@ class TestReplOutput(unittest.TestCase):
         self.assertEqual(value.count('\033[A'), 2)
         self.assertNotIn('\033[J', value)
 
-    def test_run_keeps_readline_resize_handler(self):
+    def test_run_installs_resize_guard(self):
         calls = []
 
         def fake_signal(sig, handler):
-            calls.append(sig)
+            calls.append((sig, handler))
             return signal.SIG_DFL
 
         with patch('signal.signal', side_effect=fake_signal):
@@ -92,7 +92,10 @@ class TestReplOutput(unittest.TestCase):
                 with patch('polyglav_core_repl_chat.input', side_effect=EOFError):
                     with patch('polyglav_core_repl_chat.readline'):
                         self.chat.run()
-        self.assertNotIn(signal.SIGWINCH, calls)
+        handlers = [handler for sig, handler in calls
+                    if sig == signal.SIGWINCH]
+        self.assertEqual(len(handlers), 2)
+        self.assertTrue(callable(handlers[0]))
 
     def test_display_width_counts_wide_and_combining(self):
         self.assertEqual(_display_width('abc'), 3)

@@ -1,6 +1,8 @@
 import subprocess
 import sys
 import readline
+import signal
+import threading
 from pathlib import Path
 
 from polyglav.config import Config, output_log_mode
@@ -371,11 +373,31 @@ class ChatLoop(Engine):
         self._output_log_session = name
         sys.stdout = tee
 
+    def _install_resize_guard(self):
+        if not hasattr(signal, 'SIGWINCH'):
+            return None
+        if threading.current_thread() is not threading.main_thread():
+            return None
+        previous = signal.getsignal(signal.SIGWINCH)
+
+        def ignore(signum, frame):
+            pass
+
+        signal.signal(signal.SIGWINCH, ignore)
+        return previous
+
+    def _restore_resize_guard(self, previous):
+        if previous is None:
+            return
+        signal.signal(signal.SIGWINCH, previous)
+
     def run(self):
         self._sync_output_log()
+        installed = self._install_resize_guard()
         try:
             self._run_repl()
         finally:
+            self._restore_resize_guard(installed)
             self._close_output_log()
 
     def print_banner(self):
