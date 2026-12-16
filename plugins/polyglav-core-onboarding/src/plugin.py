@@ -18,6 +18,8 @@ OPERATING = ('Delegate work bigger than one step: create the roles, teams, and '
              'or a hierarchical orchestrator that calls roles, and the per-role '
              'permissions. Keep answers short.')
 
+SYSTEM_PROMPT_TEXT = ('Who the assistant is and what this project is for, '
+                      'sent with every turn and combined with the active mode.')
 VERBOSITY_TEXT = ('Quiet keeps stage lines and step counts, normal adds '
                   'sub-run task and result, verbose streams sub-run work.')
 VERBOSITY_VALUES = ('quiet', 'normal', 'verbose')
@@ -455,6 +457,39 @@ def _model_hint(models: list[str], provider: str) -> str:
             'clear the line to skip.')
 
 
+def _fetch_provider_models(chat, provider: str) -> list[str]:
+    if not provider:
+        return []
+    label = f'Fetching models for {provider}'
+    ui = getattr(chat, '_ui', None)
+    start = getattr(ui, '_start_spinner', None)
+    stop = getattr(ui, '_stop_spinner', None)
+    frames = getattr(ui, '_step_frames', None)
+    started = False
+    saved_label = None
+    if callable(start) and callable(stop):
+        try:
+            if frames:
+                saved_label = frames[-1].label
+                frames[-1].label = label
+            start(label)
+            started = True
+        except Exception:
+            started = False
+    if started:
+        try:
+            return _cache_provider_models(chat, provider)
+        finally:
+            try:
+                stop()
+            except Exception:
+                pass
+            if frames and saved_label is not None:
+                frames[-1].label = saved_label
+    print(_paint(f'{label} ...', DIM), flush=True)
+    return _cache_provider_models(chat, provider)
+
+
 def _output_log_path(chat) -> Path:
     config = chat.config
     worktree = config.local_path.parent.parent
@@ -502,7 +537,7 @@ def _connection_section(chat, ask, mode: str) -> None:
     else:
         hint = _paint('/model to show or select', DIM)
         print(f'{_circle(False)} Model (none)  {hint}')
-        models = _cache_provider_models(chat, provider) if provider else []
+        models = _fetch_provider_models(chat, provider) if provider else []
         default_command = f'/model {provider}/' if provider else '/model '
         incomplete_seen = False
         while True:
@@ -615,6 +650,7 @@ def run(chat, force: bool = False, ask=None) -> bool:
 
     prompt_full, visible_prompt, had_operating = _resolve_system_prompt(config)
     print('System prompt:')
+    print(SYSTEM_PROMPT_TEXT)
     _print_dim('/config system_prompt to show or change later')
     default_command = f'/config system_prompt {_command_value(visible_prompt)}'
     raw = _prompt_command(ask, default_command)

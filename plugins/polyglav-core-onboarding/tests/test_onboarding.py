@@ -93,6 +93,18 @@ class FakeRegistry:
                 config.set('model', rest, scope='local')
 
 
+class FakeUI:
+    def __init__(self, events):
+        self.events = events
+        self._step_frames = [SimpleNamespace(label='')]
+
+    def _start_spinner(self, label=None):
+        self.events.append(('start', label))
+
+    def _stop_spinner(self):
+        self.events.append(('stop', None))
+
+
 class FakeChat:
     def __init__(self, config):
         self.config = config
@@ -103,6 +115,7 @@ class FakeChat:
         self.list_models_calls = []
         self.available_models = []
         self.list_models_error = None
+        self.events = []
         self.current_session = SimpleNamespace(
             session_name='ses_test', mode='')
         self.banner_printed = False
@@ -122,6 +135,7 @@ class FakeChat:
     def list_models(self, provider=None, base_url=None, api_key=None,
                     model=None):
         self.list_models_calls.append(provider)
+        self.events.append(('fetch', provider))
         if self.list_models_error:
             return [], self.list_models_error
         return list(self.available_models), None
@@ -218,7 +232,10 @@ class TestOnboarding(unittest.TestCase):
         self.assertIn('○ Model (none)', text)
         self.assertIn('● Mode (read)', text)
         self.assertIn('System prompt:', text)
+        self.assertIn(plugin.SYSTEM_PROMPT_TEXT, text)
         self.assertIn('/config system_prompt to show or change later', text)
+        self.assertLess(text.index(plugin.SYSTEM_PROMPT_TEXT),
+                        text.index('/config system_prompt to show or change later'))
         self.assertIn('Verbosity:', text)
         self.assertIn('/verbosity [quiet/normal/verbose] to show or change later',
                       text)
@@ -327,6 +344,29 @@ class TestOnboarding(unittest.TestCase):
         self.assertEqual(chat._model_cache['opencode-go'],
                          ['deepseek-v4.1-flash', 'model-a'])
         self.assertEqual(self._local().get('model'), 'opencode-go/model-a')
+        self.assertIn('Fetching models for opencode-go ...', text)
+
+    def test_model_fetch_uses_spinner_and_stops_on_error(self):
+        chat = self._chat()
+        chat.providers.entries['opencode-go'] = FakeEntry(
+            'opencode-go', last_used='2026-01-01T00:00:00+00:00',
+            api_key='secret')
+        chat.list_models_error = 'offline'
+        ui = FakeUI(chat.events)
+        chat._ui = ui
+
+        def ask(prompt):
+            if prompt.startswith('/model '):
+                return ''
+            return None
+
+        ok, text = self._run(chat, ask=ask)
+        self.assertTrue(ok)
+        kinds = [kind for kind, _ in chat.events
+                 if kind in ('start', 'fetch', 'stop')]
+        self.assertEqual(kinds, ['start', 'fetch', 'stop'])
+        self.assertEqual(ui._step_frames[0].label, '')
+        self.assertNotIn('Fetching models for opencode-go ...', text)
 
     def test_model_prompt_re_prompts_on_incomplete_and_shows_available(self):
         chat = self._chat()
