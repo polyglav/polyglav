@@ -1,4 +1,5 @@
 import io
+import signal
 import unittest
 from unittest.mock import patch
 
@@ -56,20 +57,42 @@ class TestReplOutput(unittest.TestCase):
         self.assertIn('\033[A\r\033[K', value)
         self.assertNotIn('\033[J', value)
 
-    def test_wrapped_reprint_prints_fresh_line(self):
+    def test_wrapped_reprint_clears_all_rows(self):
         with patch('polyglav_core_repl_chat._terminal_columns', return_value=10):
             value = self._capture(lambda: self.chat._reprint_line('x' * 25))
-        self.assertNotIn('\033[A', value)
+        self.assertEqual(value.count('\033[A'), 3)
+        self.assertIn('\033[A\r\033[K', value)
         self.assertNotIn('\033[J', value)
         self.assertIn('> ' + 'x' * 25, value)
 
-    def test_reprint_skips_clearing_after_resize(self):
+    def test_reprint_skips_clearing_on_width_race(self):
         self.chat._input_columns = 40
         with patch('polyglav_core_repl_chat._terminal_columns', return_value=10):
             value = self._capture(lambda: self.chat._reprint_line('hello'))
         self.assertNotIn('\033[A', value)
         self.assertNotIn('\033[J', value)
         self.assertIn('> hello', value)
+
+    def test_reprint_uses_raw_width_for_trailing_spaces(self):
+        with patch('polyglav_core_repl_chat._terminal_columns', return_value=10):
+            value = self._capture(
+                lambda: self.chat._reprint_line('x' * 7, raw='x' * 7 + '    '))
+        self.assertEqual(value.count('\033[A'), 2)
+        self.assertNotIn('\033[J', value)
+
+    def test_run_keeps_readline_resize_handler(self):
+        calls = []
+
+        def fake_signal(sig, handler):
+            calls.append(sig)
+            return signal.SIG_DFL
+
+        with patch('signal.signal', side_effect=fake_signal):
+            with patch('sys.stdout', new=io.StringIO()):
+                with patch('polyglav_core_repl_chat.input', side_effect=EOFError):
+                    with patch('polyglav_core_repl_chat.readline'):
+                        self.chat.run()
+        self.assertNotIn(signal.SIGWINCH, calls)
 
     def test_display_width_counts_wide_and_combining(self):
         self.assertEqual(_display_width('abc'), 3)

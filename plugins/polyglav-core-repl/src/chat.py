@@ -1,14 +1,11 @@
 import subprocess
 import sys
 import readline
-import shutil
-import signal
-import threading
 from pathlib import Path
 
 from polyglav.config import Config, output_log_mode
 from polyglav.engine import Engine
-from polyglav.ui import DIM, MAGENTA, RESET, display_width
+from polyglav.ui import DIM, MAGENTA, RESET, display_width, terminal_columns
 from repl_ui import ReplUI
 from polyglav.modes import mode_color, resolve_mode, unknown_mode
 from polyglav import get_version
@@ -23,10 +20,7 @@ _display_width = display_width
 
 
 def _terminal_columns() -> int:
-    try:
-        return max(1, shutil.get_terminal_size().columns)
-    except OSError:
-        return 80
+    return terminal_columns()
 
 
 def _display_path(path: Path) -> str:
@@ -234,7 +228,7 @@ class ChatLoop(Engine):
             print('\nCtrl-C again to exit, /exit to quit')
             return ''
         line = raw.strip()
-        self._reprint_line(line)
+        self._reprint_line(line, raw)
         delim = _open_delim(line)
         if delim is not None:
             return self._read_block(line, delim)
@@ -251,15 +245,15 @@ class ChatLoop(Engine):
         if callable(stop):
             stop()
         try:
-            self._input_columns = _terminal_columns()
             return input(prompt)
         finally:
             sys.stdout.write('\033[0m')
             sys.stdout.flush()
+            self._input_columns = _terminal_columns()
             if prompting is not None and not already:
                 prompting.clear()
 
-    def _reprint_line(self, text: str) -> None:
+    def _reprint_line(self, text: str, raw: str | None = None) -> None:
         if not text:
             self._input_columns = None
             return
@@ -274,12 +268,12 @@ class ChatLoop(Engine):
             label = '>'
             body = text
         columns = _terminal_columns()
-        width = _display_width(MAIN_PROMPT) + _display_width(text)
+        display_text = text if raw is None else raw
+        width = _display_width(MAIN_PROMPT) + _display_width(display_text)
         rows = max(1, (width + columns - 1) // columns)
         recorded = getattr(self, '_input_columns', None)
         self._input_columns = None
-        safe = width <= columns and (recorded is None or recorded == columns)
-        if safe:
+        if recorded is None or recorded == columns:
             for _ in range(rows):
                 sys.stdout.write('\033[A\r\033[K')
         sys.stdout.write(f'\001{color}\002{label} {body}\001\033[0m\002\n')
@@ -377,32 +371,11 @@ class ChatLoop(Engine):
         self._output_log_session = name
         sys.stdout = tee
 
-    def _install_resize_handler(self):
-        if not hasattr(signal, 'SIGWINCH'):
-            return None
-        if threading.current_thread() is not threading.main_thread():
-            return None
-        previous = signal.getsignal(signal.SIGWINCH)
-
-        def handle(signum, frame):
-            self._ui._resize_flag.set()
-
-        signal.signal(signal.SIGWINCH, handle)
-        return previous, handle
-
-    def _restore_resize_handler(self, installed):
-        if installed is None:
-            return
-        previous, _ = installed
-        signal.signal(signal.SIGWINCH, previous)
-
     def run(self):
         self._sync_output_log()
-        installed = self._install_resize_handler()
         try:
             self._run_repl()
         finally:
-            self._restore_resize_handler(installed)
             self._close_output_log()
 
     def print_banner(self):
