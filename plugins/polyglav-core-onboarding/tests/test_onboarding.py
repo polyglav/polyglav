@@ -310,6 +310,80 @@ class TestOnboarding(unittest.TestCase):
         prefilled.assert_called_once_with(
             'System prompt: ', plugin.DEFAULT_PERSONA)
 
+    def test_prefilled_input_works_without_get_pre_input_hook(self):
+        class FakeReadline:
+            def __init__(self):
+                self.hook = None
+                self.text = ''
+                self.cleared = False
+
+            def set_pre_input_hook(self, hook):
+                self.hook = hook
+                if hook is None:
+                    self.cleared = True
+
+            def insert_text(self, text):
+                self.text += text
+
+            def redisplay(self):
+                pass
+
+        fake = FakeReadline()
+
+        def fake_input(prompt):
+            if fake.hook is not None:
+                fake.hook()
+            return fake.text
+
+        with patch.dict(sys.modules, {'readline': fake}), \
+             patch('builtins.input', side_effect=fake_input):
+            value = plugin._prefilled_input('System prompt: ', 'Default text')
+        self.assertEqual(value, 'Default text')
+        self.assertTrue(fake.cleared)
+        self.assertEqual(fake.text, 'Default text')
+
+    def test_prefilled_input_falls_back_without_readline_hooks(self):
+        class FakeReadline:
+            def insert_text(self, text):
+                pass
+
+        with patch.dict(sys.modules, {'readline': FakeReadline()}), \
+             patch('builtins.input', return_value='typed') as inp:
+            value = plugin._prefilled_input('Prompt: ', 'default')
+        self.assertEqual(value, 'typed')
+        inp.assert_called_once_with('Prompt: ')
+
+    def test_ask_value_falls_back_when_prefill_fails(self):
+        with patch.object(plugin, '_prefilled_input',
+                          side_effect=RuntimeError('boom')), \
+             patch('builtins.input', return_value='typed'):
+            value = plugin._ask_value(
+                None, 'Prompt: ', 'default', prefill=True)
+        self.assertEqual(value, 'typed')
+
+    def test_first_run_without_injected_ask_writes_local_config(self):
+        chat = self._chat()
+        out = io.StringIO()
+        prompts = []
+
+        def fake_input(prompt):
+            prompts.append(prompt)
+            return ''
+
+        with patch('builtins.input', side_effect=fake_input), \
+             contextlib.redirect_stdout(out):
+            ok = plugin.run(chat)
+        self.assertTrue(ok)
+        self.assertTrue(self.config.local_path.exists())
+        self.assertEqual(prompts, [
+            'System prompt: ',
+            'Verbosity (quiet/normal/verbose) [normal]: ',
+            'Output log (off/plain/ansi) [ansi]: ',
+        ])
+        local = self._local()
+        self.assertIn(plugin.DEFAULT_PERSONA, local['system_prompt'])
+        self.assertEqual(local['output_log'], 'ansi')
+
     def test_run_hints_are_dimmed(self):
         with patch.object(plugin, 'colors_enabled', return_value=True):
             ok, text = self._run(self._chat(), ask=lambda prompt: '')

@@ -148,21 +148,36 @@ def _save_or_unset(config, key: str, value: str, baseline: str) -> None:
 
 
 def _prefilled_input(prompt: str, default: str) -> str:
-    import readline
+    try:
+        import readline
+    except ImportError:
+        return input(prompt)
+    if not (hasattr(readline, 'set_pre_input_hook')
+            and hasattr(readline, 'insert_text')):
+        return input(prompt)
     inserted = {'done': False}
-    previous = readline.get_pre_input_hook()
 
     def hook():
-        if not inserted['done']:
+        if inserted['done']:
+            return
+        inserted['done'] = True
+        try:
             readline.insert_text(default)
             readline.redisplay()
-            inserted['done'] = True
+        except Exception:
+            pass
 
-    readline.set_pre_input_hook(hook)
+    try:
+        readline.set_pre_input_hook(hook)
+    except Exception:
+        return input(prompt)
     try:
         return input(prompt)
     finally:
-        readline.set_pre_input_hook(previous)
+        try:
+            readline.set_pre_input_hook(None)
+        except Exception:
+            pass
 
 
 def _ask_value(ask, prompt: str, default: str,
@@ -171,7 +186,12 @@ def _ask_value(ask, prompt: str, default: str,
         if ask is not None:
             answer = ask(prompt)
         elif prefill and sys.stdin.isatty() and '\n' not in default:
-            answer = _prefilled_input(prompt, default)
+            try:
+                answer = _prefilled_input(prompt, default)
+            except (EOFError, KeyboardInterrupt):
+                raise
+            except Exception:
+                answer = input(prompt)
         else:
             answer = input(prompt)
     except (EOFError, KeyboardInterrupt):
