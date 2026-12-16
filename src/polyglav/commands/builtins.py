@@ -322,7 +322,6 @@ def register_builtins(registry):
         first = parts[0].lower()
         if first in VERBOSITY_PRESETS and len(parts) == 1:
             chat.config.set('verbosity', first)
-            print(f'{DIM}@ Verbosity: {first}{RESET}')
             return
         if first in ('preset', 'profile'):
             name = parts[1].lower() if len(parts) > 1 else ''

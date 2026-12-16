@@ -1012,7 +1012,7 @@ class TestThinkingCommand(unittest.TestCase):
 
     def test_verbosity_direct_preset(self):
         output = self._dispatch('/verbosity quiet')
-        self.assertIn('@ Verbosity: quiet', output)
+        self.assertEqual(output, '')
         self.assertEqual(self.chat.config.get('verbosity'), 'quiet')
 
 
