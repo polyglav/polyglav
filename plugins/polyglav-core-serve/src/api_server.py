@@ -11,9 +11,9 @@ SRC = Path(__file__).resolve().parent
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from sessions_api import (list_sessions, session_detail, session_meta,  # noqa: E402
+from api_sessions import (list_sessions, session_detail, session_meta,  # noqa: E402
                           session_transcript, session_tree, sub_sessions)
-from stream import sse_format, sse_heartbeat  # noqa: E402
+from api_stream import sse_format, sse_heartbeat  # noqa: E402
 
 LOOPBACK_HOSTS = {'127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1'}
 OPEN_PATHS = {'/health', '/version'}

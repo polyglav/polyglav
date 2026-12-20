@@ -20,8 +20,8 @@ def _load(name):
     return module
 
 
-broker_mod = _load('broker')
-server_mod = _load('server')
+broker_mod = _load('api_broker')
+server_mod = _load('api_server')
 DecisionBroker = broker_mod.DecisionBroker
 HeadlessServer = server_mod.HeadlessServer
 ChatHandler = server_mod.ChatHandler

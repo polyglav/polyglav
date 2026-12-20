@@ -11,9 +11,9 @@ SRC = Path(__file__).resolve().parent
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from broker import DecisionBroker  # noqa: E402
-from server import (ChatHandler, HeadlessServer, _allow_unauthenticated,  # noqa: E402
-                    _resolve_token)
+from api_broker import DecisionBroker  # noqa: E402
+from api_server import (ChatHandler, HeadlessServer, _allow_unauthenticated,  # noqa: E402
+                        _resolve_token)
 
 
 def _make_ui(config):

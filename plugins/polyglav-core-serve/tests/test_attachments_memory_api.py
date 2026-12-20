@@ -14,7 +14,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 _spec = importlib.util.spec_from_file_location(
-    'polyglav_core_serve_attachments_under_test', SRC / 'server.py')
+    'polyglav_core_serve_attachments_under_test', SRC / 'api_server.py')
 server_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(server_mod)
 HeadlessServer = server_mod.HeadlessServer
