@@ -207,11 +207,19 @@ class ChatHandler(BaseHTTPRequestHandler):
         parsed = self._prompt_from(body)
         if parsed is None:
             return
+        attachments = body.get('attachments')
+        if attachments is not None and not isinstance(attachments, list):
+            self._send(400, {'error': 'attachments must be a list'})
+            return
         prompt, session = parsed
         runtime = self._current_runtime
         try:
-            handle = runtime.chat(prompt, session=session, origin='api')
+            handle = runtime.chat(prompt, session=session, origin='api',
+                                  attachments=attachments)
             result = handle.wait()
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
         except Exception as e:
             self._send(500, {'error': str(e)})
             return
@@ -224,11 +232,20 @@ class ChatHandler(BaseHTTPRequestHandler):
         parsed = self._prompt_from(body)
         if parsed is None:
             return
+        attachments = body.get('attachments')
+        if attachments is not None and not isinstance(attachments, list):
+            self._send(400, {'error': 'attachments must be a list'})
+            return
         prompt, session = parsed
         origin = body.get('origin')
         origin = str(origin) if isinstance(origin, str) and origin else 'api'
-        handle = self._current_runtime.chat(
-            prompt, session=session, origin=origin)
+        try:
+            handle = self._current_runtime.chat(
+                prompt, session=session, origin=origin,
+                attachments=attachments)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
         self._send(202, {'turn_id': handle.turn_id, 'status': 'running'})
 
     def _post_turn_cancel(self, turn_id: str):
@@ -827,6 +844,56 @@ class ChatHandler(BaseHTTPRequestHandler):
             return
         self._send(200, item)
 
+    def _get_memory(self, segments: list[str]):
+        if len(segments) != 3:
+            self._send(404, {'error': 'not found'})
+            return
+        runtime = self._current_runtime
+        try:
+            data = runtime.read_memory(segments[1], segments[2])
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, data)
+
+    def _put_memory(self, segments: list[str]):
+        if len(segments) != 3:
+            self._send(404, {'error': 'not found'})
+            return
+        if not self._require_write(''):
+            return
+        body = self._body()
+        if body is None:
+            return
+        content = body.get('content')
+        if not isinstance(content, str):
+            self._send(400, {'error': 'content must be a string'})
+            return
+        runtime = self._current_runtime
+        try:
+            data = runtime.write_memory(segments[1], segments[2], content)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, data)
+
+    def _delete_memory(self, segments: list[str]):
+        if len(segments) != 3:
+            self._send(404, {'error': 'not found'})
+            return
+        if not self._require_write(''):
+            return
+        runtime = self._current_runtime
+        try:
+            removed = runtime.delete_memory(segments[1], segments[2])
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        if not removed:
+            self._send(404, {'error': 'not found'})
+            return
+        self._send(200, {'deleted': f'{segments[1]}/{segments[2]}'})
+
     def _post_cancel(self):
         runtime = self._current_runtime
         cancelled = 0
@@ -993,6 +1060,9 @@ class ChatHandler(BaseHTTPRequestHandler):
         if len(segments) == 2 and segments[0] in ('roles', 'teams'):
             self._delete_catalog_item(segments[0], segments[1])
             return
+        if len(segments) == 3 and segments[0] == 'memory':
+            self._delete_memory(segments)
+            return
         self._send(404, {'error': 'not found'})
 
     def do_PUT(self):
@@ -1002,6 +1072,9 @@ class ChatHandler(BaseHTTPRequestHandler):
         segments = [part for part in path.split('/') if part]
         if len(segments) == 2 and segments[0] in ('roles', 'teams'):
             self._put_catalog_item(segments[0], segments[1])
+            return
+        if len(segments) == 3 and segments[0] == 'memory':
+            self._put_memory(segments)
             return
         self._send(404, {'error': 'not found'})
 
@@ -1048,6 +1121,8 @@ class ChatHandler(BaseHTTPRequestHandler):
                 self._get_workspace()
             elif segments == ['config']:
                 self._get_config()
+            elif segments and segments[0] == 'memory':
+                self._get_memory(segments)
             elif segments == ['tools']:
                 self._get_tools(query)
             elif segments == ['providers']:

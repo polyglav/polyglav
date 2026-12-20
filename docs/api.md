@@ -42,6 +42,24 @@ Response is the same `TurnResult` the CLI returns (see the README). `session` is
 
 `POST /chat` returns the completed turn; the response also carries the turn's `turn_id`. The REPL and CLI stream live output. For live events over HTTP use `POST /turns`.
 
+Both `POST /turns` and `POST /chat` accept optional chat attachments:
+
+```json
+{"prompt": "summarize this", "attachments": [
+  {"name": "notes.txt", "mime": "text/plain", "data_base64": "aGVsbG8="}
+]}
+```
+
+Each attachment needs `name` and `data_base64`; `mime` defaults to
+`application/octet-stream`. URL attachments are rejected and each decoded file
+must fit `attachment_max_bytes` (default 10 MB). Invalid entries return `400`
+before the turn starts. Files are stored under
+`.polyglav/attachments/<session>/<id>/<name>`, recorded as `attachment` parts
+in the session transcript, and announced by `attachment` events. Text
+attachments are inlined for the model, images use an `image_url` part when the
+provider supports images, and other binary attachments appear as a note with
+their path.
+
 ## POST /turns
 
 Starts a turn and returns immediately with a turn handle. Request body:
@@ -218,6 +236,20 @@ Catalog writes require `mode=write` and `serve.catalog_write=true`. Otherwise th
 | `PATCH /config/{key}` | Sets one config key: `{"value": ...}`. Requires write mode and `serve.config_write=true`; unknown keys return `400`, and `api_key` or `token` values are returned masked |
 
 `plugin_roots` adds plugin directories searched after the bundled and global plugin folders and before the workspace's `.polyglav/plugins`. A plugin loaded from one of those directories reports `origin: "extra"`.
+
+## Cost and usage
+
+`TurnResult` includes `cost`, and `round.end`, `usage`, and `turn.end` events carry per-round and per-turn `cost` values computed from `cost.rates` (`input`, `output`, `cache_read` USD per million tokens keyed by `provider/model`, then `provider`, then `default`).
+
+## Memory endpoints
+
+| Route | Description |
+|---|---|
+| `GET /memory/{scope}/{name}` | Reads memory: `{"scope", "name", "content", "exists"}`. Scopes are `role`, `team`, and `job` |
+| `PUT /memory/{scope}/{name}` | Writes memory in write mode: `{"content": "..."}` returns the stored record |
+| `DELETE /memory/{scope}/{name}` | Deletes the memory file in write mode: `200 {"deleted": "scope/name"}` or `404` |
+
+Memory files live under `.polyglav/memory/` in the workspace worktree, matching the CLI memory storage.
 
 ## Multi-workspace serving
 

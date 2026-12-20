@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 import time
@@ -8,7 +9,7 @@ from typing import Callable
 import uuid
 
 from .config import Config, config_bool, verbosity_level
-from .cost import cache_reported, cached_tokens
+from .cost import cache_reported, cached_tokens, estimate_cost, rates_from_config
 from .events import EVENT_VERSION, make_event
 from .runs import Run, RunRegistry
 from .sessions.manager import SessionManager, coded_session_name
@@ -39,10 +40,12 @@ class TurnResult:
     run_id: int | None = None
     streamed: bool = False
     turn_id: str = ''
+    cost: float = 0.0
 
     def to_dict(self) -> dict:
         return {
             'turn_id': self.turn_id,
+            'cost': self.cost,
             'content': self.content,
             'thinking': self.thinking,
             'tool_calls': self.tool_calls,
@@ -1018,11 +1021,19 @@ class Engine:
                 result.duration = duration
                 result.turn_id = self._current_turn_id
             self.session_auto_save()
+            turn_cost_provider, _, turn_cost_model = self.model_target()
+            turn_cost = estimate_cost(
+                result.usage if result is not None else None,
+                rates_from_config(self.config, turn_cost_provider,
+                                  turn_cost_model))
+            if result is not None:
+                result.cost = turn_cost
             if self._has_observers():
                 self._emit(make_event(
                     'turn.end', status=status, duration=duration,
                     usage=result.usage if result is not None else None,
-                    finish_reason=result.finish_reason if result is not None else ''))
+                    finish_reason=result.finish_reason if result is not None else '',
+                    cost=turn_cost))
             self._turn_running = False
         return result
 
@@ -1050,7 +1061,8 @@ class Engine:
 
     def chat(self, text: str, origin: str = '',
              deny_tools: list[str] | None = None,
-             turn_id: str = '') -> TurnResult:
+             turn_id: str = '',
+             attachments: list[dict] | None = None) -> TurnResult:
         if getattr(self, '_provider_error', None):
             return TurnResult(status='error',
                               errors=[{'code': '', 'message': self._provider_error}],
@@ -1066,6 +1078,29 @@ class Engine:
             open_turn = self.current_session.open_turn()
             if open_turn is not None:
                 open_turn['turn_id'] = self._pending_turn_id
+        self._pending_attachment_events = []
+        for item in (attachments or []):
+            if not isinstance(item, dict):
+                continue
+            part = self.current_session.add_part(turns.attachment_part(
+                name=str(item.get('name') or 'file'),
+                mime=str(item.get('mime') or 'application/octet-stream'),
+                size=int(item.get('size') or 0),
+                path=str(item.get('path') or ''),
+                attachment_id=str(item.get('id') or ''),
+                sha256=str(item.get('sha256') or ''),
+            ))
+            open_turn = self.current_session.open_turn() or {}
+            part_index = max(
+                0, len(open_turn.get('parts') or []) - 1)
+            self._pending_attachment_events.append({
+                'part': part_index,
+                'attachment_id': part.get('id', ''),
+                'name': part.get('name', ''),
+                'mime': part.get('mime', ''),
+                'size': part.get('size', 0),
+                'path': part.get('path', ''),
+            })
 
         return self._agent_loop(deny_tools=deny_tools)
 
@@ -1318,6 +1353,10 @@ class Engine:
             self._emit(make_event(
                 'turn.start', origin=origin, model=meta['model'],
                 provider=meta['provider'], mode=meta['mode']))
+            for entry in list(getattr(self, '_pending_attachment_events', [])
+                              or []):
+                self._emit(make_event('attachment', **entry))
+        self._pending_attachment_events = []
         usage_total = None
         requests = 0
 
@@ -1359,6 +1398,9 @@ class Engine:
         paused = False
         content = ''
         thinking = ''
+        cost_total = 0.0
+        cost_provider, _, cost_model = self.model_target()
+        cost_rates = rates_from_config(self.config, cost_provider, cost_model)
         executed_tool_calls: list[dict] = []
         err_base = len(self.current_session.errors)
 
@@ -1586,6 +1628,9 @@ class Engine:
                             end_request()
                     if cancelled:
                         status = 'cancelled'
+                    round_usage = request_usage or {}
+                    round_cost = estimate_cost(round_usage, cost_rates)
+                    cost_total += round_cost
                     if self._has_observers():
                         request_ended = time.monotonic()
                         usage = request_usage or {}
@@ -1616,10 +1661,11 @@ class Engine:
                             ended_mono=request_ended,
                             duration=round(max(
                                 0.0, request_ended - request_started), 3),
+                            cost=round_cost,
                         ))
                         self._emit(make_event(
                             'usage', turn=turn_index, round=round_number,
-                            usage=request_usage or {}))
+                            usage=round_usage, cost=round_cost))
                     if aborted:
                         break
                     if tool_calls_detected:
@@ -1735,7 +1781,8 @@ class Engine:
             if self._has_observers():
                 self._emit(make_event(
                     'turn.end', status=status, duration=turn_duration,
-                    usage=usage_total, finish_reason=reason))
+                    usage=usage_total, finish_reason=reason,
+                    cost=round(cost_total, 6)))
             self._turn_running = False
 
         usage = usage_total
@@ -1757,6 +1804,7 @@ class Engine:
             status=status,
             run_id=self.current_run.id,
             turn_id=self._current_turn_id,
+            cost=round(cost_total, 6),
         )
 
     def _execute_tool_calls(self, tcs: list[dict], thinking: str = '',
@@ -2177,10 +2225,63 @@ class Engine:
                 continue
             if boundary_turn and index == boundary_turn:
                 out.extend(turns.turn_to_provider(
-                    turn, start_part=boundary_part, keep_prelude=True))
+                    turn, start_part=boundary_part, keep_prelude=True,
+                    attachment_parts=self._attachment_content_parts))
             else:
-                out.extend(turns.turn_to_provider(turn))
+                out.extend(turns.turn_to_provider(
+                    turn, attachment_parts=self._attachment_content_parts))
         return out
+
+    def _attachment_path(self, part: dict) -> Path | None:
+        raw = str(part.get('path') or '')
+        if not raw:
+            return None
+        worktree = (self.config.local_path.parent.parent).resolve()
+        path = Path(raw)
+        if not path.is_absolute():
+            path = worktree / path
+        try:
+            resolved = path.resolve()
+            resolved.relative_to(worktree)
+        except (OSError, ValueError):
+            return None
+        return resolved
+
+    def _attachment_content_parts(self, part: dict) -> list[dict]:
+        name = str(part.get('name') or 'file')
+        mime = str(part.get('mime') or 'application/octet-stream')
+        size = int(part.get('size') or 0)
+        path = self._attachment_path(part)
+        if (mime.startswith('image/') and path is not None
+                and path.is_file()
+                and getattr(self.provider, 'supports_images', False)):
+            try:
+                encoded = base64.b64encode(path.read_bytes()).decode('ascii')
+                return [{
+                    'type': 'image_url',
+                    'image_url': {'url': f'data:{mime};base64,{encoded}'},
+                }]
+            except OSError:
+                pass
+        text_mimes = {
+            'application/json', 'application/xml', 'application/yaml',
+            'application/x-yaml', 'application/javascript',
+            'application/x-ndjson', 'application/csv',
+        }
+        if (path is not None and path.is_file()
+                and (mime.startswith('text/') or mime in text_mimes)):
+            try:
+                text = path.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                text = ''
+            if len(text) > 20000:
+                text = text[:20000] + '\n... (truncated)'
+            return [{
+                'type': 'text',
+                'text': (f'Attachment: {name} ({mime}, {size} bytes, '
+                         f'{part.get("path", "")})\n{text}'),
+            }]
+        return [{'type': 'text', 'text': turns.attachment_note(part)}]
 
     def _block(self, kind: str, content: str, turn: int = 0,
                part: int | None = None) -> dict:
@@ -2227,6 +2328,9 @@ class Engine:
             elif kind == 'text':
                 blocks.append(self._block(
                     'assistant', part.get('text') or '', index, i))
+            elif kind == 'attachment':
+                blocks.append(self._block(
+                    'attachment', turns.attachment_note(part), index, i))
             elif kind == 'tool':
                 value = part.get('input')
                 call_text = json.dumps(value) if value is not None else ''

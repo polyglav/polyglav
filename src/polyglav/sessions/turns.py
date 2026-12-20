@@ -92,6 +92,26 @@ def command_part(command: str, summary: str = '', compact_from=None,
     return part
 
 
+def attachment_part(name: str, mime: str = 'application/octet-stream',
+                    size: int = 0, path: str = '', attachment_id: str = '',
+                    sha256: str = '', timestamp: str | None = None) -> dict:
+    part = _part('attachment', timestamp=timestamp, name=name, mime=mime,
+                 size=int(size or 0), path=path)
+    if attachment_id:
+        part['id'] = attachment_id
+    if sha256:
+        part['sha256'] = sha256
+    return part
+
+
+def attachment_note(part: dict) -> str:
+    name = part.get('name', 'file')
+    mime = part.get('mime', 'application/octet-stream')
+    size = part.get('size', 0)
+    path = part.get('path', '')
+    return f'Attachment: {name} ({mime}, {size} bytes) stored at {path}'
+
+
 def tool_part(name: str, input=None, output: str = '', is_error: bool = False,
               analysis: str | None = None, timestamp: str | None = None,
               call_id: str = '', refs: list | None = None) -> dict:
@@ -136,7 +156,8 @@ def _arguments(value) -> str:
 
 
 def turn_to_provider(turn: dict, start_part: int = 0,
-                     keep_prelude: bool = False) -> list[dict]:
+                     keep_prelude: bool = False,
+                     attachment_parts=None) -> list[dict]:
     out: list[dict] = []
     parts = turn.get('parts') or []
     index = turn.get('index', 0)
@@ -195,6 +216,21 @@ def turn_to_provider(turn: dict, start_part: int = 0,
             out.extend(results)
             pending_text = None
             pending_thinking = None
+        elif kind == 'attachment':
+            extra = ([{'type': 'text', 'text': attachment_note(part)}]
+                     if not callable(attachment_parts)
+                     else list(attachment_parts(part) or []))
+            if extra and out and out[-1].get('role') == 'user':
+                current = out[-1].get('content')
+                if isinstance(current, list):
+                    current.extend(extra)
+                else:
+                    out[-1]['content'] = [
+                        {'type': 'text', 'text': str(current or '')},
+                    ] + extra
+            elif extra:
+                out.append({'role': 'user', 'content': list(extra)})
+            i += 1
         else:
             i += 1
     if pending_text is not None or pending_thinking:

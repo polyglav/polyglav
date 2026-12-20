@@ -8,6 +8,7 @@ DEFAULT_CONFIG = {
         'read_tools': ['read', 'list', 'web', 'catalog', 'ask', 'delegate'],
     },
     'ask_min_question_chars': 8,
+    'attachment_max_bytes': 10485760,
     'ask_policy': {
         'permission': 'auto',
         'direction': 'caller',
@@ -165,6 +166,7 @@ def config_bool(value, default: bool = False) -> bool:
 CONFIG_DESCRIPTIONS = {
     'access': 'Read-class permission keys; any key not listed is write-class',
     'ask_min_question_chars': 'Minimum direction-ask question length without context or options',
+    'attachment_max_bytes': 'Maximum decoded size of one chat attachment in bytes',
     'ask_policy': 'Routing for the ask tool by kind',
     'auto_continue_max': 'Max continuation rounds per turn (0 is off)',
     'base_url': 'Provider endpoint',

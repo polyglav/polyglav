@@ -9,7 +9,7 @@ ENVELOPE_FIELDS = (
 
 EVENT_REQUIRED: dict[str, tuple[str, ...]] = {
     'turn.start': ('origin', 'model', 'provider', 'mode'),
-    'turn.end': ('status', 'duration', 'usage', 'finish_reason'),
+    'turn.end': ('status', 'duration', 'usage', 'finish_reason', 'cost'),
     'round.start': (
         'turn', 'round', 'ctx_tokens', 'context_blocks',
         'started_at', 'started_mono',
@@ -19,6 +19,10 @@ EVENT_REQUIRED: dict[str, tuple[str, ...]] = {
         'input_tokens', 'cache_read_tokens', 'cache_reported',
         'completion_tokens', 'ctx_tokens',
         'started_at', 'started_mono', 'ended_at', 'ended_mono', 'duration',
+        'cost',
+    ),
+    'attachment': (
+        'part', 'attachment_id', 'name', 'mime', 'size', 'path',
     ),
     'thinking.delta': ('text',),
     'text.delta': ('text',),
@@ -30,7 +34,7 @@ EVENT_REQUIRED: dict[str, tuple[str, ...]] = {
         'turn', 'round', 'part', 'name', 'category', 'arguments', 'output',
         'path', 'result_tokens', 'is_error', 'duration',
     ),
-    'usage': ('turn', 'round', 'usage'),
+    'usage': ('turn', 'round', 'usage', 'cost'),
     'compaction.start': (
         'compaction_index', 'turn', 'round', 'boundary_turn',
         'boundary_part', 'context_before', 'rounds_summarized',

@@ -30,15 +30,16 @@ Every event carries the envelope fields:
 | Type | Payload |
 |---|---|
 | `turn.start` | `origin`, `model`, `provider`, `mode` |
-| `turn.end` | `status`, `duration`, `usage`, `finish_reason` |
+| `attachment` | `part`, `attachment_id`, `name`, `mime`, `size`, `path` |
+| `turn.end` | `status`, `duration`, `usage`, `finish_reason`, `cost` |
 | `round.start` | `turn`, `round`, `ctx_tokens`, `context_blocks`, `started_at`, `started_mono` |
-| `round.end` | `turn`, `round`, `status`, `finish_reason`, `usage`, `input_tokens`, `cache_read_tokens`, `cache_reported`, `completion_tokens`, `ctx_tokens`, `started_at`, `started_mono`, `ended_at`, `ended_mono`, `duration` |
+| `round.end` | `turn`, `round`, `status`, `finish_reason`, `usage`, `input_tokens`, `cache_read_tokens`, `cache_reported`, `completion_tokens`, `ctx_tokens`, `started_at`, `started_mono`, `ended_at`, `ended_mono`, `duration`, `cost` |
 | `thinking.delta` | `text` |
 | `text.delta` | `text` |
 | `tool.start` | `turn`, `round`, `part`, `name`, `category`, `arguments`, `path` |
 | `tool.progress` | `name`, `chars` |
 | `tool.end` | `turn`, `round`, `part`, `name`, `category`, `arguments`, `output`, `path`, `result_tokens`, `is_error`, `duration` |
-| `usage` | `turn`, `round`, `usage` |
+| `usage` | `turn`, `round`, `usage`, `cost` |
 | `compaction.start` | `compaction_index`, `turn`, `round`, `boundary_turn`, `boundary_part`, `context_before`, `rounds_summarized`, `tokens_summarized` |
 | `compaction` | compaction record fields: `compaction_index`, `turn`, `round`, `auto`, `reason`, `usage`, `context_before`, `context_after` |
 | `permission.request` | `request_id`, `name`, `label`, `deadline` |
@@ -56,8 +57,28 @@ rendering only; an attached observer receives every event listed above.
 and `EVENT_TYPES` / `EVENT_REQUIRED` expose the table. Changes after v1 are
 additive only.
 
-Each turn record and `TurnResult` carry a short hex `turn_id`. `TurnResult.to_dict()`
-includes it, and observer events carry it in the envelope.
+Each turn record and `TurnResult` carry a short hex `turn_id` and a `cost`
+estimated from `cost.rates` (`input`, `output`, `cache_read` USD per million
+tokens keyed by `provider/model`, `provider`, then `default`). `round.end`,
+`usage`, and `turn.end` carry their `cost`. Events routed to a `TurnHandle`
+receive a per-handle monotonic `seq`, so sub-engine events interleave in order.
+
+## Attachments
+
+`POST /turns` and `POST /chat` accept `attachments: [{name, mime, data_base64}]`,
+and `Runtime.chat(..., attachments=...)` accepts the same list plus
+`Runtime.run`. Entries are validated and base64-decoded synchronously; URL
+attachments are rejected. Each file is written under
+`.polyglav/attachments/<session>/<attachment_id>/<safe name>` with private
+permissions (mode `0600`), and its metadata (`id`, `name`, `mime`, `size`,
+`path`, `sha256`) is stored as an `attachment` part after the user part.
+`attachment_max_bytes` (default 10 MB) caps each decoded file.
+
+An `attachment` observer event announces each stored part after `turn.start`.
+For provider messages, text-like attachments are inlined as a text content part
+with the file text (capped at 20,000 characters), images become an
+`image_url` data URL part when the provider sets `supports_images = True`, and
+binary attachments fall back to a text note with their stored path.
 
 ## Embedded runtime
 
@@ -172,6 +193,13 @@ and toggle plugins. Catalog helpers cover roles and teams
 team equivalents), skills (`list_skills`, `get_skill`), and role or team runs
 (`run_role`, `run_team`) that return a `TurnHandle` streaming `sub.*` and
 `stage.*` events under the root turn id.
+
+## Memory and cost helpers
+
+`Runtime.read_memory(scope, name)`, `write_memory(scope, name, content)`, and
+`delete_memory(scope, name)` expose the memory service for the workspace
+worktree, with scopes `role`, `team`, and `job`. `cost.rates` drives the `cost`
+field on `TurnResult`, `round.end`, `usage`, and `turn.end`.
 
 ## UI sink protocol
 

@@ -4,6 +4,8 @@ import threading
 import time
 from typing import Iterator, Protocol, runtime_checkable
 
+from .attachments import (decode_attachments, max_bytes_from_config,
+                          store_attachments)
 from .config import Config
 from .config_service import ConfigError, ConfigService
 from .engine import Engine, TurnResult
@@ -339,7 +341,10 @@ class Runtime:
 
     def chat(self, prompt: str, session: str | None = None, *,
              sink: EventSink | None = None, origin: str = 'embed',
-             turn_id: str | None = None) -> TurnHandle:
+             turn_id: str | None = None,
+             attachments: list | None = None) -> TurnHandle:
+        decoded = decode_attachments(
+            attachments, max_bytes_from_config(self.config)) if attachments else []
         tid = str(turn_id or new_turn_id())
         engine, lock, key = self._get_engine(session)
         try:
@@ -354,25 +359,29 @@ class Runtime:
             self._busy[key] = self._busy.get(key, 0) + 1
         thread = threading.Thread(
             target=self._run_turn, args=(handle, prompt, session, origin, lock,
-                                         key),
+                                         key, decoded),
             daemon=True, name=f'polyglav-turn-{tid}')
         thread.start()
         return handle
 
     def _run_turn(self, handle: TurnHandle, prompt: str, session: str | None,
-                  origin: str, lock: threading.Lock, key: str) -> None:
+                  origin: str, lock: threading.Lock, key: str,
+                  attachments: list | None = None) -> None:
         engine = handle.engine
         try:
             with lock:
-                if self._fixed_engine is not None:
-                    if (session and engine.current_session is not None
-                            and engine.current_session.session_name != session):
-                        engine.load_or_create_session(session)
-                elif (session and engine.current_session is not None
-                      and engine.current_session.session_name != session):
+                if (session and engine.current_session is not None
+                        and engine.current_session.session_name != session):
                     engine.load_or_create_session(session)
+                stored = None
+                if attachments:
+                    worktree = engine.config.local_path.parent.parent
+                    stored = store_attachments(
+                        worktree, engine.current_session.session_name,
+                        attachments)
                 result = engine.chat(
-                    prompt, origin=origin, turn_id=handle.turn_id)
+                    prompt, origin=origin, turn_id=handle.turn_id,
+                    attachments=stored)
                 if not result.turn_id:
                     result.turn_id = handle.turn_id
                 handle._finish(result=result)
@@ -384,8 +393,10 @@ class Runtime:
                 self._busy[key] = max(0, self._busy.get(key, 0) - 1)
 
     def run(self, prompt: str, session: str | None = None, *,
-            origin: str = 'embed') -> TurnResult:
-        return self.chat(prompt, session=session, origin=origin).wait()
+            origin: str = 'embed',
+            attachments: list | None = None) -> TurnResult:
+        return self.chat(prompt, session=session, origin=origin,
+                         attachments=attachments).wait()
 
     def set_decision_handler(self, fn, timeout: float = 0.0) -> None:
         self._decision_handler = fn
@@ -986,6 +997,77 @@ class Runtime:
                     raise ValueError('session is running')
                 self._evict(key)
         return self._sessions.delete(key)
+
+    @property
+    def memory(self):
+        if self._plugin_manager is None:
+            return None
+        return self._plugin_manager.service('memory')
+
+    def _worktree(self):
+        return self.config.local_path.parent.parent
+
+    @staticmethod
+    def _valid_memory_scope(scope: str) -> str:
+        value = str(scope or '').strip().lower()
+        if value not in ('role', 'team', 'job'):
+            raise ValueError('scope must be role, team, or job')
+        return value
+
+    def read_memory(self, scope: str, name: str) -> dict:
+        service = self.memory
+        if service is None:
+            raise ValueError('memory plugin is not loaded')
+        scope_value = self._valid_memory_scope(scope)
+        target = str(name or '').strip()
+        if not target:
+            raise ValueError('memory name is required')
+        worktree = self._worktree()
+        content = service.read_memory(worktree, scope_value, target)
+        path = service.memory_path(worktree, scope_value, target)
+        return {
+            'scope': scope_value,
+            'name': target,
+            'content': content,
+            'exists': path.exists(),
+        }
+
+    def write_memory(self, scope: str, name: str, content: str) -> dict:
+        service = self.memory
+        if service is None:
+            raise ValueError('memory plugin is not loaded')
+        scope_value = self._valid_memory_scope(scope)
+        target = str(name or '').strip()
+        if not target:
+            raise ValueError('memory name is required')
+        if not isinstance(content, str):
+            raise ValueError('content must be a string')
+        path = service.write_memory(
+            self._worktree(), scope_value, target, content)
+        return {
+            'scope': scope_value,
+            'name': target,
+            'content': content,
+            'exists': True,
+            'path': str(path),
+        }
+
+    def delete_memory(self, scope: str, name: str) -> bool:
+        service = self.memory
+        if service is None:
+            raise ValueError('memory plugin is not loaded')
+        scope_value = self._valid_memory_scope(scope)
+        target = str(name or '').strip()
+        if not target:
+            raise ValueError('memory name is required')
+        path = service.memory_path(self._worktree(), scope_value, target)
+        if not path.exists():
+            return False
+        try:
+            path.unlink()
+            return True
+        except OSError:
+            return False
 
     def close(self) -> None:
         self._closed = True

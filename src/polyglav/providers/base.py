@@ -9,6 +9,7 @@ USER_AGENT = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
 
 
 class BaseProvider:
+    supports_images = False
     def __init__(self, base_url: str = '', api_key: str = '',
                  model: str = '', temperature: float = 0.7,
                  max_tokens: int = 0, reasoning=None, session_id: str = ''):
