@@ -270,6 +270,7 @@ class Engine:
             if factory is None:
                 return None
             self._roles = factory(
+                global_dir=getattr(self.config, 'global_dir', None),
                 local_path=self.config.local_path.parent / 'roles.json')
             self._plugin_manager.register_roles(self._roles)
         return self._roles
@@ -281,6 +282,7 @@ class Engine:
             if factory is None:
                 return None
             self._teams = factory(
+                global_dir=getattr(self.config, 'global_dir', None),
                 local_path=self.config.local_path.parent / 'teams.json')
             self._plugin_manager.register_teams(self._teams)
         return self._teams
@@ -304,6 +306,7 @@ class Engine:
             if factory is None:
                 return None
             self._skills = factory(
+                global_dir=getattr(self.config, 'global_dir', None),
                 local_dir=self.config.local_path.parent / 'skills')
             self._plugin_manager.register_skills(self._skills)
         return self._skills
@@ -941,6 +944,100 @@ class Engine:
             raise ValueError('Team runner plugin is not loaded')
         return runner.run(self, team, task, skills=skills, resume=resume,
                           context=context)
+
+    def _run_standalone(self, task: str, fn, turn_id: str = '',
+                        origin: str = 'api') -> TurnResult:
+        if getattr(self, '_provider_error', None):
+            return TurnResult(status='error',
+                              errors=[{'code': '', 'message': self._provider_error}],
+                              session=self.current_session.session_name,
+                              turn_id=str(turn_id or ''))
+        now = datetime.now(timezone.utc)
+        self._pending_turn_id = str(turn_id or '')
+        self.current_session.add_user(
+            task, timestamp=now.isoformat(timespec='seconds'), origin=origin,
+            **self._turn_meta())
+        if self._pending_turn_id:
+            open_turn = self.current_session.open_turn()
+            if open_turn is not None:
+                open_turn['turn_id'] = self._pending_turn_id
+        open_turn = self.current_session.open_turn() or {}
+        if not open_turn.get('turn_id'):
+            open_turn['turn_id'] = turns.new_turn_id()
+        self._pending_turn_id = ''
+        self._current_turn_id = str(open_turn.get('turn_id', ''))
+        self._root_turn_id = self._current_turn_id
+        self._turn_running = True
+        self._cancel_requested = False
+        start = datetime.now(timezone.utc)
+        meta = self._turn_meta()
+        if self._has_observers():
+            self._emit(make_event(
+                'turn.start', origin=origin, model=meta['model'],
+                provider=meta['provider'], mode=meta['mode']))
+        result: TurnResult | None = None
+        raw = None
+        status = 'ok'
+        try:
+            raw = fn()
+            if isinstance(raw, TurnResult):
+                result = raw
+                status = result.status or 'ok'
+            else:
+                status = str(getattr(raw, 'status', 'ok') or 'ok')
+                result = TurnResult(
+                    content=getattr(raw, 'content', None),
+                    errors=list(getattr(raw, 'errors', []) or []),
+                    status=status,
+                    session=self.current_session.session_name)
+            end_stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
+            if result.content:
+                self.current_session.add_text(result.content, end_stamp)
+            result.duration = round(
+                (datetime.now(timezone.utc) - start).total_seconds(), 1)
+            result.turn_id = self._current_turn_id
+            self.current_session.end_turn(
+                status, usage=result.usage,
+                context_tokens=self._context_tokens(result.usage),
+                finish_reason=result.finish_reason)
+        except Exception as e:
+            status = 'error'
+            message = f'Agent loop failed: {e}'
+            self.current_session.add_error(0, message)
+            if self._has_observers():
+                self._emit(make_event('error', code=0, message=message))
+            self.current_session.end_turn('error')
+            result = TurnResult(
+                status='error', errors=[{'code': '', 'message': message}],
+                session=self.current_session.session_name,
+                turn_id=self._current_turn_id)
+        finally:
+            duration = round(
+                (datetime.now(timezone.utc) - start).total_seconds(), 1)
+            if result is not None:
+                result.duration = duration
+                result.turn_id = self._current_turn_id
+            self.session_auto_save()
+            if self._has_observers():
+                self._emit(make_event(
+                    'turn.end', status=status, duration=duration,
+                    usage=result.usage if result is not None else None,
+                    finish_reason=result.finish_reason if result is not None else ''))
+            self._turn_running = False
+        return result
+
+    def run_subagent_turn(self, role_name: str, task: str, mode: str = '',
+                          turn_id: str = '', origin: str = 'api') -> TurnResult:
+        return self._run_standalone(
+            task,
+            lambda: self.run_subagent(role_name, task, mode=mode),
+            turn_id=turn_id, origin=origin)
+
+    def run_team_turn(self, team, task: str, turn_id: str = '',
+                      origin: str = 'api') -> TurnResult:
+        return self._run_standalone(
+            task, lambda: self.run_team(team, task),
+            turn_id=turn_id, origin=origin)
 
     def _turn_meta(self) -> dict:
         provider, _, model = self.model_target()

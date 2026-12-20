@@ -5,6 +5,7 @@ import time
 from typing import Iterator, Protocol, runtime_checkable
 
 from .config import Config
+from .config_service import ConfigError, ConfigService
 from .engine import Engine, TurnResult
 from .models import ModelRegistry
 from .plugins.manager import PluginManager
@@ -12,6 +13,7 @@ from .providers.registry import ProviderRegistry
 from .runs import RunRegistry
 from .sessions.manager import SessionManager, session_id_from_name
 from .sessions.turns import new_turn_id
+from .workspace import Workspace
 
 
 @runtime_checkable
@@ -42,6 +44,7 @@ class TurnHandle:
         self._sink = None
         self._cond = threading.Condition()
         self._events: list[dict] = []
+        self._seq = 0
         self._closed = False
         self._result: TurnResult | None = None
         self._error: BaseException | None = None
@@ -131,8 +134,10 @@ class Runtime:
     def __init__(self, config: Config | None = None, *, ui=None,
                  engine: Engine | None = None, sink: EventSink | None = None,
                  plugin_manager=None, provider=None, runs=None,
-                 approve_models: bool = False):
+                 approve_models: bool = False,
+                 workspace: Workspace | None = None):
         self._fixed_engine = engine
+        self._workspace = workspace
         self._ui = ui
         self._provider = provider
         self._approve_models = approve_models
@@ -173,13 +178,19 @@ class Runtime:
     def open(cls, path: str | None = None, *, sink: EventSink | None = None,
              ui=None, config: Config | None = None, engine: Engine | None = None,
              plugin_manager=None, provider=None, runs=None,
-             approve_models: bool = False) -> 'Runtime':
+             approve_models: bool = False,
+             workspace: Workspace | None = None) -> 'Runtime':
         cfg = config
         if cfg is None:
-            cfg = engine.config if engine is not None else Config(path=path)
+            if engine is not None:
+                cfg = engine.config
+            elif workspace is not None:
+                cfg = workspace.config()
+            else:
+                cfg = Config(path=path)
         return cls(cfg, ui=ui, engine=engine, sink=sink,
                    plugin_manager=plugin_manager, provider=provider, runs=runs,
-                   approve_models=approve_models)
+                   approve_models=approve_models, workspace=workspace)
 
     def _make_sessions(self) -> SessionManager:
         sessions_dir = self.config.local_path.parent / 'sessions'
@@ -310,6 +321,10 @@ class Runtime:
         with self._handles_lock:
             handle = self._handles.get(turn_id)
         if handle is not None:
+            with handle._cond:
+                handle._seq += 1
+                event = dict(event)
+                event['seq'] = handle._seq
             _emit_sink(handle._sink, event)
             handle._push(event)
         _emit_sink(self._sink, event)
@@ -610,6 +625,14 @@ class Runtime:
             is_loop = bool(registry.loop_for(tool_name))
             if not is_loop:
                 return engine.execute_tool(tool_name, args)
+        handle = self._start_work_turn(
+            engine, lock, key,
+            lambda instance, tid: instance.chat_tool(
+                tool_name, args, turn_id=tid))
+        return {'status': 'running', 'turn_id': handle.turn_id, 'loop': True}
+
+    def _start_work_turn(self, engine: Engine, lock: threading.Lock, key: str,
+                         work) -> TurnHandle:
         tid = new_turn_id()
         try:
             max_events = int(self.config.get('serve.event_buffer', 2000) or 0)
@@ -621,20 +644,19 @@ class Runtime:
         with self._pool_lock:
             self._busy[key] = self._busy.get(key, 0) + 1
         thread = threading.Thread(
-            target=self._run_tool_turn,
-            args=(handle, tool_name, args, lock, key),
-            daemon=True, name=f'polyglav-tool-{tid}')
+            target=self._run_work_turn,
+            args=(handle, work, lock, key),
+            daemon=True, name=f'polyglav-turn-{tid}')
         thread.start()
-        return {'status': 'running', 'turn_id': tid, 'loop': True}
+        return handle
 
-    def _run_tool_turn(self, handle: TurnHandle, name: str, args: dict,
-                       lock: threading.Lock, key: str) -> None:
+    def _run_work_turn(self, handle: TurnHandle, work, lock: threading.Lock,
+                       key: str) -> None:
         engine = handle.engine
         try:
             with lock:
-                result = engine.chat_tool(
-                    name, args, turn_id=handle.turn_id)
-                if not result.turn_id:
+                result = work(engine, handle.turn_id)
+                if result is not None and not result.turn_id:
                     result.turn_id = handle.turn_id
                 handle._finish(result=result)
         except BaseException as e:
@@ -643,6 +665,278 @@ class Runtime:
             with self._pool_lock:
                 self._last_used[key] = time.monotonic()
                 self._busy[key] = max(0, self._busy.get(key, 0) - 1)
+
+    def run_role(self, role_name: str, task: str, session: str | None = None,
+                 mode: str = '') -> TurnHandle:
+        name = str(role_name or '').strip()
+        if not name:
+            raise ValueError('role name is required')
+        engine, lock, key = self._get_engine(session)
+        with lock:
+            if (session and engine.current_session is not None
+                    and engine.current_session.session_name != session):
+                engine.load_or_create_session(session)
+            if engine.roles is None or engine.roles.find(name) is None:
+                raise LookupError(f'Unknown role: {name}')
+        return self._start_work_turn(
+            engine, lock, key,
+            lambda instance, tid: instance.run_subagent_turn(
+                name, str(task or ''), mode=mode, turn_id=tid))
+
+    def run_team(self, team_name: str, task: str,
+                 session: str | None = None) -> TurnHandle:
+        name = str(team_name or '').strip()
+        if not name:
+            raise ValueError('team name is required')
+        engine, lock, key = self._get_engine(session)
+        with lock:
+            if (session and engine.current_session is not None
+                    and engine.current_session.session_name != session):
+                engine.load_or_create_session(session)
+            if engine.teams is None:
+                raise ValueError('teams plugin is not loaded')
+            team = engine.teams.find(name)
+            if team is None:
+                raise LookupError(f'Unknown team: {name}')
+        return self._start_work_turn(
+            engine, lock, key,
+            lambda instance, tid: instance.run_team_turn(
+                team, str(task or ''), turn_id=tid))
+
+    def _catalog_adapter(self, kind: str):
+        engine = self.default_engine()
+        adapter = engine.catalog.get(kind)
+        if adapter is None:
+            raise ValueError(f'{kind} catalog is not available')
+        return engine, adapter
+
+    def list_roles(self) -> list[dict]:
+        engine, adapter = self._catalog_adapter('role')
+        if engine.roles is None:
+            return []
+        return adapter.entries(engine)
+
+    def get_role(self, name: str) -> dict | None:
+        engine, adapter = self._catalog_adapter('role')
+        if engine.roles is None:
+            return None
+        return adapter.get(engine, str(name or ''))
+
+    def validate_role(self, name: str, values: dict) -> dict:
+        engine, adapter = self._catalog_adapter('role')
+        errors = adapter.validate_role(engine, str(name or ''), values or {})
+        return {'name': str(name or ''), 'valid': not errors, 'errors': errors}
+
+    def save_role(self, name: str, values: dict) -> dict:
+        engine, adapter = self._catalog_adapter('role')
+        return adapter.put_role(engine, str(name or ''), dict(values or {}))
+
+    def delete_role(self, name: str) -> bool:
+        engine, adapter = self._catalog_adapter('role')
+        return adapter.delete_role(engine, str(name or ''))
+
+    def list_teams(self) -> list[dict]:
+        engine, adapter = self._catalog_adapter('team')
+        if engine.teams is None:
+            return []
+        return adapter.entries(engine)
+
+    def get_team(self, name: str) -> dict | None:
+        engine, adapter = self._catalog_adapter('team')
+        if engine.teams is None:
+            return None
+        return adapter.get(engine, str(name or ''))
+
+    def validate_team(self, name: str, values: dict) -> dict:
+        engine, adapter = self._catalog_adapter('team')
+        errors = adapter.validate_team(engine, str(name or ''), values or {})
+        return {'name': str(name or ''), 'valid': not errors, 'errors': errors}
+
+    def save_team(self, name: str, values: dict) -> dict:
+        engine, adapter = self._catalog_adapter('team')
+        return adapter.put_team(engine, str(name or ''), dict(values or {}))
+
+    def delete_team(self, name: str) -> bool:
+        engine, adapter = self._catalog_adapter('team')
+        return adapter.delete_team(engine, str(name or ''))
+
+    def list_skills(self) -> list[dict]:
+        engine = self.default_engine()
+        registry = engine.skills
+        if registry is None:
+            return []
+        out = []
+        for skill in registry.all():
+            out.append({
+                'name': skill.name,
+                'description': getattr(skill, 'description', '') or '',
+                'tags': list(getattr(skill, 'tags', []) or []),
+                'origin': registry.origin(skill.name),
+            })
+        return out
+
+    def get_skill(self, name: str) -> dict | None:
+        engine = self.default_engine()
+        registry = engine.skills
+        if registry is None:
+            return None
+        skill = registry.find(str(name or ''))
+        if skill is None:
+            return None
+        return {
+            'name': skill.name,
+            'description': getattr(skill, 'description', '') or '',
+            'content': getattr(skill, 'content', '') or '',
+            'tags': list(getattr(skill, 'tags', []) or []),
+            'origin': registry.origin(skill.name),
+        }
+
+    def plugin_entries(self) -> list[dict]:
+        manager = self._plugin_manager
+        if manager is None:
+            return []
+        entries = []
+        for info in manager.status():
+            entries.append({
+                'name': info.name,
+                'version': info.version,
+                'description': info.description,
+                'origin': info.origin,
+                'status': info.status,
+                'error': info.error,
+                'depends': list(info.depends or []),
+                'provides': {
+                    key: sorted(value.keys()) if isinstance(value, dict)
+                    else list(value or [])
+                    for key, value in (info.provides or {}).items()
+                },
+            })
+        entries.sort(key=lambda item: item['name'])
+        return entries
+
+    def set_plugin_enabled(self, name: str, enabled: bool) -> dict:
+        manager = self._plugin_manager
+        if manager is None:
+            raise ValueError('plugin manager is not available')
+        info = manager.get(name)
+        if info is None:
+            raise LookupError(f'Unknown plugin: {name}')
+        configured = self.config.get('plugins') or []
+        if isinstance(configured, list) and configured:
+            names = {str(item) for item in configured}
+        else:
+            names = {entry.name for entry in manager.status()}
+        if enabled:
+            names.add(name)
+        else:
+            names.discard(name)
+        self.update_config('plugins', sorted(names), persist=True)
+        manager.load()
+        updated = manager.get(name)
+        if updated is None:
+            raise LookupError(f'Unknown plugin: {name}')
+        return {
+            'name': updated.name,
+            'status': updated.status,
+            'error': updated.error,
+            'enabled': name in names,
+        }
+
+    def describe_workspace(self) -> dict:
+        workspace = self._workspace
+        cfg = self.config
+        data = {
+            'id': workspace.id if workspace is not None else '',
+            'root': str(cfg.local_path.parent.parent),
+            'global_dir': str(getattr(cfg, 'global_dir', '') or ''),
+            'plugin_roots': list(cfg.get('plugin_roots') or []),
+            'plugins': list(cfg.get('plugins') or []),
+            'mode': cfg.get('mode', 'read'),
+            'model': cfg.get('model', ''),
+            'catalog_write': bool(cfg.get('serve.catalog_write', False)),
+            'config_write': bool(cfg.get('serve.config_write', False)),
+        }
+        return data
+
+    def update_workspace(self, patch: dict) -> dict:
+        if not isinstance(patch, dict):
+            raise ValueError('workspace patch must be an object')
+        allowed = {'mode', 'model', 'plugins', 'plugin_roots',
+                   'catalog_write', 'config_write'}
+        unknown = sorted(set(patch) - allowed)
+        if unknown:
+            raise ValueError(f'unknown workspace field(s): {", ".join(unknown)}')
+        reload_plugins = False
+        for key, value in patch.items():
+            if key == 'mode':
+                if str(value) not in ('read', 'write'):
+                    raise ValueError('mode must be read or write')
+                self.update_config('mode', str(value), persist=True,
+                                   reinit_provider=False)
+            elif key == 'model':
+                if not isinstance(value, str):
+                    raise ValueError('model must be a string')
+                ref = value.strip()
+                if '/' in ref:
+                    provider, _, model = ref.partition('/')
+                    self._models.put(provider, model)
+                self.update_config('model', ref, persist=True,
+                                   reinit_provider=True)
+            elif key == 'plugins':
+                if not isinstance(value, list) or any(
+                        not isinstance(item, str) for item in value):
+                    raise ValueError('plugins must be a list of strings')
+                self.update_config('plugins', list(value), persist=True)
+                reload_plugins = True
+            elif key == 'plugin_roots':
+                if not isinstance(value, list) or any(
+                        not isinstance(item, str) for item in value):
+                    raise ValueError('plugin_roots must be a list of strings')
+                self.update_config('plugin_roots', list(value), persist=True)
+                reload_plugins = True
+            elif key in ('catalog_write', 'config_write'):
+                if not isinstance(value, bool):
+                    raise ValueError(f'{key} must be a boolean')
+                self.update_config(f'serve.{key}', value, persist=True)
+        if reload_plugins and self._plugin_manager is not None:
+            self._plugin_manager.load()
+        return self.describe_workspace()
+
+    @staticmethod
+    def _is_secret_key(key: str) -> bool:
+        name = str(key or '')
+        return (name in ('api_key', 'serve.token')
+                or name.endswith('.api_key') or name.endswith('.token'))
+
+    def config_listing(self) -> list[dict]:
+        service = ConfigService(self.config)
+        items = []
+        for key in service.keys():
+            value = self.config.data.get(key)
+            if self._is_secret_key(key) and isinstance(value, str) and value:
+                value = self._mask_key(value)
+            items.append({
+                'key': key,
+                'value': value,
+                'origin': service.origin(key),
+                'description': service.description(key),
+                'owner': service.owner(key),
+                'default': service.default(key),
+            })
+        return items
+
+    def set_config(self, key: str, value) -> dict:
+        service = ConfigService(self.config)
+        try:
+            service.validate(key)
+        except ConfigError as e:
+            raise ValueError(str(e)) from None
+        reinit = key in ('model', 'base_url', 'api_key')
+        self.update_config(key, value, persist=True, reinit_provider=reinit)
+        shown = value
+        if self._is_secret_key(key) and isinstance(shown, str) and shown:
+            shown = self._mask_key(shown)
+        return {'key': key, 'value': shown, 'origin': 'local'}
 
     def cancel(self, turn_id: str) -> bool:
         handle = self.handle(turn_id)

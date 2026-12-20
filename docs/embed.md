@@ -153,6 +153,26 @@ refresh=False)`, `select_model(provider, model)`, `current_target()`, and
 API. Injected providers (`Runtime.open(..., provider=...)`) are never
 reinitialized by these operations.
 
+## Workspace profile
+
+`polyglav.workspace.Workspace` describes one workspace profile: `id`, `root`
+(the project directory holding `.polyglav`), optional `global_dir` (the
+home-style base for `.config/polyglav`, credentials, models, roles, teams, and
+skills), `plugin_roots`, and an optional `token`. `Workspace.config()` builds a
+`Config(path=root, global_dir=...)` and applies the extra plugin roots.
+`Workspace.from_spec(id, spec)` accepts a path, a dict, or another profile.
+
+`Runtime.open(..., workspace=workspace)` builds the runtime from the profile.
+`runtime.describe_workspace()` and `runtime.update_workspace(patch)` read and
+edit profile-level settings, `runtime.config_listing()` and
+`runtime.set_config(key, value)` expose the masked config view, and
+`runtime.plugin_entries()` / `runtime.set_plugin_enabled(name, enabled)` list
+and toggle plugins. Catalog helpers cover roles and teams
+(`list_roles`, `get_role`, `validate_role`, `save_role`, `delete_role` and the
+team equivalents), skills (`list_skills`, `get_skill`), and role or team runs
+(`run_role`, `run_team`) that return a `TurnHandle` streaming `sub.*` and
+`stage.*` events under the root turn id.
+
 ## UI sink protocol
 
 `polyglav.ui.UISink` is a `typing.Protocol` for the methods the loop calls as it

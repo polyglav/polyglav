@@ -82,6 +82,7 @@ DEFAULT_CONFIG = {
         'polyglav-core-teams',
         'polyglav-core-web',
     ],
+    'plugin_roots': [],
     'project_instructions': 'AGENTS.md',
     'reasoning': 'auto',
     'session.storage': 'json',
@@ -182,6 +183,7 @@ CONFIG_DESCRIPTIONS = {
     'model': 'Model name or provider/model ref',
     'modes': 'Mode instruction blocks and prompt colors',
     'plugins': 'Plugins to load (empty loads all)',
+    'plugin_roots': 'Extra plugin directories searched before the local plugins folder',
     'project_instructions': 'Per-worktree instructions file loaded into the system prompt',
     'reasoning': 'Request reasoning and control its token budget',
     'session.storage': 'Session storage format: json, jsonl, or sqlite',
@@ -227,8 +229,13 @@ def _merge(base: dict, override: dict) -> dict:
 class Config:
     GLOBAL_DIR: Path | None = None
 
-    def __init__(self, path: str | None = None):
-        global_home = self.GLOBAL_DIR if self.GLOBAL_DIR is not None else Path.home()
+    def __init__(self, path: str | None = None,
+                 global_dir: str | Path | None = None):
+        if global_dir is not None:
+            global_home = Path(global_dir)
+        else:
+            global_home = (self.GLOBAL_DIR if self.GLOBAL_DIR is not None
+                           else Path.home())
         self.global_dir = Path(global_home)
         self.global_path = self.global_dir / '.config' / 'polyglav' / 'config.json'
         if path:

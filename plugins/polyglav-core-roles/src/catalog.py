@@ -162,3 +162,109 @@ def validate(engine, name: str, values: dict) -> str:
     if errors:
         return 'Invalid role: ' + '. '.join(errors)
     return f'Role "{name}" is valid.'
+
+
+def _valid_name(name) -> bool:
+    text = str(name or '')
+    if not text or text != text.strip():
+        return False
+    if text in ('.', '..') or text.startswith('.'):
+        return False
+    return not any(ch in text for ch in ('/', '\\', '\x00'))
+
+
+def entries(engine) -> list[dict]:
+    if engine.roles is None:
+        raise ValueError('roles plugin is not loaded')
+    return [{
+        'name': role.name,
+        'description': role.description,
+        'model': role.model,
+        'skills': list(role.skills),
+        'tags': list(role.tags),
+        'callable': getattr(role, 'callable', 'allow'),
+        'origin': engine.roles.origin(role.name),
+    } for role in engine.roles.all()]
+
+
+def get(engine, name: str) -> dict | None:
+    if engine is None or engine.roles is None:
+        return None
+    role = engine.roles.find(name)
+    if role is None:
+        return None
+    return {
+        'name': role.name,
+        'system_prompt': role.system_prompt,
+        'description': role.description,
+        'model': role.model,
+        'skills': list(role.skills),
+        'tags': list(role.tags),
+        'tool_permission': dict(role.tool_permission),
+        'grant_permission': dict(role.grant_permission),
+        'ask_policy': dict(role.ask_policy),
+        'instructions': role.instructions,
+        'callable': getattr(role, 'callable', 'allow'),
+        'origin': engine.roles.origin(name),
+    }
+
+
+def validate_role(engine, name: str, values: dict | None = None) -> list[str]:
+    errors: list[str] = []
+    if engine is None or engine.roles is None:
+        return ['roles plugin is not loaded']
+    values = values if isinstance(values, dict) else {}
+    if not name:
+        errors.append('name is required')
+    elif not _valid_name(name):
+        errors.append('invalid role name')
+    for field in ('tool_permission', 'grant_permission'):
+        if field in values:
+            _, error = _normalize_permission_map(engine, values.get(field), field)
+            if error:
+                errors.append(error)
+    if values.get('callable') not in (None, ''):
+        if _normalize_action(values.get('callable')) is None:
+            errors.append('callable must be allow, ask, or deny')
+    for field in ('skills', 'tags'):
+        value = values.get(field)
+        if value is not None and not isinstance(value, list):
+            errors.append(f'{field} must be a list')
+    for field in ('model', 'description', 'instructions', 'system_prompt'):
+        value = values.get(field)
+        if value is not None and not isinstance(value, str):
+            errors.append(f'{field} must be a string')
+    return errors
+
+
+def put_role(engine, name: str, values: dict) -> dict:
+    values = dict(values or {})
+    errors = validate_role(engine, name, values)
+    if errors:
+        raise ValueError('; '.join(errors))
+    for field in ('tool_permission', 'grant_permission'):
+        normalized, error = _normalize_permission_map(
+            engine, values.get(field), field)
+        if error:
+            raise ValueError(error)
+        if normalized is not None:
+            values[field] = normalized
+    if values.get('callable') not in (None, ''):
+        values['callable'] = _normalize_action(values['callable'])
+    data = {'name': name}
+    for field in _ROLE_FIELDS:
+        if values.get(field) is not None:
+            data[field] = values[field]
+    engine.roles.put(Role.from_dict(data), scope='local')
+    return get(engine, name)
+
+
+def delete_role(engine, name: str) -> bool:
+    if engine is None or engine.roles is None:
+        raise ValueError('roles plugin is not loaded')
+    if engine.roles.remove(name):
+        return True
+    if engine.roles.find(name) is not None:
+        raise ValueError(
+            f'role "{name}" is not local - override it with save instead of remove')
+    return False

@@ -30,6 +30,18 @@
         "default": 15,
         "description": "Seconds between SSE heartbeat comments while a turn emits no events"
       },
+      "serve.workspaces": {
+        "default": {},
+        "description": "Named workspaces served by polyglav serve: id -> {path, global_dir?, plugin_roots?, token?}"
+      },
+      "serve.catalog_write": {
+        "default": false,
+        "description": "Allow remote role and team catalog writes over HTTP (also requires write mode)"
+      },
+      "serve.config_write": {
+        "default": false,
+        "description": "Allow remote config and plugin toggles over HTTP (also requires write mode)"
+      },
       "serve.decision_timeout": {
         "default": 120,
         "description": "Seconds an HTTP permission or ask request waits for a decision before auto-denying (0 waits forever)"

@@ -7,8 +7,11 @@ Plugins extend Polyglav with **tools**, **providers**, **slash commands**, and *
 | Root | Scope | Precedence |
 |------|-------|------------|
 | `polyglav.plugins.bundled` | **bundled** with polyglav (shipped in the package) | lowest |
-| `~/.config/polyglav/plugins/` | global, all projects | middle |
+| `~/.config/polyglav/plugins/` | global (under the workspace `global_dir`), all projects sharing it | middle |
+| `plugin_roots` config directories | extra roots searched in order (loaded plugins report `origin: "extra"`) | above global |
 | `.polyglav/plugins/` | local to a project | highest (wins on name collision) |
+
+`plugin_roots` is a list of extra plugin directories. With a workspace profile, the global plugin root follows `Config.global_dir`, so different workspaces can use separate global plugin folders.
 
 First-party plugins ship with polyglav. The default `plugins` config enables the everyday set, while jobs, fleet, MCP, webhook, eval, quality, and SQLite stay off until enabled. `polyglav-core-web` provides `web_search` and `web_fetch`. `polyglav-core-webhook` provides the job report-back connector (`report.webhook`). `polyglav-core-fs` provides `file_read`, `list_dir`, `file_write`, `glob`, and `grep`. `polyglav-core-exec` provides `run_command`. `polyglav-core-mcp` provides the MCP client (`mcp_connect`/`mcp_list`/`mcp_disconnect`) and server (`polyglav mcp` and `POST /mcp`). See [mcp.md](mcp.md). `polyglav-core-eval` provides the eval harness, fixture catalog, and `polyglav eval` CLI. See [eval.md](eval.md). `polyglav-core-edit` provides `file_edit`, `polyglav-core-git` provides `git`/`git_commit` and `/diff`, `polyglav-core-dev` provides `code_test`/`code_check`, and `polyglav-core-onboarding` runs first-run project setup (`/onboard`). `polyglav-core-providers` owns provider connections and model commands (`/connect`, `/model`, `/models`, `/provider`, `/providers`) and the `models` CLI. `polyglav-core-repl` owns the terminal front-end and `/clear`. `polyglav-core-roles` owns the role registry, the role catalog, and the `call` tool. `polyglav-core-teams` owns the team catalog and `/teams`, and depends on roles. `polyglav-core-skills` owns `/skills`. `polyglav-core-bookkeeping` owns the plan and todo tools and commands. `polyglav-core-memory` owns `/memorize`. `polyglav-core-jobs` owns `/jobs`. `polyglav-core-sessions` owns `/sessions`, `/print`, `/history`, session render, and export and import. `polyglav-core-serve` owns the `serve` CLI. `polyglav-core-fleet` owns the fleet supervisor and the `fleet` CLI. The vendor providers ship as bundled plugins too (`polyglav-core-ollama`, `polyglav-core-openai`, `polyglav-core-groq`, `polyglav-core-anthropic`, `polyglav-core-opencode`). See [providers.md](providers.md). They behave like any other plugin but cannot be uninstalled or updated, since they version with polyglav. Remove a name from `plugins` (or `/plugins disable`) to stop one loading. A global or local plugin with the same name overrides the bundled one. `polyglav-core-quality` provides `code_lint`/`code_format` and is off by default, so lint and format stay opt-in. `polyglav-core-storage-sqlite` provides the optional SQLite session store and is also off by default.
 
@@ -167,6 +170,7 @@ def register_tools(registry):
 ```
 
 - `plugins` is the list of plugins to load. **Empty (`[]`) = all discovered plugins load.** The default config lists the bundled plugins so they are active by default. Remove a name (or `/plugins disable`) to stop one loading.
+- `plugin_roots` lists extra plugin directories searched after the global root and before `.polyglav/plugins`; a plugin found there reports origin `extra`.
 - `/plugins enable <name>` appends a name. `/plugins install` and `/plugins uninstall` add or remove the name automatically.
 - Changes apply on the next start (plugins load once at engine init). `plugins.enabled` / `plugins.deny` from earlier versions are migrated automatically.
 

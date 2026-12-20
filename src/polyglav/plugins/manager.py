@@ -180,11 +180,18 @@ def load_plugin_test_suite(directory: Path):
 
 
 class PluginManager:
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, global_dir: Path | None = None,
+                 extra_roots: list | None = None):
         self.config = config
         self.bundled_dir = self._bundled_dir()
-        self.global_dir = Path.home() / '.config' / 'polyglav' / 'plugins'
+        base = (global_dir if global_dir is not None
+                else getattr(config, 'global_dir', None) or Path.home())
+        self.global_dir = Path(base) / '.config' / 'polyglav' / 'plugins'
         self.local_dir = config.local_path.parent / 'plugins'
+        roots = (extra_roots if extra_roots is not None
+                 else (config.get('plugin_roots') or []))
+        self.extra_roots = [Path(str(root)).expanduser()
+                            for root in (roots or []) if str(root).strip()]
         self._modules: dict[str, object] = {}
         self._plugins: dict[str, PluginInfo] = {}
         self._provider_classes: dict[str, type] = {}
@@ -207,7 +214,8 @@ class PluginManager:
         self._modules = {}
         self._provider_classes = {}
         self._services = {}
-        for base in (self.bundled_dir, self.global_dir, self.local_dir):
+        for base in (self.bundled_dir, self.global_dir,
+                     *self.extra_roots, self.local_dir):
             if base.exists():
                 self._discover(base)
         cfg = [str(n) for n in (self.config.get('plugins') or [])]
@@ -354,6 +362,12 @@ class PluginManager:
             return 'bundled'
         if directory.is_relative_to(self.global_dir):
             return 'global'
+        for root in self.extra_roots:
+            try:
+                if directory.is_relative_to(root):
+                    return 'extra'
+            except ValueError:
+                continue
         return 'local'
 
     def _compatible(self, info: PluginInfo) -> bool:

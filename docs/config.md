@@ -86,6 +86,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `output_log`                | `"off"`                | Terminal transcript: `off`, `plain`, or `ansi`. Write everything the REPL prints to a file per session, plain text (ANSI stripped) by default, so a mis-rendered line can be inspected later. `ansi` keeps colors and control characters for manual inspection. Settled lines are logged after carriage-return updates, so transient spinner repaints and cleared rows are omitted. Onboarding defaults the local value to `ansi` when no global value is set |
 | `output_log_dir`            | `".polyglav/output"`     | Directory for the output log, relative to the worktree (or absolute). One file per session, named after it |
 | `plan`                      | `{"dir": ".polyglav/plans"}` | Plan file directory, relative to the worktree or absolute. Plans are local by default and ignored by the `.polyglav/*` rule. See [modes.md](modes.md) |
+| `plugin_roots`              | `[]`                   | Extra plugin directories searched after bundled and global plugins and before `.polyglav/plugins` |
 | `plugins`                   | *(bundled)*            | Plugins to load. Empty = all discovered plugins load                   |
 | `project_instructions`     | `"AGENTS.md"`          | Per-worktree instructions file auto-loaded into the system prompt (e.g. `AGENTS.md`, `CLAUDE.md`). `""` disables. Absent files skipped, content capped at 20000 chars |
 | `query_refine`              | `false`                | Auto-refine short web-search queries via a lightweight model call      |
@@ -96,12 +97,15 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `report.webhook_secret`     | `""`                   | Shared secret for the report connector. When set, the POST carries `X-Polyglav-Timestamp` and `X-Polyglav-Signature: sha256=<hmac>` over `<timestamp>.<body>`, so the receiver can authenticate the sender and reject a replay |
 | `search_results`            | `10`                   | Number of search results to fetch (owned by `polyglav-core-web`)        |
 | `serve.allow_unauthenticated` | `false`              | Allow `polyglav serve` to bind a non-loopback host without a token. Only for a container published on loopback. See [api.md](api.md#authentication) |
+| `serve.catalog_write`       | `false`                | Allow remote role and team catalog writes over HTTP (also requires write mode) |
+| `serve.config_write`        | `false`                | Allow remote config edits and plugin enable/disable over HTTP (also requires write mode) |
 | `serve.decision_timeout`    | `120`                  | Seconds an HTTP permission or ask request waits for `POST /decisions/{request_id}` before auto-denying or returning no answer (`0` waits forever) |
 | `serve.event_buffer`        | `2000`                 | Per-turn SSE replay buffer size in events |
 | `serve.max_sessions`        | `32`                   | Maximum live session engines per workspace runtime |
 | `serve.session_idle_seconds` | `1800`                | Seconds an idle session engine stays loaded before eviction (`0` disables) |
 | `serve.stream_heartbeat`    | `15`                   | Seconds between SSE heartbeat comments while a turn emits no events |
 | `serve.token`               | `""`                   | Bearer token required on every serve route except `/health` and `/version` (owned by `polyglav-core-serve`, also `POLYGLAV_TOKEN` and `--token`). A non-loopback bind without one refuses to start |
+| `serve.workspaces`          | `{}`                   | Named workspaces for multi-workspace serving: id to `{path, global_dir?, plugin_roots?, token?}` |
 | `show_version`              | `true`                 | Show the version in the REPL banner                                    |
 | `stream_retries`            | `2`                    | Extra attempts (after the first) when a provider stream ends before a completion event without content |
 | `stream_retry_delay`        | `0.5`                  | Seconds to wait between stream retries                                  |

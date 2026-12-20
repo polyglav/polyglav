@@ -23,7 +23,10 @@ class HeadlessServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, address, handler, engine=None, mcp_service=None,
-                 token: str = '', runtime: Runtime | None = None, broker=None):
+                 token: str = '', runtime: Runtime | None = None, broker=None,
+                 workspaces: dict | None = None,
+                 workspace_tokens: dict | None = None,
+                 default_workspace: str = ''):
         super().__init__(address, handler)
         if runtime is None and engine is not None:
             runtime = Runtime(engine=engine)
@@ -32,9 +35,24 @@ class HeadlessServer(ThreadingHTTPServer):
         self.mcp_service = mcp_service
         self.token = str(token or '')
         self.broker = broker
-        if self.broker is not None and self.runtime is not None:
-            self.runtime.set_decision_handler(
-                self.broker.handle, timeout=self.broker.timeout)
+        self.workspaces = dict(workspaces or {})
+        self.default_workspace = str(default_workspace or '')
+        self.workspace_tokens = {
+            str(key): str(value) for key, value in
+            (workspace_tokens or {}).items() if value}
+        if self.workspaces and self.runtime is None:
+            if not self.default_workspace:
+                self.default_workspace = next(iter(self.workspaces))
+            self.runtime = self.workspaces[self.default_workspace]
+        if not self.workspaces and self.runtime is not None:
+            self.workspaces = {self.default_workspace: self.runtime}
+        if self.broker is not None:
+            runtimes = {id(rt): rt for rt in self.workspaces.values()}
+            if self.runtime is not None:
+                runtimes[id(self.runtime)] = self.runtime
+            for rt in runtimes.values():
+                rt.set_decision_handler(
+                    self.broker.handle, timeout=self.broker.timeout)
 
 
 def _resolve_token(args, config) -> str:
@@ -51,21 +69,73 @@ def _allow_unauthenticated(args, config) -> bool:
 
 class ChatHandler(BaseHTTPRequestHandler):
 
-    def _authorized(self) -> bool:
-        token = getattr(self.server, 'token', '')
-        if not token:
-            return True
+    def _bearer_token(self) -> str:
         header = self.headers.get('Authorization', '') or ''
         scheme, _, value = header.partition(' ')
         if scheme.lower() != 'bearer':
+            return ''
+        return value.strip()
+
+    def _authorized_for(self, workspace_id: str) -> bool:
+        server = self.server
+        expected = server.workspace_tokens.get(workspace_id, '')
+        global_token = str(getattr(server, 'token', '') or '')
+        if not global_token and not expected:
+            return True
+        provided = self._bearer_token()
+        if not provided:
             return False
-        return hmac.compare_digest(value.strip(), token)
+        if global_token and hmac.compare_digest(provided, global_token):
+            return True
+        if expected and hmac.compare_digest(provided, expected):
+            return True
+        return False
+
+    def _resolve_workspace(self):
+        server = self.server
+        requested = str(
+            self.headers.get('X-Polyglav-Workspace') or '').strip()
+        if requested:
+            runtime = server.workspaces.get(requested)
+            if runtime is None:
+                return None, requested
+            return runtime, requested
+        return server.runtime, server.default_workspace
+
+    def _enter(self) -> bool:
+        path, _query = self._parts()
+        runtime, workspace_id = self._resolve_workspace()
+        if runtime is None:
+            self._send(404, {'error': 'unknown workspace'})
+            return False
+        self._current_runtime = runtime
+        self._current_workspace = workspace_id
+        if path in OPEN_PATHS:
+            return True
+        if not self._authorized_for(workspace_id):
+            self._send(401, {'error': 'unauthorized'})
+            return False
+        return True
+
+    def _authorized(self) -> bool:
+        return self._authorized_for(getattr(self, '_current_workspace', ''))
 
     def _require_auth(self) -> bool:
         if self._authorized():
             return True
         self._send(401, {'error': 'unauthorized'})
         return False
+
+    def _require_write(self, feature_key: str) -> bool:
+        runtime = self._current_runtime
+        if str(runtime.config.get('mode') or 'read') != 'write':
+            self._send(403, {'error': 'write mode is required'})
+            return False
+        if feature_key and not bool(runtime.config.get(feature_key, False)):
+            self._send(403, {
+                'error': f'{feature_key} is disabled'})
+            return False
+        return True
 
     def _parts(self) -> tuple[str, dict]:
         split = urlsplit(self.path)
@@ -115,7 +185,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         except (ValueError, OSError):
             self._send(400, {'error': 'invalid request'})
             return
-        engine = server.runtime.default_engine()
+        engine = self._current_runtime.default_engine()
         code, headers, body = service.handle_http(engine, raw)
         self._send_raw(code, headers, body)
 
@@ -138,7 +208,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         if parsed is None:
             return
         prompt, session = parsed
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         try:
             handle = runtime.chat(prompt, session=session, origin='api')
             result = handle.wait()
@@ -157,12 +227,12 @@ class ChatHandler(BaseHTTPRequestHandler):
         prompt, session = parsed
         origin = body.get('origin')
         origin = str(origin) if isinstance(origin, str) and origin else 'api'
-        handle = self.server.runtime.chat(
+        handle = self._current_runtime.chat(
             prompt, session=session, origin=origin)
         self._send(202, {'turn_id': handle.turn_id, 'status': 'running'})
 
     def _post_turn_cancel(self, turn_id: str):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         handle = runtime.handle(turn_id)
         if handle is None or handle.closed:
             self._send(404, {'error': 'not found'})
@@ -189,7 +259,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         self._send(code, payload)
 
     def _get_turn_pending(self, turn_id: str):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         if runtime.handle(turn_id) is None:
             self._send(404, {'error': 'not found'})
             return
@@ -201,7 +271,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         body = self._body()
         if body is None:
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         name = body.get('name')
         role = body.get('role', '')
         if name is not None and not isinstance(name, str):
@@ -227,7 +297,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         body = self._body()
         if body is None:
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         document = body.get('document')
         if document is None and ('turns' in body or 'info' in body):
             document = body
@@ -261,7 +331,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         body = self._body()
         if body is None:
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         days = body.get('older_than_days')
         if not isinstance(days, int) or isinstance(days, bool) or days < 0:
             self._send(400, {'error': 'older_than_days must be a non-negative integer'})
@@ -291,7 +361,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         if not isinstance(new_name, str) or not new_name.strip():
             self._send(400, {'error': 'missing "name"'})
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         try:
             changed = runtime.rename_session(name, new_name)
         except ValueError as e:
@@ -311,7 +381,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         })
 
     def _delete_session(self, name: str):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         try:
             deleted = runtime.delete_session(name)
         except ValueError as e:
@@ -323,7 +393,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         self._send(200, {'deleted': name})
 
     def _get_sessions(self, segments: list[str], query: dict):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         if len(segments) == 1:
             self._send(200, list_sessions(runtime, query))
             return
@@ -386,7 +456,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         self._send(404, {'error': 'not found'})
 
     def _get_runs(self, segments: list[str]):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         if len(segments) == 1:
             runs = [run.to_dict() for run in runtime.runs.runs()]
             self._send(200, {'runs': runs, 'count': len(runs)})
@@ -408,7 +478,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         })
 
     def _get_tools(self, query: dict):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         session = query.get('session') or None
         if session is not None and not isinstance(session, str):
             self._send(400, {'error': 'invalid "session"'})
@@ -424,7 +494,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         body = self._body()
         if body is None:
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         arguments = body.get('arguments', {})
         if arguments is None:
             arguments = {}
@@ -453,7 +523,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         self._send(200, result)
 
     def _get_providers(self):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         self._send(200, {
             'providers': runtime.provider_entries(),
             'current': runtime.current_target(),
@@ -480,7 +550,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         if api_key is not None and not isinstance(api_key, str):
             self._send(400, {'error': 'invalid "api_key"'})
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         try:
             result = runtime.connect_provider(
                 provider, base_url=base_url, api_key=api_key, model=model)
@@ -490,7 +560,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         self._send(200, result)
 
     def _delete_provider(self, name: str):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         if not runtime.remove_provider(name):
             self._send(404, {'error': 'not found'})
             return
@@ -512,7 +582,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         if api_key is not None and not isinstance(api_key, str):
             self._send(400, {'error': 'invalid "api_key"'})
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         result = runtime.check_provider(
             name, base_url=base_url, api_key=api_key, model=model)
         self._send(200, result)
@@ -520,7 +590,7 @@ class ChatHandler(BaseHTTPRequestHandler):
     def _get_provider_models(self, name: str, query: dict):
         refresh = str(query.get('refresh', '') or '').lower() in (
             '1', 'true', 'yes', 'on')
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         try:
             result = runtime.provider_models(name, refresh=refresh)
         except ValueError as e:
@@ -537,7 +607,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         if not isinstance(provider, str) or not isinstance(model, str):
             self._send(400, {'error': 'provider and model are required'})
             return
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         try:
             target = runtime.select_model(provider, model)
         except ValueError as e:
@@ -547,8 +617,218 @@ class ChatHandler(BaseHTTPRequestHandler):
         payload.update(target)
         self._send(200, payload)
 
+    def _get_catalog(self, kind: str, segments: list[str]):
+        runtime = self._current_runtime
+        try:
+            if kind == 'roles':
+                if len(segments) == 1:
+                    self._send(200, {'roles': runtime.list_roles()})
+                    return
+                data = runtime.get_role(segments[1])
+                if data is None:
+                    self._send(404, {'error': 'not found'})
+                    return
+                self._send(200, {'role': data})
+                return
+            if kind == 'teams':
+                if len(segments) == 1:
+                    self._send(200, {'teams': runtime.list_teams()})
+                    return
+                data = runtime.get_team(segments[1])
+                if data is None:
+                    self._send(404, {'error': 'not found'})
+                    return
+                self._send(200, {'team': data})
+                return
+        except ValueError as e:
+            self._send(500, {'error': str(e)})
+            return
+        if len(segments) == 1:
+            self._send(200, {'skills': runtime.list_skills()})
+            return
+        data = runtime.get_skill(segments[1])
+        if data is None:
+            self._send(404, {'error': 'not found'})
+            return
+        self._send(200, {'skill': data})
+
+    def _post_catalog_validate(self, kind: str):
+        body = self._body()
+        if body is None:
+            return
+        name = body.get('name', '')
+        if not isinstance(name, str):
+            self._send(400, {'error': 'invalid "name"'})
+            return
+        values = {key: value for key, value in body.items() if key != 'name'}
+        runtime = self._current_runtime
+        try:
+            if kind == 'roles':
+                result = runtime.validate_role(name, values)
+            else:
+                result = runtime.validate_team(name, values)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, result)
+
+    def _post_catalog_item(self, kind: str):
+        if not self._require_write('serve.catalog_write'):
+            return
+        body = self._body()
+        if body is None:
+            return
+        name = body.get('name')
+        if not isinstance(name, str) or not name.strip():
+            self._send(400, {'error': 'missing "name"'})
+            return
+        values = {key: value for key, value in body.items() if key != 'name'}
+        runtime = self._current_runtime
+        try:
+            if kind == 'roles':
+                data = runtime.save_role(name, values)
+                self._send(201, {'role': data})
+            else:
+                data = runtime.save_team(name, values)
+                self._send(201, {'team': data})
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+
+    def _put_catalog_item(self, kind: str, name: str):
+        if not self._require_write('serve.catalog_write'):
+            return
+        body = self._body()
+        if body is None:
+            return
+        runtime = self._current_runtime
+        try:
+            if kind == 'roles':
+                data = runtime.save_role(name, body)
+                self._send(200, {'role': data})
+            else:
+                data = runtime.save_team(name, body)
+                self._send(200, {'team': data})
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+
+    def _delete_catalog_item(self, kind: str, name: str):
+        if not self._require_write('serve.catalog_write'):
+            return
+        runtime = self._current_runtime
+        try:
+            if kind == 'roles':
+                removed = runtime.delete_role(name)
+            else:
+                removed = runtime.delete_team(name)
+        except ValueError as e:
+            message = str(e)
+            code = 409 if 'not local' in message else 400
+            self._send(code, {'error': message})
+            return
+        if not removed:
+            self._send(404, {'error': 'not found'})
+            return
+        self._send(200, {'deleted': name})
+
+    def _post_catalog_run(self, kind: str, name: str):
+        body = self._body()
+        if body is None:
+            return
+        task = body.get('task')
+        if not isinstance(task, str) or not task.strip():
+            self._send(400, {'error': 'missing "task"'})
+            return
+        session = body.get('session')
+        if session is not None and not isinstance(session, str):
+            self._send(400, {'error': 'invalid "session"'})
+            return
+        origin = body.get('origin')
+        origin = str(origin) if isinstance(origin, str) and origin else 'api'
+        runtime = self._current_runtime
+        try:
+            if kind == 'roles':
+                mode = body.get('mode')
+                if mode is not None and not isinstance(mode, str):
+                    self._send(400, {'error': 'invalid "mode"'})
+                    return
+                handle = runtime.run_role(
+                    name, task, session=session or None, mode=mode or '')
+                key = 'role'
+            else:
+                handle = runtime.run_team(
+                    name, task, session=session or None)
+                key = 'team'
+        except LookupError as e:
+            self._send(404, {'error': str(e)})
+            return
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(202, {
+            'turn_id': handle.turn_id,
+            'status': 'running',
+            key: name,
+        })
+
+    def _get_plugins(self):
+        runtime = self._current_runtime
+        self._send(200, {'plugins': runtime.plugin_entries()})
+
+    def _post_plugin_toggle(self, name: str, enabled: bool):
+        if not self._require_write('serve.config_write'):
+            return
+        runtime = self._current_runtime
+        try:
+            result = runtime.set_plugin_enabled(name, enabled)
+        except LookupError as e:
+            self._send(404, {'error': str(e)})
+            return
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, {'plugin': result})
+
+    def _get_workspace(self):
+        runtime = self._current_runtime
+        self._send(200, {'workspace': runtime.describe_workspace()})
+
+    def _patch_workspace(self):
+        if not self._require_write(''):
+            return
+        body = self._body()
+        if body is None:
+            return
+        runtime = self._current_runtime
+        try:
+            workspace = runtime.update_workspace(body)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, {'workspace': workspace})
+
+    def _get_config(self):
+        runtime = self._current_runtime
+        self._send(200, {'items': runtime.config_listing()})
+
+    def _patch_config(self, key: str):
+        if not self._require_write('serve.config_write'):
+            return
+        body = self._body()
+        if body is None:
+            return
+        if 'value' not in body:
+            self._send(400, {'error': 'missing "value"'})
+            return
+        runtime = self._current_runtime
+        try:
+            item = runtime.set_config(key, body.get('value'))
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, item)
+
     def _post_cancel(self):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         cancelled = 0
         for engine in runtime.engines():
             try:
@@ -569,7 +849,7 @@ class ChatHandler(BaseHTTPRequestHandler):
             self._send(200, {'status': 'idle'})
 
     def _get_turn(self, turn_id: str):
-        handle = self.server.runtime.handle(turn_id)
+        handle = self._current_runtime.handle(turn_id)
         if handle is None:
             self._send(404, {'error': 'not found'})
             return
@@ -584,7 +864,7 @@ class ChatHandler(BaseHTTPRequestHandler):
         self._send(200, payload)
 
     def _get_turn_events(self, turn_id: str, query: dict):
-        runtime = self.server.runtime
+        runtime = self._current_runtime
         handle = runtime.handle(turn_id)
         if handle is None:
             self._send(404, {'error': 'not found'})
@@ -633,9 +913,9 @@ class ChatHandler(BaseHTTPRequestHandler):
             return
 
     def do_POST(self):
-        path, _query = self._parts()
-        if path not in OPEN_PATHS and not self._require_auth():
+        if not self._enter():
             return
+        path, _query = self._parts()
         if path == '/chat':
             self._post_chat()
             return
@@ -679,12 +959,30 @@ class ChatHandler(BaseHTTPRequestHandler):
                 and segments[2] == 'execute'):
             self._post_tool_execute(segments[1])
             return
+        if segments in (['roles', 'validate'], ['teams', 'validate']):
+            self._post_catalog_validate(segments[0])
+            return
+        if segments == ['roles']:
+            self._post_catalog_item('roles')
+            return
+        if segments == ['teams']:
+            self._post_catalog_item('teams')
+            return
+        if (len(segments) == 3 and segments[0] in ('roles', 'teams')
+                and segments[2] == 'run'):
+            self._post_catalog_run(segments[0], segments[1])
+            return
+        if (len(segments) == 3 and segments[0] == 'plugins'
+                and segments[2] in ('enable', 'disable')):
+            self._post_plugin_toggle(
+                segments[1], segments[2] == 'enable')
+            return
         self._send(404, {'error': 'not found'})
 
     def do_DELETE(self):
-        path, _query = self._parts()
-        if path not in OPEN_PATHS and not self._require_auth():
+        if not self._enter():
             return
+        path, _query = self._parts()
         segments = [part for part in path.split('/') if part]
         if len(segments) == 2 and segments[0] == 'sessions':
             self._delete_session(segments[1])
@@ -692,22 +990,44 @@ class ChatHandler(BaseHTTPRequestHandler):
         if len(segments) == 2 and segments[0] == 'providers':
             self._delete_provider(segments[1])
             return
+        if len(segments) == 2 and segments[0] in ('roles', 'teams'):
+            self._delete_catalog_item(segments[0], segments[1])
+            return
+        self._send(404, {'error': 'not found'})
+
+    def do_PUT(self):
+        if not self._enter():
+            return
+        path, _query = self._parts()
+        segments = [part for part in path.split('/') if part]
+        if len(segments) == 2 and segments[0] in ('roles', 'teams'):
+            self._put_catalog_item(segments[0], segments[1])
+            return
         self._send(404, {'error': 'not found'})
 
     def do_PATCH(self):
-        path, _query = self._parts()
-        if path not in OPEN_PATHS and not self._require_auth():
+        if not self._enter():
             return
+        path, _query = self._parts()
         segments = [part for part in path.split('/') if part]
         if len(segments) == 2 and segments[0] == 'sessions':
             self._patch_session(segments[1])
             return
+        if segments == ['workspace']:
+            self._patch_workspace()
+            return
+        if len(segments) == 2 and segments[0] == 'config':
+            self._patch_config(segments[1])
+            return
+        if len(segments) == 2 and segments[0] in ('roles', 'teams'):
+            self._put_catalog_item(segments[0], segments[1])
+            return
         self._send(404, {'error': 'not found'})
 
     def do_GET(self):
-        path, query = self._parts()
-        if path not in OPEN_PATHS and not self._require_auth():
+        if not self._enter():
             return
+        path, query = self._parts()
         server = self.server
         if path == '/health':
             self._send(200, {'status': 'ok'})
@@ -720,6 +1040,14 @@ class ChatHandler(BaseHTTPRequestHandler):
                 self._get_sessions(segments, query)
             elif segments and segments[0] == 'runs':
                 self._get_runs(segments)
+            elif segments and segments[0] in ('roles', 'teams', 'skills'):
+                self._get_catalog(segments[0], segments)
+            elif segments == ['plugins']:
+                self._get_plugins()
+            elif segments == ['workspace']:
+                self._get_workspace()
+            elif segments == ['config']:
+                self._get_config()
             elif segments == ['tools']:
                 self._get_tools(query)
             elif segments == ['providers']:

@@ -188,6 +188,43 @@ Lists a provider's advertised models: `200 {"provider", "models": [...], "error"
 
 Sets the workspace default model: `{"provider", "model"}` returns `200 {"status": "selected", "provider", "model", "base_url", "mode"}`. The model is recorded as approved and live engines are reinitialized. Unknown providers and missing fields return `400`.
 
+## Roles, teams, and skills
+
+Catalog endpoints return structured definitions:
+
+| Route | Description |
+|---|---|
+| `GET /roles` | `{"roles": [{name, description, model, skills, tags, callable, origin}]}` |
+| `GET /roles/{name}` | Full role definition with `system_prompt`, `instructions`, permission maps, `ask_policy`, and `origin`; `404` if missing |
+| `POST /roles` | Create or override a role (write mode and `serve.catalog_write=true` required): body fields plus `name`; `201 {"role": ...}`; `400` for validation errors |
+| `PUT /roles/{name}` | Update or override a role (same gate); `200 {"role": ...}` |
+| `DELETE /roles/{name}` | Remove a local role; `404` if missing, `409` when the role is non-local (override it instead) |
+| `POST /roles/validate` | Validate `{name, ...fields}` without saving: `{"name", "valid", "errors"}` |
+| `GET /teams`, `GET /teams/{name}`, `POST /teams`, `PUT /teams/{name}`, `DELETE /teams/{name}`, `POST /teams/validate` | Same shape for team definitions with a structured `team` key and stage or member lists |
+| `POST /roles/{name}/run`, `POST /teams/{name}/run` | Start a role or team run as a turn: `{task, session?, mode?, origin?}` returns `202 {"turn_id", "status": "running", "role"\|"team": name}`; unknown names return `404` |
+| `GET /skills`, `GET /skills/{name}` | List skill metadata or read one skill including `content` and `origin` |
+
+Catalog writes require `mode=write` and `serve.catalog_write=true`. Otherwise the response is `403`.
+
+## Plugins, workspace, and config
+
+| Route | Description |
+|---|---|
+| `GET /plugins` | Lists discovered plugins with `name`, `version`, `description`, `origin` (`bundled`, `global`, `extra`, `local`), `status`, `error`, `depends`, and `provides` |
+| `POST /plugins/{name}/enable`, `POST /plugins/{name}/disable` | Toggle a plugin in the workspace `plugins` list and reload discovery (write mode and `serve.config_write=true` required); returns `200 {"plugin": {name, status, error, enabled}}` |
+| `GET /workspace` | Returns the active workspace profile: `id`, `root`, `global_dir`, `plugin_roots`, `plugins`, `mode`, `model`, `catalog_write`, `config_write` |
+| `PATCH /workspace` | Updates profile-level fields (`mode`, `model`, `plugins`, `plugin_roots`, `catalog_write`, `config_write`) in write mode and persists to the local config; unknown or invalid fields return `400` |
+| `GET /config` | Lists every config key with masked secret values, plus `origin`, `description`, `owner`, and `default` |
+| `PATCH /config/{key}` | Sets one config key: `{"value": ...}`. Requires write mode and `serve.config_write=true`; unknown keys return `400`, and `api_key` or `token` values are returned masked |
+
+`plugin_roots` adds plugin directories searched after the bundled and global plugin folders and before the workspace's `.polyglav/plugins`. A plugin loaded from one of those directories reports `origin: "extra"`.
+
+## Multi-workspace serving
+
+`polyglav serve --workspace id=path` (repeatable) or `serve.workspaces` in config maps workspace ids to `{path, global_dir?, plugin_roots?, token?}`. Requests select a workspace with the `X-Polyglav-Workspace` header; without it the default workspace (the first configured) is used. Each workspace has its own `.polyglav`, sessions, plugin manager, and `global_dir` for credentials, models, roles, teams, and skills.
+
+The server token authenticates every workspace. A workspace's own `token` authenticates only that workspace; requests without a matching token return `401`, and an unknown workspace header returns `404`. `/health` and `/version` remain open.
+
 Credentials and model approvals are scoped to the workspace's `global_dir` (`Config.global_dir`), so two workspaces with different profile roots do not share keys.
 
 ## GET /health
