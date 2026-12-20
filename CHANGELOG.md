@@ -2,6 +2,7 @@
 
 ## v0.60.0
 
+- Added tool stats duration - at `verbosity.tools=all` and `verbosity.stats=all`, activity lines include each tool's duration and result token estimate, for example `(1s, 4,965 tokens)`, while `footer` keeps stats on Worked and Done. Docs (`config.md`, `tools.md`)
 - Fixed thought marker visibility - thinking stages show `✓ Thought <duration>` when reasoning is visible for the agent or `verbosity.tools=all`, hide it only when reasoning is hidden and tool lines are off, and keep counting each thought in the step summary. Headless UI honors `show_thought_duration`. Docs (`config.md`, `commands.md`, `tools.md`)
 
 ## v0.59.0 - 2026-12-16

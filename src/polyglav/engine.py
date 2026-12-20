@@ -1473,8 +1473,9 @@ class Engine:
             before_subs = len(self.current_session.sub_sessions)
             self._last_sub_session = ''
             self._last_sub_engine = None
+            self._last_tool_duration = None
             try:
-                output = self._run_tool(name, args)
+                output = self._run_tool(name, args, started=tool_start)
             except KeyboardInterrupt:
                 turns.finish_tool(part, '[interrupted]', is_error=False)
                 self.session_auto_save()
@@ -1486,14 +1487,16 @@ class Engine:
             if new_subs:
                 part['sub_sessions'] = list(dict.fromkeys(new_subs))
             result_tokens = self._result_tokens(output)
+            duration = self._last_tool_duration
+            if duration is None:
+                duration = round(time.monotonic() - tool_start, 1)
             tool_end = getattr(self.ui, 'tool_end', None)
             if callable(tool_end):
                 tool_end(name, category, result_tokens,
-                         not output.startswith('Error'))
+                         not output.startswith('Error'), duration=duration)
             refs = self._tool_registry.refs_for(name, args, output)
             if refs:
                 part['refs'] = refs
-            duration = round(time.monotonic() - tool_start, 1)
             if (self._tool_registry.echo_for(name) and output
                     and not self._tool_registry.is_note_result(name, output)
                     and not output.startswith(('[cancelled]', 'Error'))):
@@ -1610,8 +1613,12 @@ class Engine:
                    and policy.allowed(n, registry.permission_for(n))}
         return registry.schema_filtered(allowed)
 
-    def _run_tool(self, name: str, args: dict, echo: bool = True) -> str:
+    def _run_tool(self, name: str, args: dict, echo: bool = True,
+                  started: float | None = None) -> str:
         registry = self._tool_registry
+        if started is None:
+            started = time.monotonic()
+        self._last_tool_duration = None
         policy = self._tool_policy
         denied = getattr(self, '_turn_deny_tools', set())
         if '*' in denied or registry.canonical_name(name) in denied:
@@ -1658,8 +1665,11 @@ class Engine:
             self._log_permission(name, action, 'granted', path)
         status = self._prepare_tool_status(name, args)
         result = registry.execute(name, args, config=self.config, echo=echo)
+        duration = round(time.monotonic() - started, 1)
+        self._last_tool_duration = duration
         self._show_tool_status(
-            name, args, self._result_tokens(result), status=status)
+            name, args, self._result_tokens(result), status=status,
+            duration=duration)
         if result.startswith('Error'):
             self.ui.tool_error(result)
         elif registry.is_note_result(name, result):
@@ -1699,13 +1709,19 @@ class Engine:
             name, arguments, glyphs=glyph_map(self.config))
         return level, name, value, body, activity
 
-    def _emit_tool_status(self, status, tokens: int = 0) -> None:
+    def _emit_tool_status(self, status, tokens: int = 0,
+                          duration: float = 0.0) -> None:
         if status is None:
             return
         level, name, value, body, activity = status
-        tokens = (tokens if verbosity_level(self.config, 'stats') == 'all'
-                  else 0)
-        suffix = f' ({int(tokens):,} tokens)' if tokens else ''
+        show_stats = (level == 'all'
+                      and verbosity_level(self.config, 'stats') == 'all')
+        suffix = ''
+        if show_stats:
+            parts = [format_duration(duration)]
+            if tokens:
+                parts.append(f'{int(tokens):,} tokens')
+            suffix = f' ({", ".join(parts)})'
         if activity is not None:
             glyph, verb, label, _params = activity
             self.ui.activity(glyph, verb, f'{label}{suffix}', body)
@@ -1713,10 +1729,11 @@ class Engine:
             self.ui.tool_status(name, f'{value}{suffix}', body)
 
     def _show_tool_status(self, name, arguments, tokens: int = 0,
-                          status=None):
+                          status=None, duration: float = 0.0):
         self._emit_tool_status(
             status if status is not None
-            else self._prepare_tool_status(name, arguments), tokens)
+            else self._prepare_tool_status(name, arguments), tokens,
+            duration=duration)
 
     def _activity_call(self, label: str, fn):
         begin = getattr(self.ui, 'request_begin', None)

@@ -302,8 +302,9 @@ class TestThinkingSpinner(unittest.TestCase):
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             Engine._show_tool_status(
-                self.chat, 'catalog', {'action': 'list'}, tokens=1234)
-        self.assertIn('1,234 tokens', out.getvalue())
+                self.chat, 'catalog', {'action': 'list'},
+                tokens=1234, duration=1.2)
+        self.assertIn('(1s, 1,234 tokens)', out.getvalue())
 
     def test_status_off_hides_live_numbers(self):
         from polyglav.ui import StatusMetrics

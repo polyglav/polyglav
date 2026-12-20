@@ -126,7 +126,7 @@ A thinking stage ends with `✓ Thought <duration>` when the reasoning scope is 
 
 `verbosity.tools` controls per-call lines. `off` keeps the compact step summary and hides individual call lines, so tool occurrences still show as `~ 1 command, 1 edit, 1 read`. `all` prints one glyph line per call, such as `← Read engine.py`, without parameters or result contents. Tool output is never printed live. `/print` reprints a tool part, and `/history` lists the parts. `/diff` prints changed files in git diff style. The summary always prints, and each Call, Delegate, question, or tool error breaks it into a new segment. The footer uses parentheses, for example `✓ Done (24m 44s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, what each level hides, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.
 
-`verbosity.stats` controls every duration and token number. `off` hides them all, `footer` shows them on `✓ Worked` and the `✓ Done` footer and keeps the live elapsed time, and `all` also adds them to `~` step summaries, reports model speed on the footer, and appends the per-tool token estimate at `verbosity.tools=all`.
+`verbosity.stats` controls every duration and token number. `off` hides them all, `footer` shows them on `✓ Worked` and the `✓ Done` footer and keeps the live elapsed time, and `all` also adds them to `~` step summaries, reports model speed on the footer, and appends the per-tool duration and result token estimate at `verbosity.tools=all`.
 
 ### `modes`
 

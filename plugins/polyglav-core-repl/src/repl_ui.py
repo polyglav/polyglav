@@ -281,7 +281,8 @@ class ReplUI:
         self._turn_steps.add(category, name=name)
         self._start_spinner()
 
-    def tool_end(self, name, category='', tokens=0, ok=True):
+    def tool_end(self, name, category='', tokens=0, ok=True,
+                 duration=0.0):
         if is_separator(category):
             return
         try:
@@ -927,8 +928,9 @@ class SubRunUI:
     def tool_begin(self, name, category=''):
         self.parent.tool_begin(name, category)
 
-    def tool_end(self, name, category='', tokens=0, ok=True):
-        self.parent.tool_end(name, category, tokens, ok)
+    def tool_end(self, name, category='', tokens=0, ok=True,
+                 duration=0.0):
+        self.parent.tool_end(name, category, tokens, ok, duration=duration)
 
     def tool_status(self, name, value, body):
         self.parent.tool_status(name, str(value), body, prefix=self._prefix)

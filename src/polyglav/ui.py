@@ -580,7 +580,8 @@ class NullUI:
     def tool_begin(self, name, category=''):
         pass
 
-    def tool_end(self, name, category='', tokens=0, ok=True):
+    def tool_end(self, name, category='', tokens=0, ok=True,
+                 duration=0.0):
         pass
 
     def turn_begin(self):
@@ -742,7 +743,8 @@ class HeadlessUI:
     def tool_begin(self, name, category=''):
         pass
 
-    def tool_end(self, name, category='', tokens=0, ok=True):
+    def tool_end(self, name, category='', tokens=0, ok=True,
+                 duration=0.0):
         pass
 
     def turn_begin(self):

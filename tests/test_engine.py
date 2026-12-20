@@ -429,8 +429,61 @@ class TestEngine(unittest.TestCase):
         self.engine.config.set('verbosity.tools', 'all')
         self.engine.config.set('verbosity.stats', 'all')
         self.engine._show_tool_status(
-            'run_command', {'command': 'ls', 'cwd': '/workspace'}, tokens=1234)
-        self.assertEqual(ui.labels, ['$ Shell ls (1,234 tokens)'])
+            'run_command', {'command': 'ls', 'cwd': '/workspace'},
+            tokens=1234, duration=1.2)
+        self.assertEqual(ui.labels, ['$ Shell ls (1s, 1,234 tokens)'])
+
+    def test_show_tool_status_includes_duration_without_tokens(self):
+        ui = _CaptureUI()
+        self.engine._init_tooling()
+        self.engine._ui = ui
+        self.engine.config.set('verbosity.tools', 'all')
+        self.engine.config.set('verbosity.stats', 'all')
+        self.engine._show_tool_status(
+            'run_command', {'command': 'ls'}, duration=2.4)
+        self.assertEqual(ui.labels, ['$ Shell ls (2s)'])
+
+    def test_show_tool_status_stats_gated_by_footer_and_off(self):
+        ui = _CaptureUI()
+        self.engine._init_tooling()
+        self.engine._ui = ui
+        self.engine.config.set('verbosity.tools', 'all')
+        for level in ('off', 'footer'):
+            self.engine.config.set('verbosity.stats', level)
+            self.engine._show_tool_status(
+                'run_command', {'command': 'ls'},
+                tokens=1234, duration=1.2)
+        self.assertEqual(ui.labels, ['$ Shell ls', '$ Shell ls'])
+
+    def test_tool_end_receives_tool_duration(self):
+        class CaptureUI(NullUI):
+            def __init__(self):
+                self.calls = []
+
+            def confirm(self, name, label):
+                return True
+
+            def tool_end(self, name, category='', tokens=0, ok=True,
+                         duration=0.0):
+                self.calls.append((name, tokens, ok, duration))
+
+        ui = CaptureUI()
+        self.engine._ui = ui
+        path = Path(self.engine._tmp.name) / 'sample.txt'
+        path.write_text('hi')
+        self.engine.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [{
+                'id': 'c1', 'type': 'function',
+                'function': {'name': 'read_file',
+                             'arguments': json.dumps({'path': str(path)})},
+            }]}],
+            [{'type': 'token', 'content': 'Final answer'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        self.engine.chat('q')
+        self.assertEqual(len(ui.calls), 1)
+        self.assertEqual(ui.calls[0][0], 'read_file')
+        self.assertGreaterEqual(ui.calls[0][3], 0.0)
 
     def test_confirm_label_omits_params(self):
         ui = _CaptureUI()
