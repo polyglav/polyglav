@@ -6,7 +6,9 @@ from typing import Iterator, Protocol, runtime_checkable
 
 from .config import Config
 from .engine import Engine, TurnResult
+from .models import ModelRegistry
 from .plugins.manager import PluginManager
+from .providers.registry import ProviderRegistry
 from .runs import RunRegistry
 from .sessions.manager import SessionManager, session_id_from_name
 from .sessions.turns import new_turn_id
@@ -139,6 +141,8 @@ class Runtime:
             self._plugin_manager = getattr(engine, '_plugin_manager', None)
             self._runs = getattr(engine, 'runs', None) or RunRegistry()
             self._sessions = engine.sessions
+            self._providers = engine.providers
+            self._models = engine.models
         else:
             self.config = config or Config()
             self._plugin_manager = plugin_manager
@@ -147,6 +151,10 @@ class Runtime:
                 self._plugin_manager.load()
             self._runs = runs if runs is not None else RunRegistry()
             self._sessions = self._make_sessions()
+            global_dir = getattr(self.config, 'global_dir', None)
+            self._providers = ProviderRegistry(global_dir=global_dir)
+            self._models = ModelRegistry(global_dir=global_dir)
+        self._model_cache: dict[str, tuple[float, list[str], str]] = {}
         self._sink = sink
         self._decision_handler = None
         self._decision_timeout = 0.0
@@ -198,6 +206,14 @@ class Runtime:
     def plugin_manager(self):
         return self._plugin_manager
 
+    @property
+    def providers(self) -> ProviderRegistry:
+        return self._providers
+
+    @property
+    def models(self) -> ModelRegistry:
+        return self._models
+
     def _max_sessions(self) -> int:
         try:
             return max(1, int(self.config.get('serve.max_sessions', 32) or 32))
@@ -217,6 +233,8 @@ class Runtime:
                         provider=self._provider, runs=self._runs,
                         approve_models=self._approve_models)
         engine.sessions = self._sessions
+        engine._providers = self._providers
+        engine._models = self._models
         if key:
             engine.load_or_create_session(key)
         if self._decision_handler is not None:
@@ -367,6 +385,264 @@ class Runtime:
         for engine in engines:
             engine.set_decision_handler(
                 self._decision_handler, timeout=self._decision_timeout)
+
+    def _live_engines(self) -> list[Engine]:
+        if self._fixed_engine is not None:
+            return [self._fixed_engine]
+        with self._pool_lock:
+            return list(self._engines.values())
+
+    @staticmethod
+    def _reinit_engine(engine: Engine) -> None:
+        if not getattr(engine, '_owns_provider', True):
+            return
+        try:
+            engine._reinit_provider()
+        except Exception:
+            pass
+
+    def update_config(self, key: str, value, *, persist: bool = True,
+                      reinit_provider: bool = False) -> None:
+        if persist:
+            self.config.set(key, value, 'local')
+        else:
+            self.config.apply(key, value)
+        for engine in self._live_engines():
+            engine.config.apply(key, value)
+            if reinit_provider:
+                self._reinit_engine(engine)
+
+    def _merged_provider_classes(self) -> dict:
+        from .providers import PROVIDERS
+        merged = dict(PROVIDERS)
+        if self._plugin_manager is not None:
+            try:
+                merged.update(self._plugin_manager.provider_classes())
+            except Exception:
+                pass
+        return merged
+
+    @staticmethod
+    def _mask_key(key: str) -> str:
+        text = str(key or '')
+        if not text:
+            return ''
+        if len(text) <= 8:
+            return '****'
+        return f'{text[:3]}...{text[-4:]}'
+
+    def current_target(self) -> dict:
+        ref = str(self.config.get('model') or '')
+        if '/' in ref:
+            provider, _, model = ref.partition('/')
+        else:
+            provider, model = '', ref
+        base = str(self.config.get('base_url') or '')
+        if provider and not base:
+            base = self._providers.base_url_for(provider, '')
+        return {
+            'provider': provider,
+            'model': model,
+            'base_url': base,
+            'mode': self.config.get('mode', 'read'),
+        }
+
+    def provider_entries(self) -> list[dict]:
+        entries = []
+        for entry in self._providers.all():
+            entries.append({
+                'provider': entry.provider,
+                'base_url': entry.base_url,
+                'api_key': self._mask_key(entry.api_key),
+                'has_key': bool(entry.api_key),
+                'added_at': entry.added_at,
+                'last_used': entry.last_used,
+            })
+        return entries
+
+    def _provider_base(self, provider: str, base_url: str = '') -> str:
+        if base_url:
+            return base_url
+        stored = self._providers.base_url_for(provider, '')
+        if stored:
+            return stored
+        merged = self._merged_provider_classes()
+        factory = merged.get(provider)
+        return str(getattr(factory, 'DEFAULT_BASE_URL', '') or '')
+
+    def connect_provider(self, provider: str, base_url: str = '',
+                         api_key: str | None = None,
+                         model: str = '') -> dict:
+        from .providers import detect_provider
+        name = str(provider or '').strip()
+        base = str(base_url or '').strip()
+        merged = self._merged_provider_classes()
+        if not name:
+            if base:
+                name = detect_provider(base, merged)
+            if not name:
+                raise ValueError('provider is required')
+        if name not in merged and not base:
+            raise ValueError(f'Unknown provider "{name}"')
+        existing = self._providers.find(name)
+        candidate_key = (existing.api_key if existing is not None else '')
+        if api_key is not None:
+            candidate_key = str(api_key).strip()
+        check_base = self._provider_base(name, base)
+        engine = self.default_engine()
+        ok, message, models = engine.check_connection(
+            base_url=check_base, api_key=candidate_key,
+            model=model or None, provider=name)
+        if not ok:
+            return {'provider': name, 'connected': False,
+                    'message': message, 'models': []}
+        self._providers.put(name, base_url=base, api_key=candidate_key)
+        if model:
+            self._models.put(name, str(model))
+            self.update_config('model', f'{name}/{model}',
+                               persist=True, reinit_provider=True)
+        else:
+            for instance in self._live_engines():
+                self._reinit_engine(instance)
+        return {'provider': name, 'connected': True,
+                'message': message, 'models': list(models or [])}
+
+    def remove_provider(self, provider: str) -> bool:
+        removed = self._providers.remove(str(provider or ''))
+        if removed:
+            for instance in self._live_engines():
+                self._reinit_engine(instance)
+        return removed
+
+    def check_provider(self, provider: str | None = None,
+                       base_url: str = '', api_key: str | None = None,
+                       model: str | None = None) -> dict:
+        engine = self.default_engine()
+        target = self.current_target()
+        name = str(provider or target['provider'] or '').strip()
+        if not name:
+            return {'provider': '', 'connected': False,
+                    'message': 'No provider configured', 'models': []}
+        check_base = self._provider_base(name, str(base_url or ''))
+        key = api_key if api_key is not None else None
+        ok, message, models = engine.check_connection(
+            base_url=check_base, api_key=key,
+            model=model if model is not None else '',
+            provider=name)
+        return {'provider': name, 'connected': bool(ok),
+                'message': message, 'models': list(models or [])}
+
+    def provider_models(self, provider: str, refresh: bool = False) -> dict:
+        name = str(provider or '').strip()
+        if not name:
+            raise ValueError('provider is required')
+        cached = self._model_cache.get(name)
+        now = time.monotonic()
+        if cached is not None and not refresh and now - cached[0] < 300:
+            return {'provider': name, 'models': list(cached[1]),
+                    'error': cached[2], 'cached': True}
+        engine = self.default_engine()
+        models, error = engine.list_models(
+            provider=name, base_url=self._provider_base(name),
+            api_key=self._providers.api_key_for(name), model='')
+        models = list(models or [])
+        error_text = str(error or '')
+        self._model_cache[name] = (now, models, error_text)
+        return {'provider': name, 'models': models, 'error': error_text,
+                'cached': False}
+
+    def select_model(self, provider: str, model: str) -> dict:
+        name = str(provider or '').strip()
+        target = str(model or '').strip()
+        if not name or not target:
+            raise ValueError('provider and model are required')
+        if name not in self._merged_provider_classes() and \
+                self._providers.find(name) is None:
+            raise ValueError(f'Unknown provider "{name}"')
+        self._models.put(name, target)
+        self.update_config('model', f'{name}/{target}',
+                           persist=True, reinit_provider=True)
+        return self.current_target()
+
+    def list_tools(self, session: str | None = None) -> list[dict]:
+        engine, lock, _key = self._get_engine(session)
+        with lock:
+            if (session and engine.current_session is not None
+                    and engine.current_session.session_name != session):
+                engine.load_or_create_session(session)
+            schemas = engine._init_tooling() or []
+            registry = getattr(engine, '_tool_registry', None)
+            out: list[dict] = []
+            if registry is not None:
+                for schema in schemas:
+                    fn = schema.get('function') or {}
+                    name = fn.get('name', '')
+                    info = registry.info(name) or {}
+                    out.append({
+                        'name': name,
+                        'description': fn.get('description', ''),
+                        'category': info.get('category', ''),
+                        'permission': info.get('permission', ''),
+                        'loop': registry.loop_for(name),
+                        'aliases': registry.aliases_for(name),
+                        'parameters': fn.get('parameters') or {},
+                    })
+            out.sort(key=lambda item: item['name'])
+            return out
+
+    def execute_tool(self, name: str, arguments: dict | None = None,
+                     session: str | None = None) -> dict:
+        engine, lock, key = self._get_engine(session)
+        tool_name = str(name or '').strip()
+        if arguments is not None and not isinstance(arguments, dict):
+            raise ValueError('arguments must be an object')
+        args = dict(arguments or {})
+        with lock:
+            if (session and engine.current_session is not None
+                    and engine.current_session.session_name != session):
+                engine.load_or_create_session(session)
+            engine._init_tooling()
+            registry = getattr(engine, '_tool_registry', None)
+            if registry is None or not getattr(engine, '_tool_policy', None):
+                return {'error': 'Tool calling is disabled'}
+            if not registry.is_registered(tool_name):
+                return {'error': f'Unknown tool "{tool_name}"'}
+            is_loop = bool(registry.loop_for(tool_name))
+            if not is_loop:
+                return engine.execute_tool(tool_name, args)
+        tid = new_turn_id()
+        try:
+            max_events = int(self.config.get('serve.event_buffer', 2000) or 0)
+        except (TypeError, ValueError):
+            max_events = 2000
+        handle = TurnHandle(self, tid, engine=engine, max_events=max_events)
+        with self._handles_lock:
+            self._handles[tid] = handle
+        with self._pool_lock:
+            self._busy[key] = self._busy.get(key, 0) + 1
+        thread = threading.Thread(
+            target=self._run_tool_turn,
+            args=(handle, tool_name, args, lock, key),
+            daemon=True, name=f'polyglav-tool-{tid}')
+        thread.start()
+        return {'status': 'running', 'turn_id': tid, 'loop': True}
+
+    def _run_tool_turn(self, handle: TurnHandle, name: str, args: dict,
+                       lock: threading.Lock, key: str) -> None:
+        engine = handle.engine
+        try:
+            with lock:
+                result = engine.chat_tool(
+                    name, args, turn_id=handle.turn_id)
+                if not result.turn_id:
+                    result.turn_id = handle.turn_id
+                handle._finish(result=result)
+        except BaseException as e:
+            handle._finish(error=e)
+        finally:
+            with self._pool_lock:
+                self._last_used[key] = time.monotonic()
+                self._busy[key] = max(0, self._busy.get(key, 0) - 1)
 
     def cancel(self, turn_id: str) -> bool:
         handle = self.handle(turn_id)

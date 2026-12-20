@@ -251,14 +251,16 @@ class Engine:
     def models(self):
         if getattr(self, '_models', None) is None:
             from .models import ModelRegistry
-            self._models = ModelRegistry()
+            self._models = ModelRegistry(
+                global_dir=getattr(self.config, 'global_dir', None))
         return self._models
 
     @property
     def providers(self):
         if getattr(self, '_providers', None) is None:
             from .providers.registry import ProviderRegistry
-            self._providers = ProviderRegistry()
+            self._providers = ProviderRegistry(
+                global_dir=getattr(self.config, 'global_dir', None))
         return self._providers
 
     @property
@@ -1149,24 +1151,30 @@ class Engine:
                 return answer or None
         return None
 
-    def chat_tool(self, name: str, arguments: dict) -> TurnResult:
+    def chat_tool(self, name: str, arguments: dict,
+                  turn_id: str = '') -> TurnResult:
         if getattr(self, '_provider_error', None):
             return TurnResult(status='error',
                               errors=[{'code': '', 'message': self._provider_error}],
-                              session=self.current_session.session_name)
+                              session=self.current_session.session_name,
+                              turn_id=str(turn_id or ''))
         if not self.config.get('tool_calling'):
             return TurnResult(status='error',
                               errors=[{'code': '', 'message': 'Tool calling is disabled'}],
-                              session=self.current_session.session_name)
+                              session=self.current_session.session_name,
+                              turn_id=str(turn_id or ''))
+        self._pending_turn_id = str(turn_id or '')
         self._init_tooling()
         if not self._tool_registry or not self._tool_policy:
             return TurnResult(status='error',
                               errors=[{'code': '', 'message': 'Tool calling is disabled'}],
-                              session=self.current_session.session_name)
+                              session=self.current_session.session_name,
+                              turn_id=str(turn_id or ''))
         if not self._tool_registry.is_registered(name):
             return TurnResult(status='error',
                               errors=[{'code': '', 'message': f'Unknown tool "{name}"'}],
-                              session=self.current_session.session_name)
+                              session=self.current_session.session_name,
+                              turn_id=str(turn_id or ''))
         return self._agent_loop(seed_tool=(name, arguments))
 
     def _agent_loop(self, seed_tool: tuple[str, dict] | None = None,
@@ -1852,11 +1860,14 @@ class Engine:
         if started is None:
             started = time.monotonic()
         self._last_tool_duration = None
+        self._last_tool_permission = ''
         policy = self._tool_policy
         denied = getattr(self, '_turn_deny_tools', set())
         if '*' in denied or registry.canonical_name(name) in denied:
+            self._last_tool_permission = 'denied'
             return f'Error: tool "{name}" is disabled for this turn'
         if not registry.is_registered(name):
+            self._last_tool_permission = 'unknown'
             available = ', '.join(registry.primary_names())
             result = f'Error: unknown tool "{name}"'
             if available:
@@ -1870,10 +1881,12 @@ class Engine:
         grant = policy.grant_for(name, permission_key)
         action = policy.action(name, permission_key, path, args)
         if action == 'deny':
+            self._last_tool_permission = 'denied'
             self._log_permission(name, action, 'denied', path)
             return f'Error: tool "{name}" is disabled by tool policy'
         if action == 'ask' and registry.confirm_for(name):
             if getattr(self, '_sub_run', False):
+                self._last_tool_permission = 'denied'
                 self._log_permission(name, action, 'declined', path)
                 self._denied_streak = getattr(self, '_denied_streak', 0) + 1
                 return (f'Error: permission denied - "{name}" needs category '
@@ -1887,14 +1900,17 @@ class Engine:
                 self._log_permission(name, action, 'declined', path)
                 raise
             self._log_permission(name, action, 'granted' if granted else 'declined', path)
+            self._last_tool_permission = 'confirmed' if granted else 'declined'
             if not granted:
                 return f'[cancelled] User declined the {name} call'
         elif grant is not None:
+            self._last_tool_permission = 'granted'
             policy.consume(name, permission_key)
             self._log_permission(name, 'grant', 'granted', path,
                                  scope=grant.get('scope'),
                                  granted_by=grant.get('origin'))
         else:
+            self._last_tool_permission = 'allowed'
             self._log_permission(name, action, 'granted', path)
         status = self._prepare_tool_status(name, args)
         result = registry.execute(name, args, config=self.config, echo=echo)
@@ -1909,6 +1925,44 @@ class Engine:
             self.ui.tool_note(result)
         self._denied_streak = 0
         return result
+
+    def execute_tool(self, name: str, arguments: dict | None = None) -> dict:
+        self._init_tooling()
+        if not getattr(self, '_tool_registry', None) or not getattr(
+                self, '_tool_policy', None):
+            return {'output': 'Error: Tool calling is disabled',
+                    'is_error': True, 'permission': 'denied'}
+        registry = self._tool_registry
+        tool_name = str(name or '')
+        if not registry.is_registered(tool_name):
+            return {'output': f'Error: unknown tool "{tool_name}"',
+                    'is_error': True, 'permission': 'unknown'}
+        args = dict(arguments or {}) if isinstance(arguments, dict) else {}
+        category = registry.category(tool_name)
+        path_arg = registry.path_arg_for(tool_name)
+        path = args.get(path_arg) if path_arg else ''
+        part_index = 0
+        if self._has_observers():
+            self._emit(make_event(
+                'tool.start', turn=0, round=0, part=part_index,
+                name=tool_name, category=category, arguments=args,
+                path=path or '', turn_id=''))
+        start = time.monotonic()
+        output = self._run_tool(tool_name, args, echo=False, started=start)
+        duration = round(time.monotonic() - start, 1)
+        is_error = str(output).startswith('Error')
+        if self._has_observers():
+            self._emit(make_event(
+                'tool.end', turn=0, round=0, part=part_index,
+                name=tool_name, category=category, arguments=args,
+                output=output, path=path or '',
+                result_tokens=self._result_tokens(output),
+                is_error=is_error, duration=duration, turn_id=''))
+        return {
+            'output': output,
+            'is_error': is_error,
+            'permission': str(getattr(self, '_last_tool_permission', '') or ''),
+        }
 
     def _log_permission(self, name: str, action: str, decision: str,
                         path: str | None = None, **extra):

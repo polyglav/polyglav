@@ -146,6 +146,50 @@ Prunes old session files: `{"older_than_days": N, "dry_run": false, "keep": "opt
 
 `GET /runs` lists runs with `{"runs": [...], "count": N}`. `GET /runs/{id}` returns `{"run": {...}, "children": [...], "rollup": {...}}`. Run dicts carry id, role, session, session id, parent, child ids, task, status, timestamps, usage, and duration. Unknown ids return `404`.
 
+## GET /tools
+
+Lists registered tools allowed by the current mode and tool policy: `{"tools": [{"name", "description", "category", "permission", "loop", "aliases", "parameters"}], "count": N}`. Pass `?session=<name>` to list with that session's mode. Registering external tools over HTTP is intentionally not provided. Use `POST /mcp` and the MCP server protocol for remote tool registration.
+
+## POST /tools/{name}/execute
+
+Executes one tool: `{"arguments": {...}, "session": "optional"}`. The request passes through the same `ToolPolicy` as a model call, and a confirmation routes through `permission.request` and `POST /decisions/{request_id}` when the broker is enabled.
+
+A direct tool returns `200 {"output", "is_error", "permission"}` where `permission` is `allowed`, `confirmed`, `granted`, `declined`, `denied`, or `unknown`. Loop tools (`call`, `delegate`) run as a persisted agent turn and return `202 {"status": "running", "loop": true, "turn_id": "<hex>"}`; follow it with `GET /turns/{turn_id}/events` or `GET /turns/{turn_id}`. Unknown tools return `404` and bad arguments return `400`.
+
+## GET /providers
+
+Lists configured provider connections and the active target:
+
+```json
+{"providers": [{"provider", "base_url", "api_key", "has_key", "added_at", "last_used"}],
+ "current": {"provider", "model", "base_url", "mode"},
+ "available": ["anthropic", "groq", "ollama", "openai-compatible", ...]}
+```
+
+API keys are masked to a prefix and suffix and never returned in full.
+
+## POST /providers
+
+Connects a provider: `{"provider", "base_url"?, "api_key"?, "model"?}`. A missing provider name is detected from `base_url` when possible, an unknown provider without a custom `base_url` returns `400`, and the connection is probed with `check_connection` before saving. Responses are `200 {"provider", "connected", "message", "models"}`; a failed probe returns `connected: false` and stores nothing. On success the entry is stored in the workspace's provider registry, and `model` also approves it and sets the workspace default model.
+
+## DELETE /providers/{name}
+
+Removes a stored provider connection: `200 {"deleted": "name"}`, or `404` when it is not stored.
+
+## POST /providers/{name}/check
+
+Probes a provider connection, optionally overriding `base_url`, `api_key`, or `model` in the body: `200 {"provider", "connected", "message", "models"}`.
+
+## GET /providers/{name}/models?refresh=1
+
+Lists a provider's advertised models: `200 {"provider", "models": [...], "error", "cached"}`. Results are cached for 300 seconds unless `refresh` is truthy, and model limits learned during the probe are cached in the model registry.
+
+## POST /models/select
+
+Sets the workspace default model: `{"provider", "model"}` returns `200 {"status": "selected", "provider", "model", "base_url", "mode"}`. The model is recorded as approved and live engines are reinitialized. Unknown providers and missing fields return `400`.
+
+Credentials and model approvals are scoped to the workspace's `global_dir` (`Config.global_dir`), so two workspaces with different profile roots do not share keys.
+
 ## GET /health
 
 Liveness check.

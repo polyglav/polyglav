@@ -324,3 +324,10 @@ class ToolRegistry:
 
     def primary_names(self) -> list[str]:
         return [n for n, t in self._tools.items() if 'alias_of' not in t]
+
+    def aliases_for(self, name: str) -> list[str]:
+        canon, tool = self._canonical(name)
+        if not tool:
+            return []
+        return [alias for alias, entry in self._tools.items()
+                if entry.get('alias_of') == canon]

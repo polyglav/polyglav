@@ -407,6 +407,146 @@ class ChatHandler(BaseHTTPRequestHandler):
             'rollup': runtime.runs.rollup(run_id),
         })
 
+    def _get_tools(self, query: dict):
+        runtime = self.server.runtime
+        session = query.get('session') or None
+        if session is not None and not isinstance(session, str):
+            self._send(400, {'error': 'invalid "session"'})
+            return
+        try:
+            tools = runtime.list_tools(session=session)
+        except Exception as e:
+            self._send(500, {'error': str(e)})
+            return
+        self._send(200, {'tools': tools, 'count': len(tools)})
+
+    def _post_tool_execute(self, name: str):
+        body = self._body()
+        if body is None:
+            return
+        runtime = self.server.runtime
+        arguments = body.get('arguments', {})
+        if arguments is None:
+            arguments = {}
+        if not isinstance(arguments, dict):
+            self._send(400, {'error': 'arguments must be an object'})
+            return
+        session = body.get('session')
+        if session is not None and not isinstance(session, str):
+            self._send(400, {'error': 'invalid "session"'})
+            return
+        try:
+            result = runtime.execute_tool(name, arguments, session=session or None)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        if isinstance(result, dict) and result.get('error'):
+            message = str(result['error'])
+            code = 404 if message.lower().startswith('unknown tool') else 400
+            self._send(code, {'error': message})
+            return
+        if isinstance(result, dict) and result.get('turn_id'):
+            payload = dict(result)
+            payload.setdefault('status', 'running')
+            self._send(202, payload)
+            return
+        self._send(200, result)
+
+    def _get_providers(self):
+        runtime = self.server.runtime
+        self._send(200, {
+            'providers': runtime.provider_entries(),
+            'current': runtime.current_target(),
+            'available': sorted(runtime._merged_provider_classes().keys()),
+        })
+
+    def _post_provider(self):
+        body = self._body()
+        if body is None:
+            return
+        provider = body.get('provider', '')
+        base_url = body.get('base_url', '')
+        model = body.get('model', '')
+        api_key = body.get('api_key')
+        if not isinstance(provider, str):
+            self._send(400, {'error': 'invalid "provider"'})
+            return
+        if not isinstance(base_url, str):
+            self._send(400, {'error': 'invalid "base_url"'})
+            return
+        if not isinstance(model, str):
+            self._send(400, {'error': 'invalid "model"'})
+            return
+        if api_key is not None and not isinstance(api_key, str):
+            self._send(400, {'error': 'invalid "api_key"'})
+            return
+        runtime = self.server.runtime
+        try:
+            result = runtime.connect_provider(
+                provider, base_url=base_url, api_key=api_key, model=model)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, result)
+
+    def _delete_provider(self, name: str):
+        runtime = self.server.runtime
+        if not runtime.remove_provider(name):
+            self._send(404, {'error': 'not found'})
+            return
+        self._send(200, {'deleted': name})
+
+    def _post_provider_check(self, name: str):
+        body = self._body()
+        if body is None:
+            return
+        base_url = body.get('base_url', '')
+        model = body.get('model')
+        api_key = body.get('api_key')
+        if not isinstance(base_url, str):
+            self._send(400, {'error': 'invalid "base_url"'})
+            return
+        if model is not None and not isinstance(model, str):
+            self._send(400, {'error': 'invalid "model"'})
+            return
+        if api_key is not None and not isinstance(api_key, str):
+            self._send(400, {'error': 'invalid "api_key"'})
+            return
+        runtime = self.server.runtime
+        result = runtime.check_provider(
+            name, base_url=base_url, api_key=api_key, model=model)
+        self._send(200, result)
+
+    def _get_provider_models(self, name: str, query: dict):
+        refresh = str(query.get('refresh', '') or '').lower() in (
+            '1', 'true', 'yes', 'on')
+        runtime = self.server.runtime
+        try:
+            result = runtime.provider_models(name, refresh=refresh)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, result)
+
+    def _post_model_select(self):
+        body = self._body()
+        if body is None:
+            return
+        provider = body.get('provider')
+        model = body.get('model')
+        if not isinstance(provider, str) or not isinstance(model, str):
+            self._send(400, {'error': 'provider and model are required'})
+            return
+        runtime = self.server.runtime
+        try:
+            target = runtime.select_model(provider, model)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        payload = {'status': 'selected'}
+        payload.update(target)
+        self._send(200, payload)
+
     def _post_cancel(self):
         runtime = self.server.runtime
         cancelled = 0
@@ -525,15 +665,19 @@ class ChatHandler(BaseHTTPRequestHandler):
         if segments == ['sessions', 'prune']:
             self._post_session_prune()
             return
-        self._send(404, {'error': 'not found'})
-
-    def do_PATCH(self):
-        path, _query = self._parts()
-        if path not in OPEN_PATHS and not self._require_auth():
+        if segments == ['providers']:
+            self._post_provider()
             return
-        segments = [part for part in path.split('/') if part]
-        if len(segments) == 2 and segments[0] == 'sessions':
-            self._patch_session(segments[1])
+        if segments == ['models', 'select']:
+            self._post_model_select()
+            return
+        if (len(segments) == 3 and segments[0] == 'providers'
+                and segments[2] == 'check'):
+            self._post_provider_check(segments[1])
+            return
+        if (len(segments) == 3 and segments[0] == 'tools'
+                and segments[2] == 'execute'):
+            self._post_tool_execute(segments[1])
             return
         self._send(404, {'error': 'not found'})
 
@@ -544,6 +688,19 @@ class ChatHandler(BaseHTTPRequestHandler):
         segments = [part for part in path.split('/') if part]
         if len(segments) == 2 and segments[0] == 'sessions':
             self._delete_session(segments[1])
+            return
+        if len(segments) == 2 and segments[0] == 'providers':
+            self._delete_provider(segments[1])
+            return
+        self._send(404, {'error': 'not found'})
+
+    def do_PATCH(self):
+        path, _query = self._parts()
+        if path not in OPEN_PATHS and not self._require_auth():
+            return
+        segments = [part for part in path.split('/') if part]
+        if len(segments) == 2 and segments[0] == 'sessions':
+            self._patch_session(segments[1])
             return
         self._send(404, {'error': 'not found'})
 
@@ -563,6 +720,13 @@ class ChatHandler(BaseHTTPRequestHandler):
                 self._get_sessions(segments, query)
             elif segments and segments[0] == 'runs':
                 self._get_runs(segments)
+            elif segments == ['tools']:
+                self._get_tools(query)
+            elif segments == ['providers']:
+                self._get_providers()
+            elif (len(segments) == 3 and segments[0] == 'providers'
+                  and segments[2] == 'models'):
+                self._get_provider_models(segments[1], query)
             elif len(segments) == 2 and segments[0] == 'turns':
                 self._get_turn(segments[1])
             elif (len(segments) == 3 and segments[0] == 'turns'

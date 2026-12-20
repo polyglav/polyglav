@@ -229,7 +229,8 @@ class Config:
 
     def __init__(self, path: str | None = None):
         global_home = self.GLOBAL_DIR if self.GLOBAL_DIR is not None else Path.home()
-        self.global_path = global_home / '.config' / 'polyglav' / 'config.json'
+        self.global_dir = Path(global_home)
+        self.global_path = self.global_dir / '.config' / 'polyglav' / 'config.json'
         if path:
             self.local_path = Path(path).resolve() / '.polyglav' / 'config.json'
         else:
@@ -286,6 +287,7 @@ class Config:
 
     def clone(self) -> 'Config':
         other = Config.__new__(Config)
+        other.global_dir = self.global_dir
         other.global_path = self.global_path
         other.local_path = self.local_path
         other.data = copy.deepcopy(self.data)

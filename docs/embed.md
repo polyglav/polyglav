@@ -136,6 +136,23 @@ seconds (auto-deny, empty answer) so a disconnected client cannot hang a worker.
 `DecisionBroker` in `polyglav-core-serve` implements this handler over HTTP
 decisions.
 
+## Tools, providers, models
+
+`Runtime.list_tools(session=None)` returns the tool schemas and metadata allowed
+by the policy for that session's mode. `Runtime.execute_tool(name, arguments=None,
+session=None)` runs a direct tool synchronously through the same policy and
+returns `{output, is_error, permission}`, or starts a loop tool as a persisted
+turn and returns `{status, turn_id, loop}`.
+
+`Runtime.providers` and `Runtime.models` are the workspace registries, rooted at
+`Config.global_dir`. `Runtime.provider_entries()` returns masked entries,
+`connect_provider(provider, base_url='', api_key=None, model='')` probes before
+storing, and `remove_provider`, `check_provider`, `provider_models(provider,
+refresh=False)`, `select_model(provider, model)`, `current_target()`, and
+`update_config(key, value, persist=True, reinit_provider=False)` cover the HTTP
+API. Injected providers (`Runtime.open(..., provider=...)`) are never
+reinitialized by these operations.
+
 ## UI sink protocol
 
 `polyglav.ui.UISink` is a `typing.Protocol` for the methods the loop calls as it
