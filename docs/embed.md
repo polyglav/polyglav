@@ -95,8 +95,20 @@ tool call not yet started is recorded as `[cancelled]`, and `round.end` /
 `turn.end` report `cancelled`. The REPL's paused-turn `continue_turn()` /
 `cancel_turn()` behavior is separate and unchanged.
 
-A `Runtime` serializes turns on one engine with an internal lock. Per-session
-concurrency arrives with the serve runtime pool.
+A `Runtime` owns one workspace: one plugin manager, one run registry, one
+session manager, and lazily created session engines. Each session behaves like
+its own engine (`runtime.chat(..., session='work')` and `session='other'` run
+concurrently), while turns on the same session serialize on a per-session lock.
+`serve.max_sessions` caps live engines (least recently used idle engines are
+evicted after their session is materialized), and `serve.session_idle_seconds`
+evicts idle engines on later access. `runtime.handles()` returns known turn
+handles, `runtime.engines()` the live engines, `runtime.default_engine()` the
+engine for the unnamed default session, and `runtime.plugin_manager` the shared
+plugin manager.
+
+`Runtime.open(..., provider=..., approve_models=True)` injects a provider for
+every engine and approves the configured model, which is useful for embedding
+and tests. `serve.event_buffer` bounds each turn's replay buffer in `TurnHandle`.
 
 ## UI sink protocol
 

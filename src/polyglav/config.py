@@ -284,6 +284,19 @@ class Config:
         self._applied = {}
         self._load()
 
+    def clone(self) -> 'Config':
+        other = Config.__new__(Config)
+        other.global_path = self.global_path
+        other.local_path = self.local_path
+        other.data = copy.deepcopy(self.data)
+        other._global_raw = copy.deepcopy(self._global_raw)
+        other._local_raw = copy.deepcopy(self._local_raw)
+        other._plugin_defaults = copy.deepcopy(self._plugin_defaults)
+        other.plugin_descriptions = dict(self.plugin_descriptions)
+        other.plugin_owners = dict(self.plugin_owners)
+        other._applied = copy.deepcopy(self._applied)
+        return other
+
     def get(self, key, default=None):
         return self.data.get(key, default)
 

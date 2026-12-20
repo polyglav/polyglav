@@ -96,6 +96,10 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `report.webhook_secret`     | `""`                   | Shared secret for the report connector. When set, the POST carries `X-Polyglav-Timestamp` and `X-Polyglav-Signature: sha256=<hmac>` over `<timestamp>.<body>`, so the receiver can authenticate the sender and reject a replay |
 | `search_results`            | `10`                   | Number of search results to fetch (owned by `polyglav-core-web`)        |
 | `serve.allow_unauthenticated` | `false`              | Allow `polyglav serve` to bind a non-loopback host without a token. Only for a container published on loopback. See [api.md](api.md#authentication) |
+| `serve.event_buffer`        | `2000`                 | Per-turn SSE replay buffer size in events |
+| `serve.max_sessions`        | `32`                   | Maximum live session engines per workspace runtime |
+| `serve.session_idle_seconds` | `1800`                | Seconds an idle session engine stays loaded before eviction (`0` disables) |
+| `serve.stream_heartbeat`    | `15`                   | Seconds between SSE heartbeat comments while a turn emits no events |
 | `serve.token`               | `""`                   | Bearer token required on every serve route except `/health` and `/version` (owned by `polyglav-core-serve`, also `POLYGLAV_TOKEN` and `--token`). A non-loopback bind without one refuses to start |
 | `show_version`              | `true`                 | Show the version in the REPL banner                                    |
 | `stream_retries`            | `2`                    | Extra attempts (after the first) when a provider stream ends before a completion event without content |

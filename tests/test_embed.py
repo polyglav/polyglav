@@ -11,8 +11,10 @@ from polyglav.embed import Runtime, TurnHandle
 from polyglav.ui import NullUI
 
 
-def make_runtime(extra: dict | None = None):
+def make_runtime(extra: dict | None = None, provider=None):
     temp_dir = tempfile.TemporaryDirectory()
+    if provider is None:
+        provider = MagicMock()
     Config.GLOBAL_DIR = Path(temp_dir.name) / 'global-home'
     data = {
         'tool_calling': True,
@@ -28,16 +30,16 @@ def make_runtime(extra: dict | None = None):
     with open(config_dir / 'config.json', 'w') as f:
         json.dump(data, f)
     config = Config(path=temp_dir.name)
-    runtime = Runtime.open(config=config, ui=NullUI(), approve_models=True)
-    runtime.engine.provider = MagicMock()
-    return runtime, temp_dir
+    runtime = Runtime.open(config=config, ui=NullUI(), approve_models=True,
+                           provider=provider)
+    return runtime, temp_dir, provider
 
 
 class TestEmbedRuntime(unittest.TestCase):
 
     def setUp(self):
-        self.runtime, self._tmp = make_runtime()
-        self.runtime.engine.provider.chat.return_value = [
+        self.runtime, self._tmp, self.provider = make_runtime()
+        self.provider.chat.return_value = [
             {'type': 'token', 'content': 'hi'},
             {'type': 'done', 'reason': 'stop',
              'usage': {'prompt_tokens': 3, 'completion_tokens': 1}},
@@ -95,7 +97,7 @@ class TestEmbedRuntime(unittest.TestCase):
 class TestTurnCancellation(unittest.TestCase):
 
     def setUp(self):
-        self.runtime, self._tmp = make_runtime()
+        self.runtime, self._tmp, self.provider = make_runtime()
         self.started = threading.Event()
 
     def tearDown(self):
@@ -109,7 +111,7 @@ class TestTurnCancellation(unittest.TestCase):
             yield {'type': 'token', 'content': 'b'}
 
     def test_cancel_between_tokens(self):
-        self.runtime.engine.provider.chat.side_effect = self._slow_stream
+        self.provider.chat.side_effect = self._slow_stream
         handle = self.runtime.chat('hello')
         self.assertTrue(self.started.wait(timeout=5))
         self.assertFalse(self.runtime.cancel('other-turn'))
@@ -121,11 +123,11 @@ class TestTurnCancellation(unittest.TestCase):
         self.assertEqual(ends[-1]['status'], 'cancelled')
         turn_end = [e for e in events if e['type'] == 'turn.end'][-1]
         self.assertEqual(turn_end['status'], 'cancelled')
-        turns = self.runtime.engine.current_session.turns
+        turns = self.runtime.default_engine().current_session.turns
         self.assertEqual(turns[-1]['status'], 'cancelled')
 
     def test_cancel_before_tool_execution(self):
-        engine = self.runtime.engine
+        engine = self.runtime.default_engine()
         engine._init_tooling()
         engine._turn_running = True
         engine._current_turn_id = 'turn-x'
@@ -157,8 +159,8 @@ class TestTurnCancellation(unittest.TestCase):
                 yield {'type': 'token', 'content': 'done'}
                 yield {'type': 'done', 'reason': 'stop'}
 
-        self.runtime.engine.provider.chat.side_effect = two_rounds
-        engine = self.runtime.engine
+        self.provider.chat.side_effect = two_rounds
+        engine = self.runtime.default_engine()
         original = engine._execute_tool_calls
 
         def cancel_after_tools(*args, **kwargs):
@@ -171,6 +173,105 @@ class TestTurnCancellation(unittest.TestCase):
         result = handle.wait(timeout=5)
         self.assertEqual(result.status, 'cancelled')
         self.assertEqual(len(calls), 1)
+
+
+class TestRuntimePool(unittest.TestCase):
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_sessions_use_distinct_engines_and_run_concurrently(self):
+        started = threading.Event()
+        gate = threading.Event()
+
+        def side(messages, tools=None):
+            text = messages[-1].get('content', '')
+            if text == 'slow':
+                started.set()
+                gate.wait(5)
+                yield {'type': 'token', 'content': 'slow-done'}
+            else:
+                yield {'type': 'token', 'content': 'fast-done'}
+            yield {'type': 'done', 'reason': 'stop'}
+
+        provider = MagicMock()
+        provider.chat.side_effect = side
+        self.runtime, self._tmp, _ = make_runtime(provider=provider)
+        slow = self.runtime.chat('slow', session='one')
+        self.assertTrue(started.wait(5))
+        fast = self.runtime.chat('fast', session='two')
+        fast_result = fast.wait(timeout=5)
+        self.assertEqual(fast_result.content, 'fast-done')
+        self.assertIsNot(slow.engine, fast.engine)
+        self.assertFalse(slow.closed)
+        gate.set()
+        slow_result = slow.wait(timeout=5)
+        self.assertEqual(slow_result.content, 'slow-done')
+        self.assertEqual(slow_result.session, 'one')
+        self.assertEqual(fast_result.session, 'two')
+        self.assertIn('one', self.runtime.sessions.list())
+        self.assertIn('two', self.runtime.sessions.list())
+
+    def test_same_session_serializes_turns(self):
+        order = []
+
+        started = threading.Event()
+
+        def side(messages, tools=None):
+            text = messages[-1].get('content', '')
+            order.append(f'start:{text}')
+            if text == 'first':
+                started.set()
+            time.sleep(0.05)
+            yield {'type': 'token', 'content': text}
+            order.append(f'end:{text}')
+            yield {'type': 'done', 'reason': 'stop'}
+
+        provider = MagicMock()
+        provider.chat.side_effect = side
+        self.runtime, self._tmp, _ = make_runtime(provider=provider)
+        first = self.runtime.chat('first', session='shared')
+        self.assertTrue(started.wait(5))
+        second = self.runtime.chat('second', session='shared')
+        self.assertEqual(first.wait(timeout=5).content, 'first')
+        self.assertEqual(second.wait(timeout=5).content, 'second')
+        self.assertEqual(order, ['start:first', 'end:first',
+                                 'start:second', 'end:second'])
+
+    def test_eviction_preserves_session_data(self):
+        provider = MagicMock()
+        provider.chat.return_value = [
+            {'type': 'token', 'content': 'hi'},
+            {'type': 'done', 'reason': 'stop'},
+        ]
+        self.runtime, self._tmp, _ = make_runtime(
+            {'serve.max_sessions': 1}, provider=provider)
+        self.runtime.run('one', session='alpha')
+        self.assertEqual(len(self.runtime.engines()), 1)
+        self.runtime.run('two', session='beta')
+        self.assertEqual(len(self.runtime.engines()), 1)
+        self.assertEqual([e.current_session.session_name
+                          for e in self.runtime.engines()], ['beta'])
+        self.runtime.run('three', session='alpha')
+        session = self.runtime.sessions.read('alpha')
+        self.assertIsNotNone(session)
+        self.assertEqual(len(session.turns), 2)
+
+    def test_idle_sweep_evicts_after_idle_seconds(self):
+        provider = MagicMock()
+        provider.chat.return_value = [
+            {'type': 'token', 'content': 'hi'},
+            {'type': 'done', 'reason': 'stop'},
+        ]
+        self.runtime, self._tmp, _ = make_runtime(
+            {'serve.session_idle_seconds': 0.01}, provider=provider)
+        self.runtime.run('one', session='alpha')
+        self.assertEqual(len(self.runtime.engines()), 1)
+        time.sleep(0.05)
+        self.runtime.run('two', session='beta')
+        self.assertEqual(len(self.runtime.engines()), 1)
+        self.assertEqual([e.current_session.session_name
+                          for e in self.runtime.engines()], ['beta'])
 
 
 if __name__ == '__main__':

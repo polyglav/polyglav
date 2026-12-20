@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Iterator, Protocol, runtime_checkable
 
 from .config import Config
 from .engine import Engine, TurnResult
+from .plugins.manager import PluginManager
+from .runs import RunRegistry
+from .sessions.manager import SessionManager
 from .sessions.turns import new_turn_id
 
 
@@ -27,9 +31,12 @@ def _emit_sink(sink, event: dict) -> None:
 
 
 class TurnHandle:
-    def __init__(self, runtime: 'Runtime', turn_id: str):
+    def __init__(self, runtime: 'Runtime', turn_id: str,
+                 engine: Engine | None = None, max_events: int = 0):
         self.runtime = runtime
         self.turn_id = turn_id
+        self.engine = engine
+        self.max_events = max(0, int(max_events or 0))
         self._sink = None
         self._cond = threading.Condition()
         self._events: list[dict] = []
@@ -40,6 +47,8 @@ class TurnHandle:
     def _push(self, event: dict) -> None:
         with self._cond:
             self._events.append(event)
+            if self.max_events and len(self._events) > self.max_events:
+                del self._events[:len(self._events) - self.max_events]
             self._cond.notify_all()
 
     def _finish(self, result: TurnResult | None = None,
@@ -72,24 +81,36 @@ class TurnHandle:
 
     def events(self, after_seq: int = 0,
                follow: bool = True) -> Iterator[dict]:
-        index = 0
-        with self._cond:
-            while (index < len(self._events)
-                   and int(self._events[index].get('seq') or 0) <= after_seq):
-                index += 1
+        last = int(after_seq or 0)
         while True:
             with self._cond:
-                while (index >= len(self._events)
-                       and not self._closed and follow):
+                def ready() -> bool:
+                    return any(int(e.get('seq') or 0) > last
+                               for e in self._events)
+                while follow and not self._closed and not ready():
                     self._cond.wait()
-                if index >= len(self._events):
+                pending = [e for e in self._events
+                           if int(e.get('seq') or 0) > last]
+                if not pending:
                     return
-                event = self._events[index]
-                index += 1
+                event = pending[0]
+                last = max(last, int(event.get('seq') or 0))
             yield event
 
     def __iter__(self) -> Iterator[dict]:
         return self.events()
+
+    def wait_events(self, after_seq: int = 0,
+                    timeout: float | None = None) -> tuple[list[dict], bool]:
+        with self._cond:
+            self._cond.wait_for(
+                lambda: self._closed or any(
+                    int(e.get('seq') or 0) > after_seq
+                    for e in self._events),
+                timeout)
+            events = [e for e in self._events
+                      if int(e.get('seq') or 0) > after_seq]
+            return events, self._closed
 
     def wait(self, timeout: float | None = None) -> TurnResult:
         with self._cond:
@@ -109,21 +130,34 @@ class Runtime:
                  engine: Engine | None = None, sink: EventSink | None = None,
                  plugin_manager=None, provider=None, runs=None,
                  approve_models: bool = False):
+        self._fixed_engine = engine
+        self._ui = ui
+        self._provider = provider
+        self._approve_models = approve_models
         if engine is not None:
-            self.engine = engine
             self.config = engine.config
+            self._plugin_manager = getattr(engine, '_plugin_manager', None)
+            self._runs = getattr(engine, 'runs', None) or RunRegistry()
+            self._sessions = engine.sessions
         else:
             self.config = config or Config()
-            self.engine = Engine(self.config, ui=ui,
-                                 plugin_manager=plugin_manager,
-                                 provider=provider, runs=runs,
-                                 approve_models=approve_models)
+            self._plugin_manager = plugin_manager
+            if self._plugin_manager is None:
+                self._plugin_manager = PluginManager(self.config)
+                self._plugin_manager.load()
+            self._runs = runs if runs is not None else RunRegistry()
+            self._sessions = self._make_sessions()
         self._sink = sink
-        self._turn_lock = threading.Lock()
+        self._pool_lock = threading.Lock()
+        self._engines: dict[str, Engine] = {}
+        self._locks: dict[str, threading.Lock] = {}
+        self._last_used: dict[str, float] = {}
+        self._busy: dict[str, int] = {}
         self._handles_lock = threading.Lock()
         self._handles: dict[str, TurnHandle] = {}
         self._closed = False
-        self.engine.add_observer(self._route)
+        if engine is not None:
+            engine.add_observer(self._route)
 
     @classmethod
     def open(cls, path: str | None = None, *, sink: EventSink | None = None,
@@ -136,6 +170,117 @@ class Runtime:
         return cls(cfg, ui=ui, engine=engine, sink=sink,
                    plugin_manager=plugin_manager, provider=provider, runs=runs,
                    approve_models=approve_models)
+
+    def _make_sessions(self) -> SessionManager:
+        sessions_dir = self.config.local_path.parent / 'sessions'
+        storage = self.config.get('session.storage', 'json')
+        store = None
+        if storage == 'sqlite':
+            factory = (self._plugin_manager.service('session_store')
+                       if self._plugin_manager is not None else None)
+            if factory is None:
+                storage = 'json'
+            else:
+                store = factory(sessions_dir)
+        return SessionManager(sessions_dir, storage=storage, store=store)
+
+    @property
+    def sessions(self) -> SessionManager:
+        return self._sessions
+
+    @property
+    def runs(self) -> RunRegistry:
+        return self._runs
+
+    @property
+    def plugin_manager(self):
+        return self._plugin_manager
+
+    def _max_sessions(self) -> int:
+        try:
+            return max(1, int(self.config.get('serve.max_sessions', 32) or 32))
+        except (TypeError, ValueError):
+            return 32
+
+    def _idle_seconds(self) -> float:
+        try:
+            return max(0.0, float(
+                self.config.get('serve.session_idle_seconds', 1800) or 1800))
+        except (TypeError, ValueError):
+            return 1800.0
+
+    def _create_engine(self, key: str) -> Engine:
+        cfg = self.config.clone()
+        engine = Engine(cfg, ui=self._ui, plugin_manager=self._plugin_manager,
+                        provider=self._provider, runs=self._runs,
+                        approve_models=self._approve_models)
+        engine.sessions = self._sessions
+        if key:
+            engine.load_or_create_session(key)
+        engine.add_observer(self._route)
+        return engine
+
+    def _evict(self, key: str) -> None:
+        engine = self._engines.pop(key, None)
+        self._locks.pop(key, None)
+        self._last_used.pop(key, None)
+        self._busy.pop(key, None)
+        if engine is not None:
+            try:
+                engine.sessions.materialize(engine.current_session)
+            except Exception:
+                pass
+
+    def _sweep_idle(self, now: float) -> None:
+        idle = self._idle_seconds()
+        if idle <= 0:
+            return
+        stale = [key for key, stamp in self._last_used.items()
+                 if self._busy.get(key, 0) == 0 and now - stamp > idle]
+        for key in stale:
+            self._evict(key)
+
+    def _get_engine(self, session: str | None):
+        key = '' if self._fixed_engine is not None else (session or '')
+        with self._pool_lock:
+            if self._fixed_engine is not None:
+                engine = self._fixed_engine
+                lock = self._locks.setdefault('', threading.Lock())
+                self._last_used[''] = time.monotonic()
+                return engine, lock, ''
+            now = time.monotonic()
+            self._sweep_idle(now)
+            engine = self._engines.get(key)
+            if engine is None:
+                cap = self._max_sessions()
+                while len(self._engines) >= cap:
+                    candidates = [k for k in self._engines
+                                  if self._busy.get(k, 0) == 0]
+                    if not candidates:
+                        break
+                    victim = min(candidates,
+                                 key=lambda k: self._last_used.get(k, 0.0))
+                    self._evict(victim)
+                engine = self._create_engine(key)
+                self._engines[key] = engine
+                self._locks.setdefault(key, threading.Lock())
+            self._last_used[key] = now
+            return engine, self._locks[key], key
+
+    def default_engine(self) -> Engine:
+        if self._fixed_engine is not None:
+            return self._fixed_engine
+        return self._get_engine(None)[0]
+
+    @property
+    def engine(self) -> Engine:
+        return self.default_engine()
+
+    def engines(self) -> list[Engine]:
+        if self._fixed_engine is not None:
+            return [self._fixed_engine]
+        with self._pool_lock:
+            return list(self._engines.values())
 
     def _route(self, event: dict) -> None:
         turn_id = str(event.get('turn_id') or '')
@@ -150,50 +295,74 @@ class Runtime:
         with self._handles_lock:
             return self._handles.get(str(turn_id or ''))
 
+    def handles(self) -> list[TurnHandle]:
+        with self._handles_lock:
+            return list(self._handles.values())
+
     def chat(self, prompt: str, session: str | None = None, *,
              sink: EventSink | None = None, origin: str = 'embed',
              turn_id: str | None = None) -> TurnHandle:
         tid = str(turn_id or new_turn_id())
-        handle = TurnHandle(self, tid)
+        engine, lock, key = self._get_engine(session)
+        try:
+            max_events = int(self.config.get('serve.event_buffer', 2000) or 0)
+        except (TypeError, ValueError):
+            max_events = 2000
+        handle = TurnHandle(self, tid, engine=engine, max_events=max_events)
         handle._sink = sink
         with self._handles_lock:
             self._handles[tid] = handle
+        with self._pool_lock:
+            self._busy[key] = self._busy.get(key, 0) + 1
         thread = threading.Thread(
-            target=self._run_turn, args=(handle, prompt, session, origin),
+            target=self._run_turn, args=(handle, prompt, session, origin, lock,
+                                         key),
             daemon=True, name=f'polyglav-turn-{tid}')
         thread.start()
         return handle
 
     def _run_turn(self, handle: TurnHandle, prompt: str, session: str | None,
-                  origin: str) -> None:
+                  origin: str, lock: threading.Lock, key: str) -> None:
+        engine = handle.engine
         try:
-            with self._turn_lock:
-                if session and (self.engine.current_session is None
-                                or self.engine.current_session.session_name
-                                != session):
-                    self.engine.load_or_create_session(session)
-                result = self.engine.chat(
+            with lock:
+                if self._fixed_engine is not None:
+                    if (session and engine.current_session is not None
+                            and engine.current_session.session_name != session):
+                        engine.load_or_create_session(session)
+                elif (session and engine.current_session is not None
+                      and engine.current_session.session_name != session):
+                    engine.load_or_create_session(session)
+                result = engine.chat(
                     prompt, origin=origin, turn_id=handle.turn_id)
                 if not result.turn_id:
                     result.turn_id = handle.turn_id
                 handle._finish(result=result)
         except BaseException as e:
             handle._finish(error=e)
+        finally:
+            with self._pool_lock:
+                self._last_used[key] = time.monotonic()
+                self._busy[key] = max(0, self._busy.get(key, 0) - 1)
 
     def run(self, prompt: str, session: str | None = None, *,
             origin: str = 'embed') -> TurnResult:
         return self.chat(prompt, session=session, origin=origin).wait()
 
     def cancel(self, turn_id: str) -> bool:
-        return self.engine.request_cancel(turn_id)
-
-    @property
-    def sessions(self):
-        return self.engine.sessions
+        handle = self.handle(turn_id)
+        if handle is None or handle.engine is None:
+            return False
+        return handle.engine.request_cancel(turn_id)
 
     def close(self) -> None:
         self._closed = True
-        try:
-            self.engine.sessions.materialize(self.engine.current_session)
-        except Exception:
-            pass
+        with self._pool_lock:
+            engines = list(self._engines.values())
+        if self._fixed_engine is not None:
+            engines = [self._fixed_engine]
+        for engine in engines:
+            try:
+                engine.sessions.materialize(engine.current_session)
+            except Exception:
+                pass

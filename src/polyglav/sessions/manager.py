@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -325,6 +326,7 @@ class SessionManager:
         self.sessions_dir = sessions_dir
         self.storage = str(storage or 'json').strip().lower()
         self.store = store
+        self._write_lock = threading.RLock()
         self.sessions_dir.mkdir(parents=True, exist_ok=True)
         private.chmod(self.sessions_dir, private.DIR_MODE)
         self.current: Session | None = None
@@ -506,25 +508,27 @@ class SessionManager:
             return
         if not getattr(s, '_dirty', True):
             return
-        if self.store is not None:
-            self.store.save(s)
-            s._dirty = False
-            return
-        if self.storage == 'jsonl':
-            self._save_jsonl(s)
-            return
-        path = self.sessions_dir / f'{s.session_name}.json'
-        tmp = path.with_suffix('.json.tmp')
-        try:
-            private.write_text(tmp, json.dumps(s.to_dict(), separators=(',', ':')))
-            tmp.replace(path)
-            s._dirty = False
-        except OSError as e:
+        with self._write_lock:
+            if self.store is not None:
+                self.store.save(s)
+                s._dirty = False
+                return
+            if self.storage == 'jsonl':
+                self._save_jsonl(s)
+                return
+            path = self.sessions_dir / f'{s.session_name}.json'
+            tmp = path.with_suffix('.json.tmp')
             try:
-                tmp.unlink()
-            except OSError:
-                pass
-            self._log_io('save', s.session_name, e)
+                private.write_text(
+                    tmp, json.dumps(s.to_dict(), separators=(',', ':')))
+                tmp.replace(path)
+                s._dirty = False
+            except OSError as e:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                self._log_io('save', s.session_name, e)
 
     def list(self) -> list[str]:
         if self.store is not None:

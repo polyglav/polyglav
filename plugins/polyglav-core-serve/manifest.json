@@ -17,6 +17,22 @@
       "serve.allow_unauthenticated": {
         "default": false,
         "description": "Allow a non-loopback bind without a token. Use only for a container published on loopback"
+      },
+      "serve.max_sessions": {
+        "default": 32,
+        "description": "Maximum live session engines per workspace runtime"
+      },
+      "serve.session_idle_seconds": {
+        "default": 1800,
+        "description": "Seconds an idle session engine stays loaded before eviction (0 disables)"
+      },
+      "serve.stream_heartbeat": {
+        "default": 15,
+        "description": "Seconds between SSE heartbeat comments while a turn emits no events"
+      },
+      "serve.event_buffer": {
+        "default": 2000,
+        "description": "Per-turn EventStream buffer size for replay"
       }
     }
   }
