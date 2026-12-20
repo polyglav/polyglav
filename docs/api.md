@@ -95,12 +95,56 @@ Cancels paused turns in the workspace and running turns when none are paused. Th
 
 ## GET /sessions
 
-Lists saved session names.
+Lists saved sessions. Response: `{"sessions": [names...], "items": [metadata...], "total": N}`. Each item carries `name`, `session_id`, `title`, `outcome`, `idle_at`, `created_at`, `updated_at`, `role`, `team`, `parent`, `turns`, and `sub_sessions`. Query parameters: `q` matches name, title, role, or team, `role` filters exactly, and `limit` and `offset` paginate.
 
 ```bash
 curl localhost:8787/sessions
-# {"sessions": ["ses_20260814_192251_ab12cd", "api"]}
+# {"sessions": ["ses_20260814_192251_ab12cd", "api"], "items": [...], "total": 2}
 ```
+
+## POST /sessions
+
+Creates an empty session: `{"name": "optional", "role": "optional"}` returns `201 {"session": meta}`. An existing name returns `409` and an invalid name returns `400`.
+
+## GET /sessions/{name}
+
+Returns `{"session": meta, "turns": [summaries]}` with each turn's index, `turn_id`, status, timestamps, model, provider, mode, usage, context tokens, finish reason, and part count. Unknown names return `404`.
+
+## GET /sessions/{name}/transcript
+
+Returns `{"session": meta, "turns": [...], "errors": [...], "permissions": [...]}` with full turn and part data. Tool parts with an output ref keep their summary as `output`.
+
+## PATCH /sessions/{name}
+
+Renames a session: `{"name": "new"}` returns `200 {"status": "renamed", "old": "...", "session": meta}`. The stored document name and id, parent `sub_sessions` lists, child `parent_id` links, `.tools.log` sidecar, and summary file follow the new name. Unknown names return `404`, a collision or a running session returns `409`, and an invalid name returns `400`.
+
+## DELETE /sessions/{name}
+
+Deletes a session and its sidecars: `200 {"deleted": "name"}`. Unknown names return `404` and a running session returns `409`.
+
+## GET /sessions/{name}/export?format=json|md
+
+Exports a session. `format=json` (default) returns the export document; `format=md` returns the rendered Markdown transcript with `Content-Type: text/markdown`. Unknown names return `404` and other formats return `400`.
+
+## POST /sessions/import
+
+Imports a session document: `{"document": {...}, "name": "optional", "force": false}` or a raw document as the body. Returns `201 {"session": meta}`. An existing target name without `force` returns `409` and an invalid document returns `400`.
+
+## GET /sessions/{name}/tree
+
+Returns `{"session": name, "tree": [nodes]}` with `depth` on each node, including sub-sessions. Unknown names return `404`.
+
+## GET /sessions/{name}/sub-sessions
+
+Lists the direct child sessions used for handoff inspection: `{"session": name, "sub_sessions": [meta...]}`.
+
+## POST /sessions/prune
+
+Prunes old session files: `{"older_than_days": N, "dry_run": false, "keep": "optional"}`. Returns `{"removed", "bytes", "sessions", "dry_run", "older_than_days"}`. `keep` defaults to the most recently used live session.
+
+## GET /runs and GET /runs/{id}
+
+`GET /runs` lists runs with `{"runs": [...], "count": N}`. `GET /runs/{id}` returns `{"run": {...}, "children": [...], "rollup": {...}}`. Run dicts carry id, role, session, session id, parent, child ids, task, status, timestamps, usage, and duration. Unknown ids return `404`.
 
 ## GET /health
 

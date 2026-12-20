@@ -109,6 +109,10 @@ plugin manager.
 `Runtime.open(..., provider=..., approve_models=True)` injects a provider for
 every engine and approves the configured model, which is useful for embedding
 and tests. `serve.event_buffer` bounds each turn's replay buffer in `TurnHandle`.
+`runtime.rename_session(old, new)` evicts or updates the live session engine and
+renames the stored document, references, and sidecars. `runtime.delete_session(name)`
+evicts the engine, deletes the files, and gives a fixed engine a fresh session
+when its current one is removed.
 
 ## Decision handler
 

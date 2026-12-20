@@ -502,6 +502,98 @@ class SessionManager:
         except OSError:
             pass
 
+    @staticmethod
+    def valid_session_name(name: str) -> bool:
+        text = str(name or '')
+        if not text or text != text.strip():
+            return False
+        if text in ('.', '..') or '/' in text or '\\' in text:
+            return False
+        if '\x00' in text or text.startswith('.'):
+            return False
+        return True
+
+    def rename(self, old_name: str, new_name: str) -> bool:
+        old = str(old_name or '').strip()
+        new = str(new_name or '').strip()
+        if not old or not new:
+            raise ValueError('session name is required')
+        if not self.valid_session_name(new):
+            raise ValueError(f'Invalid session name: {new}')
+        if old == new:
+            return self.read(old) is not None
+        session = self.read(old)
+        if session is None:
+            return False
+        if self.read(new) is not None or any(
+                (self.sessions_dir / f'{new}{suffix}').exists()
+                for suffix in ('.json', '.jsonl')):
+            raise ValueError(f'Session exists: {new}')
+        session.session_name = new
+        session.session_id = session_id_from_name(new)
+        with self._write_lock:
+            self._write_renamed(old, session)
+            for suffix in ('.tools.log',):
+                src = self.sessions_dir / f'{old}{suffix}'
+                if src.exists():
+                    src.replace(self.sessions_dir / f'{new}{suffix}')
+            old_summary = self.summary_path(old)
+            if old_summary.exists():
+                new_summary = self.summary_path(new)
+                private.mkdir(new_summary.parent)
+                old_summary.replace(new_summary)
+        if self.current is not None and self.current.session_name == old:
+            self.current.session_name = new
+            self.current.session_id = session.session_id
+        for name in self.list():
+            if name == new:
+                continue
+            other = self.read(name)
+            if other is None:
+                continue
+            changed = False
+            if old in (other.sub_sessions or []):
+                other.sub_sessions = [new if item == old else item
+                                      for item in other.sub_sessions]
+                changed = True
+            if other.parent_id == old:
+                other.parent_id = new
+                changed = True
+            if changed:
+                self.save(other)
+        return True
+
+    def _write_renamed(self, old: str, session: Session) -> None:
+        if self.store is not None:
+            self.store.save(session)
+            self.store.delete(old)
+            return
+        data = session.to_dict()
+        jsonl = self.sessions_dir / f'{old}.jsonl'
+        if jsonl.exists() or self.storage == 'jsonl':
+            meta = {k: v for k, v in data.items() if k != 'turns'}
+            lines = [json.dumps({'type': 'meta', 'meta': meta},
+                                separators=(',', ':')) + '\n']
+            for turn in data.get('turns') or []:
+                lines.append(json.dumps({'type': 'turn', 'turn': turn},
+                                        separators=(',', ':')) + '\n')
+            private.write_text(
+                self.sessions_dir / f'{session.session_name}.jsonl',
+                ''.join(lines))
+            try:
+                jsonl.unlink()
+            except OSError:
+                pass
+            return
+        private.write_text(
+            self.sessions_dir / f'{session.session_name}.json',
+            json.dumps(data, separators=(',', ':')))
+        old_path = self.sessions_dir / f'{old}.json'
+        try:
+            old_path.unlink()
+        except OSError:
+            pass
+
     def save(self, session: Session | None = None):
         s = session or self.current
         if s is None:

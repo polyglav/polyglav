@@ -8,7 +8,7 @@ from .config import Config
 from .engine import Engine, TurnResult
 from .plugins.manager import PluginManager
 from .runs import RunRegistry
-from .sessions.manager import SessionManager
+from .sessions.manager import SessionManager, session_id_from_name
 from .sessions.turns import new_turn_id
 
 
@@ -373,6 +373,49 @@ class Runtime:
         if handle is None or handle.engine is None:
             return False
         return handle.engine.request_cancel(turn_id)
+
+    def rename_session(self, old: str, new: str) -> bool:
+        old_name = str(old or '').strip()
+        fixed = None
+        with self._pool_lock:
+            if self._fixed_engine is not None:
+                cur = getattr(self._fixed_engine, 'current_session', None)
+                if cur is not None and cur.session_name == old_name:
+                    if self._busy.get('', 0) > 0:
+                        raise ValueError('session is running')
+                    fixed = self._fixed_engine
+            elif old_name in self._engines:
+                if self._busy.get(old_name, 0) > 0:
+                    raise ValueError('session is running')
+                self._evict(old_name)
+        changed = self._sessions.rename(old_name, new)
+        if changed and fixed is not None:
+            fixed.current_session.session_name = str(new).strip()
+            fixed.current_session.session_id = session_id_from_name(
+                str(new).strip())
+            fixed.current_session._dirty = True
+        return changed
+
+    def delete_session(self, name: str) -> bool:
+        key = str(name or '').strip()
+        with self._pool_lock:
+            if self._fixed_engine is not None:
+                if self._busy.get('', 0) > 0:
+                    raise ValueError('session is running')
+                cur = getattr(self._fixed_engine, 'current_session', None)
+                if cur is not None and cur.session_name == key:
+                    fresh = self._sessions.create(role=getattr(
+                        self._fixed_engine, 'role', ''))
+                    self._fixed_engine.current_session = fresh
+                    run = getattr(self._fixed_engine, 'current_run', None)
+                    if run is not None:
+                        run.session = fresh.session_name
+                        run.session_id = fresh.session_id
+            elif key in self._engines:
+                if self._busy.get(key, 0) > 0:
+                    raise ValueError('session is running')
+                self._evict(key)
+        return self._sessions.delete(key)
 
     def close(self) -> None:
         self._closed = True

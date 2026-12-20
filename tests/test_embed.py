@@ -93,6 +93,27 @@ class TestEmbedRuntime(unittest.TestCase):
     def test_cancel_requires_running_turn(self):
         self.assertFalse(self.runtime.cancel('missing'))
 
+    def test_rename_session_in_jsonl_storage(self):
+        runtime, tmp, provider = make_runtime({'session.storage': 'jsonl'})
+        try:
+            provider.chat.return_value = [
+                {'type': 'token', 'content': 'hi'},
+                {'type': 'done', 'reason': 'stop'},
+            ]
+            runtime.run('hello', session='alpha')
+            self.assertTrue(
+                (runtime.sessions.sessions_dir / 'alpha.jsonl').exists())
+            self.assertTrue(runtime.rename_session('alpha', 'beta'))
+            self.assertFalse(
+                (runtime.sessions.sessions_dir / 'alpha.jsonl').exists())
+            self.assertTrue(
+                (runtime.sessions.sessions_dir / 'beta.jsonl').exists())
+            renamed = runtime.sessions.read('beta')
+            self.assertEqual(renamed.session_name, 'beta')
+            self.assertEqual(len(renamed.turns), 1)
+        finally:
+            tmp.cleanup()
+
 
 class TestTurnCancellation(unittest.TestCase):
 
@@ -173,6 +194,44 @@ class TestTurnCancellation(unittest.TestCase):
         result = handle.wait(timeout=5)
         self.assertEqual(result.status, 'cancelled')
         self.assertEqual(len(calls), 1)
+
+
+    def test_rename_session_updates_references_and_sidecars(self):
+        sessions = self.runtime.sessions
+        parent = sessions.create(session_name='parent')
+        child = sessions.create(session_name='child')
+        child.parent_id = 'parent'
+        parent.sub_sessions = ['child']
+        sessions.save(parent)
+        sessions.save(child)
+        tools_log = sessions.sessions_dir / 'child.tools.log'
+        tools_log.write_text('log\n')
+        sessions.write_summary('child', 'summary')
+        self.assertTrue(sessions.rename('child', 'child2'))
+        self.assertIsNone(sessions.read('child'))
+        renamed = sessions.read('child2')
+        self.assertEqual(renamed.session_name, 'child2')
+        self.assertEqual(renamed.session_id, '')
+        parent_read = sessions.read('parent')
+        self.assertEqual(parent_read.sub_sessions, ['child2'])
+        self.assertTrue((sessions.sessions_dir / 'child2.tools.log').exists())
+        self.assertFalse(tools_log.exists())
+        self.assertTrue(sessions.summary_path('child2').exists())
+        self.assertFalse(sessions.summary_path('child').exists())
+        with self.assertRaises(ValueError):
+            sessions.rename('parent', 'child2')
+        with self.assertRaises(ValueError):
+            sessions.rename('parent', 'bad/name')
+        self.assertFalse(sessions.rename('missing', 'other'))
+
+    def test_runtime_rename_and_delete_session(self):
+        self.runtime.run('hello', session='alpha')
+        self.assertTrue(self.runtime.rename_session('alpha', 'beta'))
+        self.assertIsNone(self.runtime.sessions.read('alpha'))
+        self.assertIsNotNone(self.runtime.sessions.read('beta'))
+        self.assertTrue(self.runtime.delete_session('beta'))
+        self.assertIsNone(self.runtime.sessions.read('beta'))
+        self.assertFalse(self.runtime.delete_session('beta'))
 
 
 class TestRuntimePool(unittest.TestCase):

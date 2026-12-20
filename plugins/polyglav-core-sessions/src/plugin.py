@@ -23,6 +23,10 @@ turn_summary = _render.turn_summary
 export_document = _render.export_document
 
 
+def register_services(services):
+    services['session_export'] = _render
+
+
 def _live_session_for_run(chat, run_id):
     current = getattr(chat, 'current_run', None)
     if current is not None and current.id == run_id:

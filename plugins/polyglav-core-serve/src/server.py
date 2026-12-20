@@ -2,11 +2,18 @@ import hmac
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from polyglav.embed import Runtime
 
-from stream import sse_format, sse_heartbeat
+SRC = Path(__file__).resolve().parent
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from sessions_api import (list_sessions, session_detail, session_meta,  # noqa: E402
+                          session_transcript, session_tree, sub_sessions)
+from stream import sse_format, sse_heartbeat  # noqa: E402
 
 LOOPBACK_HOSTS = {'127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1'}
 OPEN_PATHS = {'/health', '/version'}
@@ -190,6 +197,216 @@ class ChatHandler(BaseHTTPRequestHandler):
         pending = broker.pending(turn_id) if broker is not None else []
         self._send(200, {'turn_id': turn_id, 'pending': pending})
 
+    def _post_session(self):
+        body = self._body()
+        if body is None:
+            return
+        runtime = self.server.runtime
+        name = body.get('name')
+        role = body.get('role', '')
+        if name is not None and not isinstance(name, str):
+            self._send(400, {'error': 'invalid "name"'})
+            return
+        if not isinstance(role, str):
+            self._send(400, {'error': 'invalid "role"'})
+            return
+        if name:
+            name = name.strip()
+            if not runtime.sessions.valid_session_name(name):
+                self._send(400, {'error': f'invalid session name: {name}'})
+                return
+            if runtime.sessions.read(name) is not None:
+                self._send(409, {'error': f'session exists: {name}'})
+                return
+        session = runtime.sessions.create(session_name=name or None,
+                                          role=role)
+        runtime.sessions.save(session)
+        self._send(201, {'session': session_meta(session)})
+
+    def _post_session_import(self):
+        body = self._body()
+        if body is None:
+            return
+        runtime = self.server.runtime
+        document = body.get('document')
+        if document is None and ('turns' in body or 'info' in body):
+            document = body
+        if not isinstance(document, dict):
+            self._send(400, {'error': 'missing "document"'})
+            return
+        name = body.get('name')
+        if name is not None and not isinstance(name, str):
+            self._send(400, {'error': 'invalid "name"'})
+            return
+        if name:
+            name = name.strip()
+            if not runtime.sessions.valid_session_name(name):
+                self._send(400, {'error': f'invalid session name: {name}'})
+                return
+        force = bool(body.get('force', False))
+        try:
+            session = runtime.sessions.import_document(
+                document, name=name or '', force=force)
+        except ValueError as e:
+            message = str(e)
+            code = 409 if 'exists' in message.lower() else 400
+            self._send(code, {'error': message})
+            return
+        except (TypeError, KeyError):
+            self._send(400, {'error': 'invalid session document'})
+            return
+        self._send(201, {'session': session_meta(session)})
+
+    def _post_session_prune(self):
+        body = self._body()
+        if body is None:
+            return
+        runtime = self.server.runtime
+        days = body.get('older_than_days')
+        if not isinstance(days, int) or isinstance(days, bool) or days < 0:
+            self._send(400, {'error': 'older_than_days must be a non-negative integer'})
+            return
+        keep = body.get('keep')
+        if keep is not None and not isinstance(keep, str):
+            self._send(400, {'error': 'invalid "keep"'})
+            return
+        if keep is None:
+            engines = runtime.engines()
+            keep = (engines[-1].current_session.session_name
+                    if engines and engines[-1].current_session else '')
+        try:
+            result = runtime.sessions.prune(
+                days, dry_run=bool(body.get('dry_run', False)),
+                keep=keep or None)
+        except ValueError as e:
+            self._send(400, {'error': str(e)})
+            return
+        self._send(200, result)
+
+    def _patch_session(self, name: str):
+        body = self._body()
+        if body is None:
+            return
+        new_name = body.get('name')
+        if not isinstance(new_name, str) or not new_name.strip():
+            self._send(400, {'error': 'missing "name"'})
+            return
+        runtime = self.server.runtime
+        try:
+            changed = runtime.rename_session(name, new_name)
+        except ValueError as e:
+            message = str(e)
+            code = 409 if ('exists' in message.lower()
+                           or 'running' in message.lower()) else 400
+            self._send(code, {'error': message})
+            return
+        if not changed:
+            self._send(404, {'error': 'not found'})
+            return
+        session = runtime.sessions.read(new_name.strip())
+        self._send(200, {
+            'status': 'renamed',
+            'old': name,
+            'session': session_meta(session) if session is not None else None,
+        })
+
+    def _delete_session(self, name: str):
+        runtime = self.server.runtime
+        try:
+            deleted = runtime.delete_session(name)
+        except ValueError as e:
+            self._send(409, {'error': str(e)})
+            return
+        if not deleted:
+            self._send(404, {'error': 'not found'})
+            return
+        self._send(200, {'deleted': name})
+
+    def _get_sessions(self, segments: list[str], query: dict):
+        runtime = self.server.runtime
+        if len(segments) == 1:
+            self._send(200, list_sessions(runtime, query))
+            return
+        name = segments[1]
+        if len(segments) == 2:
+            detail = session_detail(runtime, name)
+            if detail is None:
+                self._send(404, {'error': 'not found'})
+                return
+            self._send(200, detail)
+            return
+        action = segments[2]
+        if action == 'transcript':
+            data = session_transcript(runtime, name)
+            if data is None:
+                self._send(404, {'error': 'not found'})
+                return
+            self._send(200, data)
+            return
+        if action == 'tree':
+            tree = session_tree(runtime, name)
+            if tree is None:
+                self._send(404, {'error': 'not found'})
+                return
+            self._send(200, {'session': name, 'tree': tree})
+            return
+        if action == 'sub-sessions':
+            children = sub_sessions(runtime, name)
+            if children is None:
+                self._send(404, {'error': 'not found'})
+                return
+            self._send(200, {'session': name, 'sub_sessions': children})
+            return
+        if action == 'export':
+            session = runtime.sessions.read(name)
+            if session is None:
+                self._send(404, {'error': 'not found'})
+                return
+            fmt = str(query.get('format', 'json') or 'json').lower()
+            service = (runtime.plugin_manager.service('session_export')
+                       if runtime.plugin_manager is not None else None)
+            if fmt == 'json':
+                if service is not None:
+                    payload = service.export_document(session)
+                else:
+                    payload = session.to_dict()
+                self._send(200, payload)
+                return
+            if fmt == 'md':
+                if service is None:
+                    self._send(500, {'error': 'session export service unavailable'})
+                    return
+                body = service.render_session(session).encode('utf-8')
+                self._send_raw(200, {
+                    'Content-Type': 'text/markdown; charset=utf-8',
+                }, body)
+                return
+            self._send(400, {'error': 'format must be json or md'})
+            return
+        self._send(404, {'error': 'not found'})
+
+    def _get_runs(self, segments: list[str]):
+        runtime = self.server.runtime
+        if len(segments) == 1:
+            runs = [run.to_dict() for run in runtime.runs.runs()]
+            self._send(200, {'runs': runs, 'count': len(runs)})
+            return
+        try:
+            run_id = int(segments[1])
+        except (TypeError, ValueError):
+            self._send(404, {'error': 'not found'})
+            return
+        run = runtime.runs.get(run_id)
+        if run is None:
+            self._send(404, {'error': 'not found'})
+            return
+        self._send(200, {
+            'run': run.to_dict(),
+            'children': [child.to_dict()
+                         for child in runtime.runs.children(run_id)],
+            'rollup': runtime.runs.rollup(run_id),
+        })
+
     def _post_cancel(self):
         runtime = self.server.runtime
         cancelled = 0
@@ -299,6 +516,35 @@ class ChatHandler(BaseHTTPRequestHandler):
         if len(segments) == 2 and segments[0] == 'decisions':
             self._post_decision(segments[1])
             return
+        if segments == ['sessions']:
+            self._post_session()
+            return
+        if segments == ['sessions', 'import']:
+            self._post_session_import()
+            return
+        if segments == ['sessions', 'prune']:
+            self._post_session_prune()
+            return
+        self._send(404, {'error': 'not found'})
+
+    def do_PATCH(self):
+        path, _query = self._parts()
+        if path not in OPEN_PATHS and not self._require_auth():
+            return
+        segments = [part for part in path.split('/') if part]
+        if len(segments) == 2 and segments[0] == 'sessions':
+            self._patch_session(segments[1])
+            return
+        self._send(404, {'error': 'not found'})
+
+    def do_DELETE(self):
+        path, _query = self._parts()
+        if path not in OPEN_PATHS and not self._require_auth():
+            return
+        segments = [part for part in path.split('/') if part]
+        if len(segments) == 2 and segments[0] == 'sessions':
+            self._delete_session(segments[1])
+            return
         self._send(404, {'error': 'not found'})
 
     def do_GET(self):
@@ -311,12 +557,13 @@ class ChatHandler(BaseHTTPRequestHandler):
         elif path == '/version':
             from polyglav import get_version
             self._send(200, {'version': get_version()})
-        elif path == '/sessions':
-            names = server.runtime.sessions.list()
-            self._send(200, {'sessions': names})
         else:
             segments = [part for part in path.split('/') if part]
-            if (len(segments) == 2 and segments[0] == 'turns'):
+            if segments and segments[0] == 'sessions':
+                self._get_sessions(segments, query)
+            elif segments and segments[0] == 'runs':
+                self._get_runs(segments)
+            elif len(segments) == 2 and segments[0] == 'turns':
                 self._get_turn(segments[1])
             elif (len(segments) == 3 and segments[0] == 'turns'
                   and segments[2] == 'events'):

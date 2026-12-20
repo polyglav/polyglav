@@ -23,6 +23,22 @@ class Run:
     usage: dict = field(default_factory=dict)
     duration: float = 0.0
 
+    def to_dict(self) -> dict:
+        return {
+            'id': self.id,
+            'role': self.role,
+            'session': self.session,
+            'session_id': self.session_id,
+            'parent': self.parent,
+            'children': list(self.children),
+            'task': self.task,
+            'status': self.status,
+            'started_at': self.started_at,
+            'ended_at': self.ended_at,
+            'usage': dict(self.usage or {}),
+            'duration': self.duration,
+        }
+
 
 class RunRegistry:
     def __init__(self):
