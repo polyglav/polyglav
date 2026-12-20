@@ -56,6 +56,48 @@ rendering only; an attached observer receives every event listed above.
 and `EVENT_TYPES` / `EVENT_REQUIRED` expose the table. Changes after v1 are
 additive only.
 
+Each turn record and `TurnResult` carry a short hex `turn_id`. `TurnResult.to_dict()`
+includes it, and observer events carry it in the envelope.
+
+## Embedded runtime
+
+`polyglav.embed.Runtime` wraps one engine, attaches itself as an observer, and
+runs turns off the calling thread so callers can stream events or wait for the
+result:
+
+```python
+from polyglav.embed import Runtime
+
+runtime = Runtime.open('/path/to/project', sink=my_sink)
+handle = runtime.chat('summarize the readme', session='work')
+for event in handle.events():
+    print(event['type'], event.get('text', ''))
+result = handle.wait()
+```
+
+| Method or attribute | Description |
+|---|---|
+| `Runtime.open(path=None, *, sink=None, ui=None, config=None, engine=None, plugin_manager=None, provider=None, runs=None, approve_models=False)` | Build a runtime from a project path or an existing config or engine |
+| `runtime.chat(prompt, session=None, *, sink=None, origin='embed', turn_id=None)` | Start a turn and return a `TurnHandle` immediately |
+| `runtime.run(prompt, session=None, *, origin='embed')` | Start a turn and block for its `TurnResult` |
+| `runtime.cancel(turn_id)` | Request cancellation of a running turn, returning whether the request matched |
+| `runtime.handle(turn_id)` | The `TurnHandle` for a known turn |
+| `runtime.sessions` / `runtime.close()` | Session manager and flush-on-close |
+
+`TurnHandle` exposes `turn_id`, `closed`, `result`, `error`, `events(after_seq=0, follow=True)`
+(also its iterator), `wait(timeout=None)` (raises `TimeoutError` when the turn is
+still running and re-raises a turn exception), and `cancel()`.
+
+`Engine.request_cancel(turn_id=None)` is the underlying flag. The loop checks it
+between provider tokens, before each tool execution, and before the next round.
+A cancelled turn ends with status `cancelled`, its in-flight stream closes, any
+tool call not yet started is recorded as `[cancelled]`, and `round.end` /
+`turn.end` report `cancelled`. The REPL's paused-turn `continue_turn()` /
+`cancel_turn()` behavior is separate and unchanged.
+
+A `Runtime` serializes turns on one engine with an internal lock. Per-session
+concurrency arrives with the serve runtime pool.
+
 ## UI sink protocol
 
 `polyglav.ui.UISink` is a `typing.Protocol` for the methods the loop calls as it

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime, timezone
 
 
@@ -8,10 +9,15 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+def new_turn_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
 def new_turn(index: int, model: str = '', provider: str = '',
-             mode: str = '', reasoning=None) -> dict:
+             mode: str = '', reasoning=None, turn_id: str = '') -> dict:
     return {
         'index': index,
+        'turn_id': turn_id or new_turn_id(),
         'started_at': _now(),
         'ended_at': '',
         'status': 'running',

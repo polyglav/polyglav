@@ -138,6 +138,7 @@ A turn is one user prompt (or one slash command) and the agent's response to it.
 | Turn field | Description |
 |------------|-------------|
 | `index` | 1-based position in the log |
+| `turn_id` | Short hex handle for the turn, returned by `TurnResult` and used to cancel or stream it |
 | `started_at` / `ended_at` | ISO 8601 UTC timestamps (duration is the difference) |
 | `status` | `running`, `ok`, `error`, `truncated`, `empty`, or `cancelled` |
 | `model` / `provider` | Model and provider that served the turn |

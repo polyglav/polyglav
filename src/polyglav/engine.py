@@ -37,9 +37,11 @@ class TurnResult:
     status: str = 'ok'
     run_id: int | None = None
     streamed: bool = False
+    turn_id: str = ''
 
     def to_dict(self) -> dict:
         return {
+            'turn_id': self.turn_id,
             'content': self.content,
             'thinking': self.thinking,
             'tool_calls': self.tool_calls,
@@ -170,6 +172,10 @@ class Engine:
         self._observers: list[Callable[[dict], None]] = []
         self._request_round = 0
         self._compaction_seq = 0
+        self._current_turn_id = ''
+        self._pending_turn_id = ''
+        self._cancel_requested = False
+        self._turn_running = False
         self._turn_deny_tools: set[str] = set()
         self._last_summary_usage: dict | None = None
         self._model_limits: dict[str, dict[str, dict]] = {}
@@ -916,16 +922,23 @@ class Engine:
         }
 
     def chat(self, text: str, origin: str = '',
-             deny_tools: list[str] | None = None) -> TurnResult:
+             deny_tools: list[str] | None = None,
+             turn_id: str = '') -> TurnResult:
         if getattr(self, '_provider_error', None):
             return TurnResult(status='error',
                               errors=[{'code': '', 'message': self._provider_error}],
-                              session=self.current_session.session_name)
+                              session=self.current_session.session_name,
+                              turn_id=str(turn_id or ''))
+        self._pending_turn_id = str(turn_id or '')
         now = datetime.now(timezone.utc)
         self.current_session.add_user(
             text, timestamp=now.isoformat(timespec='seconds'), origin=origin,
             **self._turn_meta()
         )
+        if self._pending_turn_id:
+            open_turn = self.current_session.open_turn()
+            if open_turn is not None:
+                open_turn['turn_id'] = self._pending_turn_id
 
         return self._agent_loop(deny_tools=deny_tools)
 
@@ -1030,6 +1043,17 @@ class Engine:
         self.session_auto_save()
         return True
 
+    def request_cancel(self, turn_id: str | None = None) -> bool:
+        if not getattr(self, '_turn_running', False):
+            return False
+        active = str(getattr(self, '_current_turn_id', '') or '')
+        if not active:
+            return False
+        if turn_id and str(turn_id) != active:
+            return False
+        self._cancel_requested = True
+        return True
+
     def chat_tool(self, name: str, arguments: dict) -> TurnResult:
         if getattr(self, '_provider_error', None):
             return TurnResult(status='error',
@@ -1059,6 +1083,8 @@ class Engine:
         self._turn_compactions: list[dict] = []
         self._request_round = 0
         self._turn_deny_tools = {str(name) for name in (deny_tools or [])}
+        self._cancel_requested = False
+        self._turn_running = True
         carry_open = (bool(getattr(self, '_turn_thinking_open', False))
                       if resume else False)
         self._turn_thinking_open = False
@@ -1067,13 +1093,19 @@ class Engine:
         if not getattr(self, '_sub_run', False) and callable(turn_begin):
             turn_begin()
         if self.current_session.open_turn() is None:
-            self.current_session.start_turn(**self._turn_meta())
+            self.current_session.start_turn(
+                turn_id=getattr(self, '_pending_turn_id', ''),
+                **self._turn_meta())
+        self._pending_turn_id = ''
+        open_turn = self.current_session.open_turn() or {}
+        if not open_turn.get('turn_id'):
+            open_turn['turn_id'] = turns.new_turn_id()
+        self._current_turn_id = str(open_turn.get('turn_id', ''))
         turn_start = datetime.now(timezone.utc)
         turn_duration = 0.0
         tools_schema = self._init_tooling()
         if self._has_observers():
             meta = self._turn_meta()
-            open_turn = self.current_session.open_turn() or {}
             origin = ''
             for part in reversed(open_turn.get('parts') or []):
                 if part.get('type') == 'user':
@@ -1133,6 +1165,9 @@ class Engine:
                     [{'function': {'name': name, 'arguments': json.dumps(args)},
                       'id': 'call_seed'}])
             while True:
+                if self._cancel_requested:
+                    status = 'cancelled'
+                    break
                 self._reload_catalogs_if_changed()
                 if self._auto_compact_due(usage_total):
                     self._auto_compact(usage_total)
@@ -1225,12 +1260,19 @@ class Engine:
                     tool_calls_detected = False
                     got_done = False
                     aborted = False
+                    cancelled = False
                     begin_request = getattr(self.ui, 'request_begin', None)
                     if callable(begin_request):
                         begin_request()
                     end_request = getattr(self.ui, 'request_end', None)
+                    stream = None
                     try:
-                        for event in self.provider.chat(stream_messages, tools=tools_schema):
+                        stream = self.provider.chat(stream_messages, tools=tools_schema)
+                        for event in stream:
+                            if self._cancel_requested:
+                                cancelled = True
+                                aborted = True
+                                break
                             t = event.get('type', '')
                             if t == 'thinking':
                                 if not provider_reasoning:
@@ -1330,8 +1372,16 @@ class Engine:
                         status = 'error'
                         aborted = True
                     finally:
+                        close = getattr(stream, 'close', None)
+                        if callable(close):
+                            try:
+                                close()
+                            except Exception:
+                                pass
                         if callable(end_request):
                             end_request()
+                    if cancelled:
+                        status = 'cancelled'
                     if self._has_observers():
                         request_ended = time.monotonic()
                         usage = request_usage or {}
@@ -1341,7 +1391,8 @@ class Engine:
                         completion = usage.get('completion_tokens')
                         completion = completion if isinstance(completion, int) else 0
                         request_status = (
-                            'tool_calls' if tool_calls_detected
+                            'cancelled' if cancelled
+                            else 'tool_calls' if tool_calls_detected
                             else 'error' if aborted else 'done')
                         self._emit(make_event(
                             'round.end',
@@ -1481,6 +1532,7 @@ class Engine:
                 self._emit(make_event(
                     'turn.end', status=status, duration=turn_duration,
                     usage=usage_total, finish_reason=reason))
+            self._turn_running = False
 
         usage = usage_total
         duration = turn_duration
@@ -1500,6 +1552,7 @@ class Engine:
             session=self.current_session.session_name,
             status=status,
             run_id=self.current_run.id,
+            turn_id=self._current_turn_id,
         )
 
     def _execute_tool_calls(self, tcs: list[dict], thinking: str = '',
@@ -1523,6 +1576,9 @@ class Engine:
                                                  call_id=tc.get('id', ''))
             category = self._tool_registry.category(name)
             part['category'] = category
+            if self._cancel_requested:
+                turns.finish_tool(part, '[cancelled]', is_error=False)
+                continue
             if index == 0 and isinstance(usage, dict):
                 part['usage'] = dict(usage)
             if self._has_observers():

@@ -101,11 +101,12 @@ class Session:
         return self._open
 
     def start_turn(self, model: str = '', provider: str = '',
-                   mode: str = '', reasoning=None) -> dict:
+                   mode: str = '', reasoning=None,
+                   turn_id: str = '') -> dict:
         if self._open is not None and self._open.get('status') == 'running':
             self.end_turn('ok')
         turn = turns.new_turn(len(self.turns) + 1, model=model, provider=provider,
-                              mode=mode, reasoning=reasoning)
+                              mode=mode, reasoning=reasoning, turn_id=turn_id)
         self.turns.append(turn)
         self._open = turn
         self._touch()
