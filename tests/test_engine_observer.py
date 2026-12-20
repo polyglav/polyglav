@@ -28,8 +28,8 @@ class TestObserver(unittest.TestCase):
              'usage': {'prompt_tokens': 10, 'completion_tokens': 2,
                        'prompt_tokens_details': {'cached_tokens': 3}}},
         ]])
-        starts = [e for e in self.events if e['type'] == 'request_start']
-        ends = [e for e in self.events if e['type'] == 'request_end']
+        starts = [e for e in self.events if e['type'] == 'round.start']
+        ends = [e for e in self.events if e['type'] == 'round.end']
         self.assertEqual(len(starts), 1)
         self.assertEqual(len(ends), 1)
         self.assertTrue(any(b['kind'] == 'user' and b['content'] == 'hello'
@@ -63,7 +63,7 @@ class TestObserver(unittest.TestCase):
             [{'type': 'token', 'content': 'done'},
              {'type': 'done', 'reason': 'stop'}],
         ])
-        events = [e for e in self.events if e['type'] == 'tool_end']
+        events = [e for e in self.events if e['type'] == 'tool.end']
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]['name'], 'list_dir')
         self.assertGreater(events[0]['result_tokens'], 0)
@@ -97,7 +97,7 @@ class TestObserver(unittest.TestCase):
         self.assertTrue(events[0]['auto'])
         self.assertEqual(events[0]['reason'], 'threshold')
         self.assertEqual(events[0]['usage']['prompt_tokens'], 50)
-        before = [e for e in self.events if e['type'] == 'compaction_before']
+        before = [e for e in self.events if e['type'] == 'compaction.start']
         self.assertEqual(len(before), 1)
         self.assertEqual(before[0]['compaction_index'],
                          events[0]['compaction_index'])
@@ -141,8 +141,8 @@ class TestObserver(unittest.TestCase):
         ]]
         with patch('sys.stdout', new=io.StringIO()):
             sub.chat('inside')
-        starts = [e for e in self.events if e['type'] == 'request_start']
-        ends = [e for e in self.events if e['type'] == 'request_end']
+        starts = [e for e in self.events if e['type'] == 'round.start']
+        ends = [e for e in self.events if e['type'] == 'round.end']
         self.assertEqual(starts[-1]['role'], 'reviewer')
         self.assertTrue(starts[-1]['sub'])
         self.assertEqual(starts[-1]['session'],

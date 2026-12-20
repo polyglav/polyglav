@@ -99,7 +99,7 @@ class TestRecorder(unittest.TestCase):
 
     def _start(self, **kwargs):
         event = {
-            'type': 'request_start', 'turn': 1, 'round': 1,
+            'type': 'round.start', 'turn': 1, 'round': 1,
             'ctx_tokens': 10, 'context_blocks': [],
             'role': '', 'sub': False, 'session': 'main',
             'started_at': '2026-11-11T10:00:00.000+00:00',
@@ -110,7 +110,7 @@ class TestRecorder(unittest.TestCase):
 
     def _end(self, **kwargs):
         event = {
-            'type': 'request_end', 'turn': 1, 'round': 1,
+            'type': 'round.end', 'turn': 1, 'round': 1,
             'status': 'done', 'finish_reason': 'stop', 'usage': None,
             'input_tokens': 10, 'cache_read_tokens': 0,
             'cache_reported': False, 'completion_tokens': 1,

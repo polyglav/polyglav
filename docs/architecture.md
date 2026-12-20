@@ -47,7 +47,7 @@ When no tools are used, a turn is a single streaming request, with no separate n
 
 ## UI sinks
 
-The loop renders through a `UISink`, an interface of methods the loop calls as events happen (`token`, `thinking`, `tool_status`, `tool_begin`, `tool_end`, `activity`, `turn_begin`, `turn_end`, `footer`, `confirm`, `error`, ...):
+The loop renders through a `UISink`, a `typing.Protocol` of methods the loop calls as events happen (`token`, `thinking`, `tool_status`, `tool_begin`, `tool_end`, `activity`, `turn_begin`, `turn_end`, `footer`, `confirm`, `error`, ...). Structured progress is also emitted as versioned observer events, independent of sink visibility; see [embed.md](embed.md):
 
 | Sink | Purpose |
 |------|---------|

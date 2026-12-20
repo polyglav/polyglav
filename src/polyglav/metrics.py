@@ -463,7 +463,7 @@ class _Recorder:
 
     def observe(self, event: dict) -> None:
         kind = event.get('type')
-        if kind == 'request_start':
+        if kind == 'round.start':
             if self.baseline is None:
                 self.baseline = self._snapshot()
             self._round = {
@@ -478,7 +478,7 @@ class _Recorder:
                 'started_at': event.get('started_at', ''),
                 'at': self._offset(event.get('started_mono')),
             }
-        elif kind == 'request_end':
+        elif kind == 'round.end':
             current = self._round or {
                 'turn': event.get('turn', 0),
                 'round': event.get('round', 0),
@@ -511,9 +511,9 @@ class _Recorder:
                 self.main_rounds += 1
             self.rounds.append(current)
             self._round = None
-        elif kind == 'tool_end':
+        elif kind == 'tool.end':
             self._tool(event)
-        elif kind == 'compaction_before':
+        elif kind == 'compaction.start':
             self._pending_before = {
                 'index': event.get('compaction_index', 0),
                 'turn': event.get('turn', 0),

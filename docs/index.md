@@ -13,6 +13,7 @@ Use it at the prompt when you want. Put it on a server and let it work. There is
 - [Compare](compare/) - category-driven comparisons: harness, framework, low-code, no-code
 - [Configuration](config.md) - config schema and keys
 - [Deployment](deploy.md) - Docker deployment (image + Compose fleet)
+- [Embedding and events](embed.md) - observer event schema v1 and the UI sink protocol
 - [Eval harness](eval.md) - tool-use evaluation (`polyglav eval`), task fixtures, metrics
 - [Jobs](jobs.md) - scheduled and durable jobs (`polyglav jobs`), cron scheduling, approvals
 - [Memory](memory.md) - bounded role, team, and job memory, automatic and manual

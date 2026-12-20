@@ -8,6 +8,7 @@ from typing import Callable
 
 from .config import Config, config_bool, verbosity_level
 from .cost import cache_reported, cached_tokens
+from .events import EVENT_VERSION, make_event
 from .runs import Run, RunRegistry
 from .sessions.manager import SessionManager, coded_session_name
 from .sessions import turns
@@ -816,6 +817,11 @@ class Engine:
                 sub, role=role_name, label=name, depth=depth)
         metrics = StatusMetrics()
         sub._stream_metrics = metrics
+        if self._has_observers():
+            self._emit(make_event(
+                'sub.start', role=role_name, depth=depth,
+                run_id=sub.current_run.id, task=task,
+                session=sub.current_session.session_name, sub=True))
         self.ui.status_begin(f'{verb} {label}', name=name, metrics=metrics)
         self.ui.sub_task(task)
         resume_paused = (bool(session_name) and ctx != 'new'
@@ -828,6 +834,11 @@ class Engine:
         except Exception:
             self.ui.status_end(ok=False)
             self.runs.finish(sub.current_run.id, 'error')
+            if self._has_observers():
+                self._emit(make_event(
+                    'sub.end', role=role_name, depth=depth,
+                    run_id=sub.current_run.id, status='error',
+                    session=sub.current_session.session_name, sub=True))
             raise
         ok = result.status in ('ok', 'truncated')
         paused = result.status == 'paused'
@@ -844,6 +855,12 @@ class Engine:
             self.current_session.sub_sessions.append(result.session)
             self.session_auto_save()
         self._last_sub_engine = sub
+        if self._has_observers():
+            self._emit(make_event(
+                'sub.end', role=role_name, depth=depth,
+                run_id=sub.current_run.id, status=status,
+                session=sub.current_session.session_name, sub=True,
+                duration=result.duration, usage=result.usage))
         self._update_role_memory(role_name, result.session)
         return result
 
@@ -1051,8 +1068,20 @@ class Engine:
             turn_begin()
         if self.current_session.open_turn() is None:
             self.current_session.start_turn(**self._turn_meta())
-        tools_schema = self._init_tooling()
         turn_start = datetime.now(timezone.utc)
+        turn_duration = 0.0
+        tools_schema = self._init_tooling()
+        if self._has_observers():
+            meta = self._turn_meta()
+            open_turn = self.current_session.open_turn() or {}
+            origin = ''
+            for part in reversed(open_turn.get('parts') or []):
+                if part.get('type') == 'user':
+                    origin = str(part.get('origin') or '')
+                    break
+            self._emit(make_event(
+                'turn.start', origin=origin, model=meta['model'],
+                provider=meta['provider'], mode=meta['mode']))
         usage_total = None
         requests = 0
 
@@ -1151,15 +1180,15 @@ class Engine:
                     request_started = time.monotonic()
                     request_started_at = _stamp()
                     if self._has_observers():
-                        self._emit({
-                            'type': 'request_start',
-                            'turn': turn_index,
-                            'round': round_number,
-                            'ctx_tokens': self._context_tokens(),
-                            'context_blocks': self._provider_blocks(),
-                            'started_at': request_started_at,
-                            'started_mono': request_started,
-                        })
+                        self._emit(make_event(
+                            'round.start',
+                            turn=turn_index,
+                            round=round_number,
+                            ctx_tokens=self._context_tokens(),
+                            context_blocks=self._provider_blocks(),
+                            started_at=request_started_at,
+                            started_mono=request_started,
+                        ))
                     s_content = ''
                     s_thinking = ''
                     parser = _ThinkingTagParser(carry_open)
@@ -1173,11 +1202,17 @@ class Engine:
                             if kind == 'thinking':
                                 s_thinking += text
                                 self._note_stream(text)
+                                if self._has_observers():
+                                    self._emit(make_event(
+                                        'thinking.delta', text=text))
                                 feed_thinking(text)
                             else:
                                 end_thinking()
                                 s_content += text
                                 self._note_stream(text)
+                                if self._has_observers():
+                                    self._emit(make_event(
+                                        'text.delta', text=text))
                                 self.ui.token(text)
 
                     def flush_parser():
@@ -1213,6 +1248,11 @@ class Engine:
                             elif t == 'tool_call_delta':
                                 flush_parser()
                                 end_thinking()
+                                if self._has_observers():
+                                    self._emit(make_event(
+                                        'tool.progress',
+                                        name=event.get('name', 'tool'),
+                                        chars=int(event.get('chars') or 0)))
                                 self.ui.tool_call_progress(
                                     event.get('name', 'tool'),
                                     int(event.get('chars') or 0))
@@ -1233,6 +1273,9 @@ class Engine:
                                            'confirmation')
                                     self.current_session.add_error(0, msg)
                                     self.ui.error(0, msg)
+                                    if self._has_observers():
+                                        self._emit(make_event(
+                                            'error', code=0, message=msg))
                                     status = 'error'
                                     aborted = True
                                 break
@@ -1243,6 +1286,9 @@ class Engine:
                                 end_thinking()
                                 self.current_session.add_error(code, msg)
                                 self.ui.error(code, msg)
+                                if self._has_observers():
+                                    self._emit(make_event(
+                                        'error', code=code, message=msg))
                                 status = 'error'
                                 aborted = True
                                 break
@@ -1277,6 +1323,10 @@ class Engine:
                         thinking += s_thinking
                         self.current_session.add_error(0, f'Agent loop failed: {e}')
                         self.ui.error(0, str(e))
+                        if self._has_observers():
+                            self._emit(make_event(
+                                'error', code=0,
+                                message=f'Agent loop failed: {e}'))
                         status = 'error'
                         aborted = True
                     finally:
@@ -1293,25 +1343,28 @@ class Engine:
                         request_status = (
                             'tool_calls' if tool_calls_detected
                             else 'error' if aborted else 'done')
-                        self._emit({
-                            'type': 'request_end',
-                            'turn': turn_index,
-                            'round': round_number,
-                            'status': request_status,
-                            'finish_reason': reason,
-                            'usage': request_usage,
-                            'input_tokens': prompt,
-                            'cache_read_tokens': cached,
-                            'cache_reported': cache_reported(usage),
-                            'completion_tokens': completion,
-                            'ctx_tokens': self._context_tokens(request_usage),
-                            'started_at': request_started_at,
-                            'started_mono': request_started,
-                            'ended_at': _stamp(),
-                            'ended_mono': request_ended,
-                            'duration': round(max(
+                        self._emit(make_event(
+                            'round.end',
+                            turn=turn_index,
+                            round=round_number,
+                            status=request_status,
+                            finish_reason=reason,
+                            usage=request_usage,
+                            input_tokens=prompt,
+                            cache_read_tokens=cached,
+                            cache_reported=cache_reported(usage),
+                            completion_tokens=completion,
+                            ctx_tokens=self._context_tokens(request_usage),
+                            started_at=request_started_at,
+                            started_mono=request_started,
+                            ended_at=_stamp(),
+                            ended_mono=request_ended,
+                            duration=round(max(
                                 0.0, request_ended - request_started), 3),
-                        })
+                        ))
+                        self._emit(make_event(
+                            'usage', turn=turn_index, round=round_number,
+                            usage=request_usage or {}))
                     if aborted:
                         break
                     if tool_calls_detected:
@@ -1422,9 +1475,15 @@ class Engine:
             turn_end = getattr(self.ui, 'turn_end', None)
             if not getattr(self, '_sub_run', False) and callable(turn_end):
                 turn_end(status)
+            turn_duration = round(
+                (datetime.now(timezone.utc) - turn_start).total_seconds(), 1)
+            if self._has_observers():
+                self._emit(make_event(
+                    'turn.end', status=status, duration=turn_duration,
+                    usage=usage_total, finish_reason=reason))
 
         usage = usage_total
-        duration = round((datetime.now(timezone.utc) - turn_start).total_seconds(), 1)
+        duration = turn_duration
         model_target = self.model_target()
         return TurnResult(
             content=content or None,
@@ -1466,6 +1525,25 @@ class Engine:
             part['category'] = category
             if index == 0 and isinstance(usage, dict):
                 part['usage'] = dict(usage)
+            if self._has_observers():
+                started_turn = self.current_session.open_turn()
+                started_turn_index = (started_turn.get('index', 0)
+                                      if started_turn else 0)
+                started_part_index = (
+                    max(0, len(started_turn.get('parts') or []) - 1)
+                    if started_turn else 0)
+                path_arg = self._tool_registry.path_arg_for(name)
+                path = args.get(path_arg) if path_arg else ''
+                self._emit(make_event(
+                    'tool.start',
+                    turn=started_turn_index,
+                    round=getattr(self, '_request_round', 0),
+                    part=started_part_index,
+                    name=name,
+                    category=category,
+                    arguments=args,
+                    path=path or '',
+                ))
             tool_start = time.monotonic()
             tool_begin = getattr(self.ui, 'tool_begin', None)
             if callable(tool_begin):
@@ -1519,20 +1597,20 @@ class Engine:
                 info = self._tool_registry.info(name) or {}
                 path_arg = self._tool_registry.path_arg_for(name)
                 path = args.get(path_arg) if path_arg else ''
-                self._emit({
-                    'type': 'tool_end',
-                    'turn': turn_index,
-                    'round': getattr(self, '_request_round', 0),
-                    'part': part_index,
-                    'name': name,
-                    'category': info.get('category', ''),
-                    'path': path or '',
-                    'arguments': args,
-                    'output': output,
-                    'result_tokens': result_tokens,
-                    'is_error': is_error,
-                    'duration': duration,
-                })
+                self._emit(make_event(
+                    'tool.end',
+                    turn=turn_index,
+                    round=getattr(self, '_request_round', 0),
+                    part=part_index,
+                    name=name,
+                    category=info.get('category', ''),
+                    path=path or '',
+                    arguments=args,
+                    output=output,
+                    result_tokens=result_tokens,
+                    is_error=is_error,
+                    duration=duration,
+                ))
             if getattr(self, '_pause_after_tool', False):
                 self._pause_after_tool = False
                 child = getattr(self, '_last_sub_engine', None)
@@ -1904,6 +1982,15 @@ class Engine:
         event.setdefault('sub', getattr(self, '_sub_run', False))
         event.setdefault('session',
                          getattr(self.current_session, 'session_id', ''))
+        event.setdefault('v', EVENT_VERSION)
+        event.setdefault('turn_id', getattr(self, '_current_turn_id', ''))
+        event.setdefault('run_id',
+                         getattr(getattr(self, 'current_run', None), 'id', None))
+        event.setdefault('ts', datetime.now(timezone.utc)
+                         .isoformat(timespec='milliseconds'))
+        if 'seq' not in event:
+            self._event_seq = getattr(self, '_event_seq', 0) + 1
+            event['seq'] = self._event_seq
         for fn in list(getattr(self, '_observers', [])):
             try:
                 fn(event)
@@ -2171,17 +2258,17 @@ class Engine:
         compaction_index = self._compaction_seq
         if self._has_observers():
             turn = self.current_session.open_turn()
-            self._emit({
-                'type': 'compaction_before',
-                'compaction_index': compaction_index,
-                'turn': turn.get('index', 0) if turn else 0,
-                'round': getattr(self, '_request_round', 0),
-                'boundary_turn': boundary_turn,
-                'boundary_part': boundary_part,
-                'context_before': context_before,
-                'rounds_summarized': rounds_summarized,
-                'tokens_summarized': tokens_summarized,
-            })
+            self._emit(make_event(
+                'compaction.start',
+                compaction_index=compaction_index,
+                turn=turn.get('index', 0) if turn else 0,
+                round=getattr(self, '_request_round', 0),
+                boundary_turn=boundary_turn,
+                boundary_part=boundary_part,
+                context_before=context_before,
+                rounds_summarized=rounds_summarized,
+                tokens_summarized=tokens_summarized,
+            ))
         summary = self._summarize(msgs, previous=previous)
         if summary is None:
             return None

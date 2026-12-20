@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 
 from polyglav.config import verbosity_level
 from polyglav.engine import TurnResult
+from polyglav.events import make_event
 from polyglav.sessions import turns
 from polyglav.ui import format_duration, format_tokens, glyph
 
@@ -184,18 +185,33 @@ class TeamRunner:
             if name and name not in stage_skills:
                 stage_skills.append(name)
         index = team.stages.index(stage)
+        if self.engine._has_observers():
+            self.engine._emit(make_event(
+                'stage.start', team=team.name, stage=stage.role, index=index))
         self.engine._stage_label = f'{stage.role} ({index + 1}/{len(team.stages)})'
         self.engine._stage_name = stage.role
         try:
             if stage is team.stages[0] and resume:
-                return self.run_subagent(stage.role, brief, mode=mode,
-                                         skills=stage_skills, resume=resume,
-                                         context=context)
-            return self.run_subagent(stage.role, brief, mode=mode,
-                                     skills=stage_skills)
+                result = self.run_subagent(stage.role, brief, mode=mode,
+                                           skills=stage_skills, resume=resume,
+                                           context=context)
+            else:
+                result = self.run_subagent(stage.role, brief, mode=mode,
+                                           skills=stage_skills)
+        except Exception:
+            if self.engine._has_observers():
+                self.engine._emit(make_event(
+                    'stage.end', team=team.name, stage=stage.role,
+                    index=index, status='error'))
+            raise
         finally:
             self.engine._stage_label = ''
             self.engine._stage_name = ''
+        if self.engine._has_observers():
+            self.engine._emit(make_event(
+                'stage.end', team=team.name, stage=stage.role, index=index,
+                status=result.status))
+        return result
 
     def _build_iteration_brief(self, team, task: str, memory: str, stage,
                                prior: list, iteration: int,
