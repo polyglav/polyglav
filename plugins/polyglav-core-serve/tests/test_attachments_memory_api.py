@@ -137,6 +137,11 @@ class TestAttachmentsMemoryAPI(unittest.TestCase):
         export_parts = doc['turns'][0]['parts']
         self.assertTrue(any(p.get('type') == 'attachment'
                             for p in export_parts))
+        with self._request('GET',
+                           '/sessions/stream-files/export?format=md') as resp:
+            markdown = resp.read().decode('utf-8')
+        self.assertIn('stream.txt', markdown)
+        self.assertIn('Attachment:', markdown)
 
     def test_invalid_attachments_return_400(self):
         with self.assertRaises(HTTPError) as ctx:

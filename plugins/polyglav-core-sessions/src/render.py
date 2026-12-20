@@ -131,6 +131,16 @@ def _render_part(part: dict, turn: dict) -> list[str]:
         ]
     if kind == 'tool':
         return _render_tool(part, ts)
+    if kind == 'attachment':
+        name = part.get('name', 'file')
+        mime = part.get('mime', 'application/octet-stream')
+        size = part.get('size', 0)
+        path = part.get('path', '')
+        return [
+            f'### Attachment: {name} - {ts}',
+            '',
+            f'*{mime}, {size} bytes - `{path}`*',
+        ]
     if kind == 'command':
         return _render_command(part, ts)
     if kind == 'system':
