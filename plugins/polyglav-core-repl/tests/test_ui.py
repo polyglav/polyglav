@@ -155,6 +155,21 @@ class TestGlyphActivityLines(unittest.TestCase):
             ui.tool_error('Error: boom')
         self.assertEqual(err.getvalue(), '')
 
+    def test_headless_thinking_marker_in_verbose_mode(self):
+        ui = HeadlessUI(auto='deny', verbose=True)
+        err = io.StringIO()
+        with patch('sys.stderr', new=err):
+            ui.thinking_end(2.5)
+        self.assertIn('✓ Thought 2s', err.getvalue())
+
+    def test_headless_thinking_marker_honors_disabled_duration(self):
+        ui = HeadlessUI(auto='deny', verbose=True,
+                        show_thought_duration=False)
+        err = io.StringIO()
+        with patch('sys.stderr', new=err):
+            ui.thinking_end(2.5)
+        self.assertNotIn('Thought', err.getvalue())
+
     def test_status_renders_glyph_when_mapped(self):
         value = self._capture_status('write_file', {'path': 'a.md', 'content': 'x'})
         self.assertIn('→ Write a.md', value)
@@ -224,7 +239,7 @@ class TestThinkingSpinner(unittest.TestCase):
         value = out.getvalue()
         self.assertNotIn('\033[u', value)
         self.assertNotIn('\033[J', value)
-        self.assertNotIn('Thought', value)
+        self.assertIn('✓ Thought 2s', value)
 
     def test_thinking_end_without_spinner_is_clean(self):
         self.chat.config.set('verbosity.thinking', 'main')
@@ -232,7 +247,7 @@ class TestThinkingSpinner(unittest.TestCase):
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(1.0)
         self.assertIsNone(self.chat._ui._spinner_thread)
-        self.assertNotIn('Thought', out.getvalue())
+        self.assertIn('✓ Thought 1s', out.getvalue())
 
     def test_status_begin_and_end_use_label(self):
         out = io.StringIO()
@@ -483,8 +498,23 @@ class TestThinkingSpinner(unittest.TestCase):
             self.chat._ui._prompting.clear()
         self.assertNotIn('⠋', out.getvalue())
 
-    def test_thinking_end_does_not_print_marker(self):
+    def test_thinking_end_prints_marker_when_reasoning_visible(self):
         self.chat.config.set('verbosity.thinking', 'all')
+        out = io.StringIO()
+        with patch('sys.stdout', new=out):
+            self.chat._ui.thinking_end(2.5)
+        self.assertIn('✓ Thought 2s', out.getvalue())
+
+    def test_thinking_end_prints_marker_when_tools_on_and_reasoning_hidden(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        out = io.StringIO()
+        with patch('sys.stdout', new=out):
+            self.chat._ui.thinking_end(2.5)
+        self.assertIn('✓ Thought 2s', out.getvalue())
+
+    def test_thinking_end_omits_marker_when_compact_and_reasoning_hidden(self):
+        self.chat.config.set('verbosity.tools', 'off')
+        self.chat.config.set('verbosity.thinking', 'off')
         out = io.StringIO()
         with patch('sys.stdout', new=out):
             self.chat._ui.thinking_end(2.5)

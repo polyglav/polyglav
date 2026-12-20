@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.60.0
+
+- Fixed thought marker visibility - thinking stages show `✓ Thought <duration>` when reasoning is visible for the agent or `verbosity.tools=all`, hide it only when reasoning is hidden and tool lines are off, and keep counting each thought in the step summary. Headless UI honors `show_thought_duration`. Docs (`config.md`, `commands.md`, `tools.md`)
+
 ## v0.59.0 - 2026-12-16
 
 - Fixed verbosity preset echo - direct `/verbosity quiet|normal|verbose` changes the preset without printing a confirmation line after the echoed command. Tests: `test_commands.py`

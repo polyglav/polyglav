@@ -147,7 +147,7 @@ class TestToolCalling(unittest.TestCase):
         self.assertIn('reasoning...', out)
         self.assertIn('Visible', out)
         self.assertIn('1 thought', out)
-        self.assertNotIn('✓ Thought', out)
+        self.assertIn('✓ Thought', out)
 
     def test_hidden_thinking_is_quiet(self):
         self.chat.config.data['verbosity.thinking'] = 'off'
@@ -164,6 +164,21 @@ class TestToolCalling(unittest.TestCase):
         self.assertIn('Visible', out)
         self.assertIn('1 thought', out)
         self.assertNotIn('✓ Thought', out)
+
+    def test_hidden_thinking_marker_with_tools_on(self):
+        self.chat.config.data['verbosity.thinking'] = 'off'
+        self.chat.config.data['verbosity.tools'] = 'all'
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'thinking', 'content': 'secret reasoning'},
+             {'type': 'token', 'content': 'Visible'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        buf = io.StringIO()
+        with patch('sys.stdout', new=buf):
+            self.chat._agent_loop()
+        out = buf.getvalue()
+        self.assertNotIn('secret reasoning', out)
+        self.assertIn('✓ Thought', out)
 
 
 if __name__ == '__main__':

@@ -651,7 +651,7 @@ class HeadlessUI:
         self.thinking_level = thinking_level
         self.stats_level = stats_level or 'footer'
         self.show_thinking = thinking_level != 'off'
-        self.show_thought_duration = True
+        self.show_thought_duration = show_thought_duration is not False
 
     def token(self, text):
         if self.stream:

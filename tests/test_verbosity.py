@@ -101,7 +101,7 @@ class TestVerbosityRendering(unittest.TestCase):
     def test_thinking_main_shows_root(self):
         value = self._thinking('main')
         self.assertIn('secret', value)
-        self.assertNotIn('Thought', value)
+        self.assertIn('✓ Thought 1s', value)
 
     def test_thinking_main_includes_root_with_role(self):
         self.ui._loop.role = 'writer'
@@ -114,11 +114,42 @@ class TestVerbosityRendering(unittest.TestCase):
         self.ui._loop.role = 'writer'
         self.ui._loop._sub_run = True
         try:
-            self.assertNotIn('secret', self._thinking('main'))
-            self.assertIn('secret', self._thinking('all'))
+            hidden = self._thinking('main')
+            self.assertNotIn('secret', hidden)
+            self.assertNotIn('Thought', hidden)
+            shown = self._thinking('all')
+            self.assertIn('secret', shown)
+            self.assertIn('✓ Thought 1s', shown)
         finally:
             self.ui._loop.role = ''
             self.ui._loop._sub_run = False
+
+    def test_thought_marker_shown_when_reasoning_hidden_and_tools_on(self):
+        self.chat.config.set('verbosity.tools', 'all')
+        value = self._thinking('off')
+        self.assertNotIn('secret', value)
+        self.assertIn('✓ Thought 1s', value)
+
+    def test_subrun_thought_marker_respects_scope_and_tools(self):
+        sub = self.ui.sub_ui(self.chat, role='writer')
+        self.chat.config.set('verbosity.subruns', 'full')
+        self.chat.config.set('verbosity.thinking', 'main')
+        self.chat.config.set('verbosity.tools', 'off')
+        value = self._capture(lambda: (
+            sub.thinking_begin(), sub.thinking('secret'),
+            sub.thinking_end(1.0)))
+        self.assertNotIn('secret', value)
+        self.assertNotIn('Thought', value)
+        self.chat.config.set('verbosity.thinking', 'all')
+        value = self._capture(lambda: (
+            sub.thinking_begin(), sub.thinking('secret'),
+            sub.thinking_end(1.0)))
+        self.assertIn('secret', value)
+        self.assertIn('✓ Thought 1s', value)
+        self.chat.config.set('verbosity.thinking', 'main')
+        self.chat.config.set('verbosity.tools', 'all')
+        value = self._capture(lambda: sub.thinking_end(1.0))
+        self.assertIn('  ✓ Thought 1s', value)
 
     def test_subruns_scope(self):
         self.chat.config.set('verbosity.subruns', 'off')

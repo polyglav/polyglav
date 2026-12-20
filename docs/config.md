@@ -120,6 +120,8 @@ The reasoning scopes are:
 - `main` - the agent the user talks to, with or without a role.
 - `all` - the user-facing agent plus every sub-run, including role-less siblings.
 
+A thinking stage ends with `✓ Thought <duration>` when the reasoning scope is visible for that agent or `verbosity.tools` is `all`. The line is hidden only when reasoning is hidden for the agent and tool lines are off, while every thought is still counted in the step summary.
+
 `verbosity.subruns` controls sub-run detail. `off` hides the task and result and keeps the stage line and step summary. `summary` shows the task and final result, both dimmed, and `full` also streams the sub-run work dimmed. Presets map `quiet` to `off`, `normal` to `summary`, and `verbose` to `full`. Old keys and values are not migrated and fall back to the preset default.
 
 `verbosity.tools` controls per-call lines. `off` keeps the compact step summary and hides individual call lines, so tool occurrences still show as `~ 1 command, 1 edit, 1 read`. `all` prints one glyph line per call, such as `← Read engine.py`, without parameters or result contents. Tool output is never printed live. `/print` reprints a tool part, and `/history` lists the parts. `/diff` prints changed files in git diff style. The summary always prints, and each Call, Delegate, question, or tool error breaks it into a new segment. The footer uses parentheses, for example `✓ Done (24m 44s, 5.1M tokens)`. Context size stays in `/status` and `/context`, and each sub-agent reports its own tokens when it returns. `/verbosity` shows the effective values, what each level hides, and allowed options. `/status` and `/context` report context, input, output, thinking, and request token counts.

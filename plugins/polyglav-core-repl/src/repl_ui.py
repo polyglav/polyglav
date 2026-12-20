@@ -463,6 +463,14 @@ class ReplUI:
     def thinking_end(self, duration):
         self.thought()
         self._stop_spinner()
+        if not (self._thinking_visible() or not self._compact_mode()):
+            return
+        self.flush()
+        self._ensure_newline()
+        mark = glyph(self._loop.config, 'done', '✓')
+        indent = self._frame_indent() if self._compact_mode() else ''
+        self._emit(f'{indent}{mark} Thought {format_duration(duration)}', DIM)
+        self.content_newline = True
 
     def thought(self):
         if self._step_frames:
@@ -851,8 +859,18 @@ class SubRunUI:
 
     def thinking_end(self, duration):
         self.parent.thought()
+        self.parent._stop_spinner()
+        if not (self._thinking_visible() or not self._compact()):
+            return
+        mark = glyph(self._loop.config, 'done', '✓')
+        text = f'{mark} Thought {format_duration(duration)}'
         if self._compact():
-            self.parent._stop_spinner()
+            self.parent.flush()
+            self.parent._ensure_newline()
+            indent = self.parent._frame_indent()
+            self.parent._emit(f'{indent}{text}', DIM)
+            return
+        self._line(text, DIM)
 
     def request_begin(self, label='Waiting'):
         self.parent.request_begin(label)
