@@ -64,6 +64,23 @@ Server-Sent Events stream of the turn's v1 events (see [embed.md](embed.md#event
 
 Replay from a sequence number with `?after=<seq>` or the `Last-Event-ID` header, bounded by the per-turn `serve.event_buffer` events. Browser `EventSource` clients cannot set an `Authorization` header, so send the bearer token with `fetch()` streaming instead.
 
+When a tool call needs confirmation the turn emits `permission.request` and blocks. When the `ask` tool reaches the user the turn emits `ask.request` and blocks. Both carry a `request_id` and `deadline`, and neither blocks the HTTP server.
+
+## GET /turns/{turn_id}/pending
+
+Lists the turn's open decision requests: `{"turn_id": "...", "pending": [{"request_id", "type", "turn_id", "deadline", "role", "session", ...}]}`. A `permission.request` entry carries `name` and `label`. An `ask.request` entry carries `question`, `context`, `options`, and `origin`.
+
+## POST /decisions/{request_id}
+
+Answers a pending `permission.request` or `ask.request`.
+
+| Request field | Type | Description |
+|---|---|---|
+| `decision` | string | Required. `allow` or `deny` for a permission request. `answer` or `deny` for an ask request |
+| `answer` | string | The answer text when `decision` is `answer` |
+
+Responses: `200 {"status": "decided", "request_id", "decision"}`. `404` when the request id is unknown, already decided, or expired. `400` when the decision or answer does not match the request type. An unanswered request times out after `serve.decision_timeout` (default 120 seconds) and is denied or given an empty answer.
+
 ## POST /turns/{turn_id}/cancel
 
 Requests cancellation of one running turn: `200 {"status": "cancelling", "turn_id": "..."}`. Unknown or already finished turns return `404`, and a queued turn that is not running returns `409`. The loop checks the request between provider tokens, before each tool execution, and before the next round. The turn ends with status `cancelled`, and any tool call not yet started is recorded as `[cancelled]`.

@@ -2,9 +2,10 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
+import uuid
 
 from .config import Config, config_bool, verbosity_level
 from .cost import cache_reported, cached_tokens
@@ -153,6 +154,23 @@ def _stamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
 
 
+def _deadline(seconds: float) -> str:
+    if seconds <= 0:
+        return ''
+    return (datetime.now(timezone.utc)
+            + timedelta(seconds=seconds)).isoformat(timespec='seconds')
+
+
+class _AskUIAdapter:
+    def __init__(self, engine: 'Engine'):
+        self._engine = engine
+
+    def ask(self, question: str, context: str = '',
+            options: list | None = None, origin: str = '') -> str | None:
+        return self._engine._request_ask_decision(
+            question, context=context, options=options, origin=origin)
+
+
 class Engine:
     def __init__(self, config: Config, ui=None, plugin_manager=None,
                  provider=None, approve_models: bool = False,
@@ -174,8 +192,11 @@ class Engine:
         self._compaction_seq = 0
         self._current_turn_id = ''
         self._pending_turn_id = ''
+        self._root_turn_id = ''
         self._cancel_requested = False
         self._turn_running = False
+        self._decision_handler = None
+        self._decision_timeout = 0.0
         self._turn_deny_tools: set[str] = set()
         self._last_summary_usage: dict | None = None
         self._model_limits: dict[str, dict[str, dict]] = {}
@@ -730,7 +751,14 @@ class Engine:
         sub._sub_run = True
         sub._parent_engine = self
         sub._team_member_skills = dict(getattr(self, '_team_member_skills', {}) or {})
-        sub._ask_ui = getattr(self, '_ask_ui', None)
+        sub._decision_handler = getattr(self, '_decision_handler', None)
+        sub._decision_timeout = getattr(self, '_decision_timeout', 0.0)
+        if sub._decision_handler is not None:
+            sub._ask_ui = _AskUIAdapter(sub)
+        else:
+            sub._ask_ui = getattr(self, '_ask_ui', None)
+        sub._root_turn_id = (getattr(self, '_root_turn_id', '')
+                             or getattr(self, '_current_turn_id', ''))
         role_grant = ((agent_role.grant_permission if agent_role else None)
                       or parent_grant)
         sub._grant_ceiling = resolve_grant_ceiling(
@@ -1054,6 +1082,73 @@ class Engine:
         self._cancel_requested = True
         return True
 
+    def set_decision_handler(self, fn, timeout: float = 0.0) -> None:
+        self._decision_handler = fn
+        try:
+            self._decision_timeout = max(0.0, float(timeout or 0.0))
+        except (TypeError, ValueError):
+            self._decision_timeout = 0.0
+        if fn is None:
+            self._ask_ui = (self.ui if getattr(self.ui, 'interactive', False)
+                            else None)
+        else:
+            self._ask_ui = _AskUIAdapter(self)
+
+    def _request_permission_decision(self, name: str, label: str) -> bool:
+        handler = getattr(self, '_decision_handler', None)
+        if handler is None:
+            return False
+        event = make_event(
+            'permission.request',
+            request_id=uuid.uuid4().hex[:12],
+            name=name,
+            label=label,
+            deadline=_deadline(float(
+                getattr(self, '_decision_timeout', 0.0) or 0.0)),
+        )
+        self._emit(event)
+        try:
+            result = handler(event)
+        except Exception:
+            result = None
+        if isinstance(result, bool):
+            decision = 'allow' if result else 'deny'
+        elif isinstance(result, dict):
+            decision = str(result.get('decision') or '').strip().lower()
+        else:
+            decision = ''
+        return decision == 'allow'
+
+    def _request_ask_decision(self, question: str, context: str = '',
+                              options: list | None = None,
+                              origin: str = '') -> str | None:
+        handler = getattr(self, '_decision_handler', None)
+        if handler is None:
+            return None
+        clean_options = [str(item) for item in (options or [])]
+        event = make_event(
+            'ask.request',
+            request_id=uuid.uuid4().hex[:12],
+            question=str(question or ''),
+            context=str(context or ''),
+            options=clean_options,
+            origin=str(origin or ''),
+            deadline=_deadline(float(
+                getattr(self, '_decision_timeout', 0.0) or 0.0)),
+        )
+        self._emit(event)
+        try:
+            result = handler(event)
+        except Exception:
+            result = None
+        if isinstance(result, str):
+            return result or None
+        if isinstance(result, dict):
+            answer = result.get('answer')
+            if isinstance(answer, str):
+                return answer or None
+        return None
+
     def chat_tool(self, name: str, arguments: dict) -> TurnResult:
         if getattr(self, '_provider_error', None):
             return TurnResult(status='error',
@@ -1101,6 +1196,10 @@ class Engine:
         if not open_turn.get('turn_id'):
             open_turn['turn_id'] = turns.new_turn_id()
         self._current_turn_id = str(open_turn.get('turn_id', ''))
+        if not getattr(self, '_sub_run', False):
+            self._root_turn_id = self._current_turn_id
+        elif not getattr(self, '_root_turn_id', ''):
+            self._root_turn_id = self._current_turn_id
         turn_start = datetime.now(timezone.utc)
         turn_duration = 0.0
         tools_schema = self._init_tooling()
@@ -1828,6 +1927,8 @@ class Engine:
             label = f'{name} {shorten(value, 80)}'
         else:
             label = name
+        if getattr(self, '_decision_handler', None) is not None:
+            return self._request_permission_decision(name, label)
         return self.ui.confirm(name, label)
 
     @staticmethod
@@ -2039,7 +2140,9 @@ class Engine:
         event.setdefault('session',
                          getattr(self.current_session, 'session_id', ''))
         event.setdefault('v', EVENT_VERSION)
-        event.setdefault('turn_id', getattr(self, '_current_turn_id', ''))
+        event.setdefault(
+            'turn_id', getattr(self, '_root_turn_id', '')
+            or getattr(self, '_current_turn_id', ''))
         event.setdefault('run_id',
                          getattr(getattr(self, 'current_run', None), 'id', None))
         event.setdefault('ts', datetime.now(timezone.utc)

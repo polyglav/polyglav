@@ -96,6 +96,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `report.webhook_secret`     | `""`                   | Shared secret for the report connector. When set, the POST carries `X-Polyglav-Timestamp` and `X-Polyglav-Signature: sha256=<hmac>` over `<timestamp>.<body>`, so the receiver can authenticate the sender and reject a replay |
 | `search_results`            | `10`                   | Number of search results to fetch (owned by `polyglav-core-web`)        |
 | `serve.allow_unauthenticated` | `false`              | Allow `polyglav serve` to bind a non-loopback host without a token. Only for a container published on loopback. See [api.md](api.md#authentication) |
+| `serve.decision_timeout`    | `120`                  | Seconds an HTTP permission or ask request waits for `POST /decisions/{request_id}` before auto-denying or returning no answer (`0` waits forever) |
 | `serve.event_buffer`        | `2000`                 | Per-turn SSE replay buffer size in events |
 | `serve.max_sessions`        | `32`                   | Maximum live session engines per workspace runtime |
 | `serve.session_idle_seconds` | `1800`                | Seconds an idle session engine stays loaded before eviction (`0` disables) |

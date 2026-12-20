@@ -30,6 +30,10 @@
         "default": 15,
         "description": "Seconds between SSE heartbeat comments while a turn emits no events"
       },
+      "serve.decision_timeout": {
+        "default": 120,
+        "description": "Seconds an HTTP permission or ask request waits for a decision before auto-denying (0 waits forever)"
+      },
       "serve.event_buffer": {
         "default": 2000,
         "description": "Per-turn EventStream buffer size for replay"

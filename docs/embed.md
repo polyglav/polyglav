@@ -110,6 +110,28 @@ plugin manager.
 every engine and approves the configured model, which is useful for embedding
 and tests. `serve.event_buffer` bounds each turn's replay buffer in `TurnHandle`.
 
+## Decision handler
+
+`Engine.set_decision_handler(fn, timeout=...)` replaces the interactive UI for
+confirmation and ask decisions. When set, a confirming tool call emits
+`permission.request` with `request_id`, `name`, `label`, and `deadline`, then
+calls `fn(event)` and allows the call only when the returned mapping has
+`{"decision": "allow"}`. The `ask` tool's user channel emits `ask.request` with
+`request_id`, `question`, `context`, `options`, `origin`, and `deadline`, then
+calls `fn(event)` and reads `{"answer": "..."}` from the result. Exceptions,
+`None`, or an empty result fail closed: deny or no answer.
+
+`Runtime.set_decision_handler(fn, timeout=...)` stores the handler for future
+session engines and applies it to live engines. Sub-engines inherit the handler
+and their own ask adapter, so a sub-agent's user-routed ask and permission
+confirm still report the sub-agent's role and session. Caller-routed asks keep
+resolving in-process through the delegating agent's provider.
+
+`serve.decision_timeout` clears an unanswered request after the configured
+seconds (auto-deny, empty answer) so a disconnected client cannot hang a worker.
+`DecisionBroker` in `polyglav-core-serve` implements this handler over HTTP
+decisions.
+
 ## UI sink protocol
 
 `polyglav.ui.UISink` is a `typing.Protocol` for the methods the loop calls as it

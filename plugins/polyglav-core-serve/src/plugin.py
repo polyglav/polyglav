@@ -10,6 +10,7 @@ SRC = Path(__file__).resolve().parent
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from broker import DecisionBroker  # noqa: E402
 from server import (ChatHandler, HeadlessServer, _allow_unauthenticated,  # noqa: E402
                     _resolve_token)
 
@@ -34,14 +35,22 @@ def _run(args):
     plugin_manager = runtime.plugin_manager
     mcp_service = (plugin_manager.service('mcp_server')
                    if plugin_manager is not None else None)
+    try:
+        decision_timeout = float(
+            config.get('serve.decision_timeout', 120) or 0)
+    except (TypeError, ValueError):
+        decision_timeout = 120.0
+    broker = DecisionBroker(runtime, timeout=decision_timeout)
+    runtime.set_decision_handler(broker.handle, timeout=decision_timeout)
     server = HeadlessServer((args.host, args.port), ChatHandler,
                             runtime=runtime, mcp_service=mcp_service,
-                            token=token)
+                            token=token, broker=broker)
     auth = 'token' if token else 'no auth'
     print(f'polyglav serve ({config.get("mode")} mode, {auth}) - '
           f'http://{args.host}:{args.port} '
           f'(POST /chat, POST /turns, GET /turns/<id>, '
-          f'GET /turns/<id>/events, POST /turns/<id>/cancel, POST /cancel, '
+          f'GET /turns/<id>/events, POST /turns/<id>/cancel, '
+          f'POST /decisions/<id>, POST /cancel, '
           f'GET /sessions, GET /health, GET /version'
           f'{", POST /mcp" if mcp_service else ""})', file=sys.stderr)
     try:
@@ -49,6 +58,7 @@ def _run(args):
     except KeyboardInterrupt:
         pass
     finally:
+        broker.close()
         server.server_close()
         runtime.close()
     return 0

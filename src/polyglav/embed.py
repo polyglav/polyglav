@@ -148,6 +148,8 @@ class Runtime:
             self._runs = runs if runs is not None else RunRegistry()
             self._sessions = self._make_sessions()
         self._sink = sink
+        self._decision_handler = None
+        self._decision_timeout = 0.0
         self._pool_lock = threading.Lock()
         self._engines: dict[str, Engine] = {}
         self._locks: dict[str, threading.Lock] = {}
@@ -217,6 +219,9 @@ class Runtime:
         engine.sessions = self._sessions
         if key:
             engine.load_or_create_session(key)
+        if self._decision_handler is not None:
+            engine.set_decision_handler(
+                self._decision_handler, timeout=self._decision_timeout)
         engine.add_observer(self._route)
         return engine
 
@@ -348,6 +353,20 @@ class Runtime:
     def run(self, prompt: str, session: str | None = None, *,
             origin: str = 'embed') -> TurnResult:
         return self.chat(prompt, session=session, origin=origin).wait()
+
+    def set_decision_handler(self, fn, timeout: float = 0.0) -> None:
+        self._decision_handler = fn
+        try:
+            self._decision_timeout = max(0.0, float(timeout or 0.0))
+        except (TypeError, ValueError):
+            self._decision_timeout = 0.0
+        with self._pool_lock:
+            engines = list(self._engines.values())
+        if self._fixed_engine is not None:
+            engines = [self._fixed_engine]
+        for engine in engines:
+            engine.set_decision_handler(
+                self._decision_handler, timeout=self._decision_timeout)
 
     def cancel(self, turn_id: str) -> bool:
         handle = self.handle(turn_id)

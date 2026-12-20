@@ -16,7 +16,7 @@ class HeadlessServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, address, handler, engine=None, mcp_service=None,
-                 token: str = '', runtime: Runtime | None = None):
+                 token: str = '', runtime: Runtime | None = None, broker=None):
         super().__init__(address, handler)
         if runtime is None and engine is not None:
             runtime = Runtime(engine=engine)
@@ -24,6 +24,10 @@ class HeadlessServer(ThreadingHTTPServer):
         self.engine = engine
         self.mcp_service = mcp_service
         self.token = str(token or '')
+        self.broker = broker
+        if self.broker is not None and self.runtime is not None:
+            self.runtime.set_decision_handler(
+                self.broker.handle, timeout=self.broker.timeout)
 
 
 def _resolve_token(args, config) -> str:
@@ -161,6 +165,31 @@ class ChatHandler(BaseHTTPRequestHandler):
             return
         self._send(409, {'error': 'turn not running'})
 
+    def _post_decision(self, request_id: str):
+        server = self.server
+        if server.broker is None:
+            self._send(404, {'error': 'not found'})
+            return
+        body = self._body()
+        if body is None:
+            return
+        decision = body.get('decision')
+        if not isinstance(decision, str) or not decision.strip():
+            self._send(400, {'error': 'missing "decision"'})
+            return
+        answer = body.get('answer')
+        code, payload = server.broker.decide(request_id, decision, answer)
+        self._send(code, payload)
+
+    def _get_turn_pending(self, turn_id: str):
+        runtime = self.server.runtime
+        if runtime.handle(turn_id) is None:
+            self._send(404, {'error': 'not found'})
+            return
+        broker = self.server.broker
+        pending = broker.pending(turn_id) if broker is not None else []
+        self._send(200, {'turn_id': turn_id, 'pending': pending})
+
     def _post_cancel(self):
         runtime = self.server.runtime
         cancelled = 0
@@ -267,6 +296,9 @@ class ChatHandler(BaseHTTPRequestHandler):
                 and segments[2] == 'cancel'):
             self._post_turn_cancel(segments[1])
             return
+        if len(segments) == 2 and segments[0] == 'decisions':
+            self._post_decision(segments[1])
+            return
         self._send(404, {'error': 'not found'})
 
     def do_GET(self):
@@ -289,6 +321,9 @@ class ChatHandler(BaseHTTPRequestHandler):
             elif (len(segments) == 3 and segments[0] == 'turns'
                   and segments[2] == 'events'):
                 self._get_turn_events(segments[1], query)
+            elif (len(segments) == 3 and segments[0] == 'turns'
+                  and segments[2] == 'pending'):
+                self._get_turn_pending(segments[1])
             else:
                 self._send(404, {'error': 'not found'})
 
