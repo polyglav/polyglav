@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -402,6 +402,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v0600" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.60.0
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#v0590-2026-12-16" class="md-nav__link">
@@ -1813,6 +1824,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v0600" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.60.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v0590-2026-12-16" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2479,6 +2501,21 @@
 
 
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="v0600">v0.60.0<a class="headerlink" href="#v0600" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Added attachment rendering to session export - Markdown session render and export print an <code>Attachment: &lt;name&gt;</code> section with MIME type, size, and stored path, and JSON export keeps the attachment part metadata. Tests: <code>polyglav-core-serve</code></li>
+<li>Fixed serve module name collisions - the serve plugin modules are named <code>api_server</code>, <code>api_stream</code>, <code>api_broker</code>, and <code>api_sessions</code>, so loading alongside another plugin that publishes a top-level <code>server</code> module no longer resolves the wrong imports</li>
+<li>Added attachments, cost events, and memory API - <code>TurnResult.cost</code> plus <code>cost</code> on <code>round.end</code>, <code>usage</code>, and <code>turn.end</code> events come from <code>cost.rates</code>. Inline chat attachments (<code>name</code>, <code>mime</code>, <code>data_base64</code>, bounded by <code>attachment_max_bytes</code>) are decoded locally, stored under <code>.polyglav/attachments/&lt;session&gt;/&lt;id&gt;/&lt;name&gt;</code> with private permissions, recorded as <code>attachment</code> session parts, announced by <code>attachment</code> events, and rendered into provider messages as inline text, <code>image_url</code> data URLs for providers with <code>supports_images</code>, or a stored-path note. <code>POST /turns</code> and <code>POST /chat</code> accept <code>attachments</code>. <code>Runtime</code> adds memory read/write/delete helpers over the workspace worktree, and <code>polyglav serve</code> adds <code>GET</code>, <code>PUT</code>, and <code>DELETE</code> on <code>/memory/{scope}/{name}</code> with write-mode gating. Docs (<code>api.md</code>, <code>config.md</code>, <code>embed.md</code>, <code>session.md</code>, <code>testing.md</code>). Tests: <code>test_attachments_memory.py</code>, <code>polyglav-core-serve</code></li>
+<li>Added catalog and workspace API - roles and teams catalogs expose structured <code>entries</code>, <code>get</code>, <code>validate_*</code>, <code>put_*</code>, and <code>delete_*</code> helpers over the existing registries, and skills expose list and detail data. <code>Workspace</code> profiles (<code>id</code>, <code>root</code>, <code>global_dir</code>, <code>plugin_roots</code>, <code>token</code>) build scoped configs, <code>Config</code> accepts an explicit <code>global_dir</code>, and <code>PluginManager</code> reads <code>plugin_roots</code> and reports plugins from those roots as <code>extra</code> while using the workspace global plugin root. Engine role, team, and skill registries follow <code>Config.global_dir</code>. <code>Runtime</code> adds workspace describe/update, masked config listing and set, plugin status/toggle, role/team/skill catalog helpers, and <code>run_role</code>/<code>run_team</code> turns that stream <code>sub.*</code> and <code>stage.*</code> events under the root turn id. Observer events routed to a turn handle get a per-handle monotonic <code>seq</code> so sub-engine sequences interleave correctly. <code>polyglav serve</code> adds <code>GET/POST/PUT/DELETE /roles</code>, <code>/teams</code>, <code>/skills</code>, run routes, <code>/plugins</code> with enable/disable, <code>GET/PATCH /workspace</code>, <code>GET /config</code>, <code>PATCH /config/{key}</code>, workspace header selection, per-workspace tokens, and <code>--workspace id=path</code>. Docs (<code>api.md</code>, <code>config.md</code>, <code>embed.md</code>, <code>plugins.md</code>, <code>testing.md</code>). Tests: <code>test_workspace_api.py</code>, <code>polyglav-core-serve</code></li>
+<li>Added provider, model, and tool API - <code>Engine.execute_tool</code> runs a tool through policy and returns output, error flag, and permission outcome while emitting <code>tool.start</code>/<code>tool.end</code>. <code>Config</code> now keeps a per-instance <code>global_dir</code> used by provider and model registries, so credentials and approvals follow the workspace profile. <code>Runtime</code> shares provider, model, and run registries across session engines and adds <code>list_tools</code>, <code>execute_tool</code> (loop tools run as streamable turns), <code>provider_entries</code>, <code>connect_provider</code> with probe-before-store, <code>remove_provider</code>, <code>check_provider</code>, <code>provider_models</code> with a 300 second cache, <code>select_model</code>, and <code>current_target</code>. <code>polyglav serve</code> adds <code>GET /tools</code>, <code>POST /tools/{name}/execute</code>, <code>GET /providers</code>, <code>POST /providers</code>, <code>DELETE /providers/{name}</code>, <code>POST /providers/{name}/check</code>, <code>GET /providers/{name}/models</code>, and <code>POST /models/select</code>. Remote tool registration stays MCP-only. Docs (<code>api.md</code>, <code>embed.md</code>, <code>testing.md</code>). Tests: <code>test_runtime_api.py</code>, <code>polyglav-core-serve</code></li>
+<li>Added session and run API - <code>SessionManager.rename</code> renames a stored session document, its <code>session_id</code>, parent <code>sub_sessions</code> entries, child <code>parent_id</code> links, <code>.tools.log</code> sidecar, and summary file across JSON, JSONL, and store backends, and <code>Runtime.rename_session</code> / <code>delete_session</code> keep live session engines consistent. <code>polyglav-core-sessions</code> registers a <code>session_export</code> service. <code>polyglav serve</code> adds <code>POST /sessions</code>, <code>GET /sessions</code> metadata with <code>q</code>/<code>role</code>/<code>limit</code>/<code>offset</code>, <code>GET /sessions/{name}</code>, <code>/transcript</code>, <code>/export?format=json|md</code>, <code>/tree</code>, <code>/sub-sessions</code>, <code>PATCH</code> rename, <code>DELETE</code>, <code>POST /sessions/import</code>, <code>POST /sessions/prune</code>, <code>GET /runs</code>, and <code>GET /runs/{id}</code>. Docs (<code>api.md</code>, <code>embed.md</code>, <code>testing.md</code>). Tests: <code>test_embed.py</code>, <code>polyglav-core-serve</code></li>
+<li>Added permission broker to serve - <code>Engine.set_decision_handler(fn, timeout=...)</code> routes tool confirms and the ask tool's user channel through a handler instead of the UI, emits <code>permission.request</code> and <code>ask.request</code> with a request id and deadline, fails closed on timeout or missing answer, and propagates the handler to sub-engines with their own ask adapter. <code>Runtime.set_decision_handler</code> applies it to live and future engines. <code>DecisionBroker</code>, <code>POST /decisions/{request_id}</code>, and <code>GET /turns/{turn_id}/pending</code> in <code>polyglav-core-serve</code> answer pending requests, and <code>serve.decision_timeout</code> auto-denies unanswered prompts. Sub-engine observer events now carry the root turn id. Docs (<code>api.md</code>, <code>embed.md</code>, <code>config.md</code>, <code>testing.md</code>). Tests: <code>test_decisions.py</code>, <code>polyglav-core-serve</code></li>
+<li>Changed serve to stream turns - <code>Runtime</code> now pools session engines per workspace with per-session locks, idle eviction (<code>serve.max_sessions</code>, <code>serve.session_idle_seconds</code>), and <code>engine</code>-level config clones, and the session manager serializes writes. <code>polyglav serve</code> is split into <code>server.py</code>, <code>stream.py</code>, and <code>plugin.py</code>, adds <code>POST /turns</code>, <code>GET /turns/{id}</code>, <code>GET /turns/{id}/events</code> (SSE with sequence ids, replay via <code>?after=</code> or <code>Last-Event-ID</code>, heartbeats, <code>serve.event_buffer</code> ring), and <code>POST /turns/{id}/cancel</code>. <code>POST /chat</code> returns <code>turn_id</code>, and legacy <code>POST /cancel</code> now also cancels running turns with a <code>turns</code> count. Docs (<code>api.md</code>, <code>embed.md</code>, <code>config.md</code>, <code>testing.md</code>). Tests: <code>test_embed.py</code>, <code>polyglav-core-serve</code></li>
+<li>Added embedded runtime and turn cancellation - each turn record and <code>TurnResult</code> carry a short <code>turn_id</code>, <code>Engine.request_cancel(turn_id)</code> flags a running turn checked between provider tokens, before each tool execution, and before the next round, and a cancelled turn ends as <code>cancelled</code> with in-flight streams closed and unstarted tool calls recorded as <code>[cancelled]</code>. <code>polyglav.embed.Runtime</code> and <code>TurnHandle</code> run turns off the caller's thread, expose a followable event stream and sink, and wait for the result. Docs (<code>embed.md</code>, <code>session.md</code>). Tests: <code>test_embed.py</code></li>
+<li>Added observer event schema v1 - the engine emits <code>turn.start</code>, <code>turn.end</code>, <code>round.start</code>, <code>round.end</code>, <code>thinking.delta</code>, <code>text.delta</code>, <code>tool.start</code>, <code>tool.progress</code>, <code>tool.end</code>, <code>usage</code>, <code>compaction.start</code>, <code>compaction</code>, <code>error</code>, <code>sub.start</code>, <code>sub.end</code>, <code>stage.start</code>, and <code>stage.end</code> with envelope fields (<code>v</code>, <code>seq</code>, <code>ts</code>, <code>turn_id</code>, <code>run_id</code>, <code>role</code>, <code>sub</code>, <code>session</code>). Renamed the observer events <code>request_start</code>, <code>request_end</code>, <code>tool_end</code>, and <code>compaction_before</code>, added <code>validate_event</code>, and defined <code>UISink</code> as a Protocol. Docs (<code>embed.md</code>, <code>architecture.md</code>, <code>index.md</code>). Tests: <code>test_events.py</code>, <code>test_engine_observer.py</code>, <code>test_metrics.py</code>, <code>polyglav-core-teams</code></li>
+<li>Added tool stats duration - at <code>verbosity.tools=all</code> and <code>verbosity.stats=all</code>, activity lines include each tool's duration and result token estimate, for example <code>(1s, 4,965 tokens)</code>, while <code>footer</code> keeps stats on Worked and Done. Docs (<code>config.md</code>, <code>tools.md</code>)</li>
+<li>Fixed thought marker visibility - thinking stages show <code>✓ Thought &lt;duration&gt;</code> when reasoning is visible for the agent or <code>verbosity.tools=all</code>, hide it only when reasoning is hidden and tool lines are off, and keep counting each thought in the step summary. Headless UI honors <code>show_thought_duration</code>. Docs (<code>config.md</code>, <code>commands.md</code>, <code>tools.md</code>)</li>
+</ul>
 <h2 id="v0590-2026-12-16">v0.59.0 - 2026-12-16<a class="headerlink" href="#v0590-2026-12-16" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Fixed verbosity preset echo - direct <code>/verbosity quiet|normal|verbose</code> changes the preset without printing a confirmation line after the echoed command. Tests: <code>test_commands.py</code></li>

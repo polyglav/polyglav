@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1481,7 +1481,7 @@
 <h2 id="one-stream-one-round-trip">One stream, one round trip<a class="headerlink" href="#one-stream-one-round-trip" title="Permanent link">&para;</a></h2>
 <p>When no tools are used, a turn is a single streaming request, with no separate non-streaming decision round. <code>chat_nonstreaming()</code> is reserved for auxiliary decisions: query refinement, tool-result analysis, compaction. The <code>&lt;thinking&gt;</code> marker split lives in the engine so thinking stays separate from content in JSON results and session logs.</p>
 <h2 id="ui-sinks">UI sinks<a class="headerlink" href="#ui-sinks" title="Permanent link">&para;</a></h2>
-<p>The loop renders through a <code>UISink</code>, an interface of methods the loop calls as events happen (<code>token</code>, <code>thinking</code>, <code>tool_status</code>, <code>tool_begin</code>, <code>tool_end</code>, <code>activity</code>, <code>turn_begin</code>, <code>turn_end</code>, <code>footer</code>, <code>confirm</code>, <code>error</code>, ...):</p>
+<p>The loop renders through a <code>UISink</code>, a <code>typing.Protocol</code> of methods the loop calls as events happen (<code>token</code>, <code>thinking</code>, <code>tool_status</code>, <code>tool_begin</code>, <code>tool_end</code>, <code>activity</code>, <code>turn_begin</code>, <code>turn_end</code>, <code>footer</code>, <code>confirm</code>, <code>error</code>, ...). Structured progress is also emitted as versioned observer events, independent of sink visibility; see <a href="../embed/">embed.md</a>:</p>
 <table>
 <thead>
 <tr>

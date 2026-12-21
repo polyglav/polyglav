@@ -1,0 +1,1602 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A terminal-native, zero-dependency agent core that runs unattended and is callable from any interface">
+      
+      
+      
+        <link rel="canonical" href="https://polyglav.github.io/polyglav/reference/embed/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Embedding and Events - Polyglav</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#embedding-and-events" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Polyglav" class="md-header__button md-logo" aria-label="Polyglav" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Polyglav
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Embedding and Events
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Polyglav" class="md-nav__button md-logo" aria-label="Polyglav" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Polyglav
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backlog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backlog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference docs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference docs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polyglav Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands &amp; CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deploy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eval/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool-use evaluation harness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fleet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent fleets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../jobs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scheduled and durable jobs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP (Model Context Protocol)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modes and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../swarm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent swarms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../teams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Teams
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../types.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    None
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/programming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Programming agents (step-by-step setup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows and usage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing tools for agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#event-schema-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event schema v1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Event schema v1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#event-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event types
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#attachments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Attachments
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#embedded-runtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Embedded runtime
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision-handler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision handler
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tools-providers-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tools, providers, models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#workspace-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workspace profile
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory-and-cost-helpers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory and cost helpers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ui-sink-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI sink protocol
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="embedding-and-events">Embedding and Events<a class="headerlink" href="#embedding-and-events" title="Permanent link">&para;</a></h1>
+<p>Polyglav's agent loop is front-end agnostic. The HTTP API, the REPL, the CLI, and
+in-process callers all drive the same engine, and structured progress is exposed
+through observer events with a versioned schema.</p>
+<h2 id="event-schema-v1">Event schema v1<a class="headerlink" href="#event-schema-v1" title="Permanent link">&para;</a></h2>
+<p>An observer is a callable <code>fn(event: dict)</code> registered with
+<code>engine.add_observer(fn)</code>. Sub-engines inherit the caller's observers, so one
+observer sees root and sub-agent events, distinguished by <code>role</code>, <code>sub</code>, and
+<code>session</code>.</p>
+<p>Every event carries the envelope fields:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v</code></td>
+<td>Schema version, currently <code>"1"</code></td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>Event type from the table below</td>
+</tr>
+<tr>
+<td><code>seq</code></td>
+<td>Monotonic per-engine sequence number, starting at <code>1</code></td>
+</tr>
+<tr>
+<td><code>ts</code></td>
+<td>UTC ISO timestamp with milliseconds</td>
+</tr>
+<tr>
+<td><code>turn_id</code></td>
+<td>Turn handle (<code>""</code> until a turn is bound)</td>
+</tr>
+<tr>
+<td><code>run_id</code></td>
+<td>Run id from <code>RunRegistry</code></td>
+</tr>
+<tr>
+<td><code>role</code></td>
+<td>Role name of the emitting engine, empty for the root</td>
+</tr>
+<tr>
+<td><code>sub</code></td>
+<td><code>true</code> when emitted by a sub-engine</td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>Session id of the emitting engine (the child session for <code>sub.*</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="event-types">Event types<a class="headerlink" href="#event-types" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Payload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>turn.start</code></td>
+<td><code>origin</code>, <code>model</code>, <code>provider</code>, <code>mode</code></td>
+</tr>
+<tr>
+<td><code>attachment</code></td>
+<td><code>part</code>, <code>attachment_id</code>, <code>name</code>, <code>mime</code>, <code>size</code>, <code>path</code></td>
+</tr>
+<tr>
+<td><code>turn.end</code></td>
+<td><code>status</code>, <code>duration</code>, <code>usage</code>, <code>finish_reason</code>, <code>cost</code></td>
+</tr>
+<tr>
+<td><code>round.start</code></td>
+<td><code>turn</code>, <code>round</code>, <code>ctx_tokens</code>, <code>context_blocks</code>, <code>started_at</code>, <code>started_mono</code></td>
+</tr>
+<tr>
+<td><code>round.end</code></td>
+<td><code>turn</code>, <code>round</code>, <code>status</code>, <code>finish_reason</code>, <code>usage</code>, <code>input_tokens</code>, <code>cache_read_tokens</code>, <code>cache_reported</code>, <code>completion_tokens</code>, <code>ctx_tokens</code>, <code>started_at</code>, <code>started_mono</code>, <code>ended_at</code>, <code>ended_mono</code>, <code>duration</code>, <code>cost</code></td>
+</tr>
+<tr>
+<td><code>thinking.delta</code></td>
+<td><code>text</code></td>
+</tr>
+<tr>
+<td><code>text.delta</code></td>
+<td><code>text</code></td>
+</tr>
+<tr>
+<td><code>tool.start</code></td>
+<td><code>turn</code>, <code>round</code>, <code>part</code>, <code>name</code>, <code>category</code>, <code>arguments</code>, <code>path</code></td>
+</tr>
+<tr>
+<td><code>tool.progress</code></td>
+<td><code>name</code>, <code>chars</code></td>
+</tr>
+<tr>
+<td><code>tool.end</code></td>
+<td><code>turn</code>, <code>round</code>, <code>part</code>, <code>name</code>, <code>category</code>, <code>arguments</code>, <code>output</code>, <code>path</code>, <code>result_tokens</code>, <code>is_error</code>, <code>duration</code></td>
+</tr>
+<tr>
+<td><code>usage</code></td>
+<td><code>turn</code>, <code>round</code>, <code>usage</code>, <code>cost</code></td>
+</tr>
+<tr>
+<td><code>compaction.start</code></td>
+<td><code>compaction_index</code>, <code>turn</code>, <code>round</code>, <code>boundary_turn</code>, <code>boundary_part</code>, <code>context_before</code>, <code>rounds_summarized</code>, <code>tokens_summarized</code></td>
+</tr>
+<tr>
+<td><code>compaction</code></td>
+<td>compaction record fields: <code>compaction_index</code>, <code>turn</code>, <code>round</code>, <code>auto</code>, <code>reason</code>, <code>usage</code>, <code>context_before</code>, <code>context_after</code></td>
+</tr>
+<tr>
+<td><code>permission.request</code></td>
+<td><code>request_id</code>, <code>name</code>, <code>label</code>, <code>deadline</code></td>
+</tr>
+<tr>
+<td><code>ask.request</code></td>
+<td><code>request_id</code>, <code>question</code>, <code>context</code>, <code>options</code>, <code>origin</code>, <code>deadline</code></td>
+</tr>
+<tr>
+<td><code>sub.start</code></td>
+<td><code>role</code>, <code>depth</code>, <code>run_id</code>, <code>task</code> (envelope <code>session</code> is the child session)</td>
+</tr>
+<tr>
+<td><code>sub.end</code></td>
+<td><code>role</code>, <code>depth</code>, <code>run_id</code>, <code>status</code></td>
+</tr>
+<tr>
+<td><code>stage.start</code></td>
+<td><code>team</code>, <code>stage</code>, <code>index</code></td>
+</tr>
+<tr>
+<td><code>stage.end</code></td>
+<td><code>team</code>, <code>stage</code>, <code>index</code>, <code>status</code></td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td><code>code</code>, <code>message</code></td>
+</tr>
+</tbody>
+</table>
+<p>Event emission does not depend on UI visibility. <code>verbosity.*</code> controls terminal
+rendering only; an attached observer receives every event listed above.</p>
+<p><code>polyglav.events.validate_event(event)</code> checks an event against the v1 schema,
+and <code>EVENT_TYPES</code> / <code>EVENT_REQUIRED</code> expose the table. Changes after v1 are
+additive only.</p>
+<p>Each turn record and <code>TurnResult</code> carry a short hex <code>turn_id</code> and a <code>cost</code>
+estimated from <code>cost.rates</code> (<code>input</code>, <code>output</code>, <code>cache_read</code> USD per million
+tokens keyed by <code>provider/model</code>, <code>provider</code>, then <code>default</code>). <code>round.end</code>,
+<code>usage</code>, and <code>turn.end</code> carry their <code>cost</code>. Events routed to a <code>TurnHandle</code>
+receive a per-handle monotonic <code>seq</code>, so sub-engine events interleave in order.</p>
+<h2 id="attachments">Attachments<a class="headerlink" href="#attachments" title="Permanent link">&para;</a></h2>
+<p><code>POST /turns</code> and <code>POST /chat</code> accept <code>attachments: [{name, mime, data_base64}]</code>,
+and <code>Runtime.chat(..., attachments=...)</code> accepts the same list plus
+<code>Runtime.run</code>. Entries are validated and base64-decoded synchronously; URL
+attachments are rejected. Each file is written under
+<code>.polyglav/attachments/&lt;session&gt;/&lt;attachment_id&gt;/&lt;safe name&gt;</code> with private
+permissions (mode <code>0600</code>), and its metadata (<code>id</code>, <code>name</code>, <code>mime</code>, <code>size</code>,
+<code>path</code>, <code>sha256</code>) is stored as an <code>attachment</code> part after the user part.
+<code>attachment_max_bytes</code> (default 10 MB) caps each decoded file.</p>
+<p>An <code>attachment</code> observer event announces each stored part after <code>turn.start</code>.
+For provider messages, text-like attachments are inlined as a text content part
+with the file text (capped at 20,000 characters), images become an
+<code>image_url</code> data URL part when the provider sets <code>supports_images = True</code>, and
+binary attachments fall back to a text note with their stored path.</p>
+<h2 id="embedded-runtime">Embedded runtime<a class="headerlink" href="#embedded-runtime" title="Permanent link">&para;</a></h2>
+<p><code>polyglav.embed.Runtime</code> wraps one engine, attaches itself as an observer, and
+runs turns off the calling thread so callers can stream events or wait for the
+result:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">polyglav.embed</span><span class="w"> </span><span class="kn">import</span> <span class="n">Runtime</span>
+
+<span class="n">runtime</span> <span class="o">=</span> <span class="n">Runtime</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s1">'/path/to/project'</span><span class="p">,</span> <span class="n">sink</span><span class="o">=</span><span class="n">my_sink</span><span class="p">)</span>
+<span class="n">handle</span> <span class="o">=</span> <span class="n">runtime</span><span class="o">.</span><span class="n">chat</span><span class="p">(</span><span class="s1">'summarize the readme'</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="s1">'work'</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">handle</span><span class="o">.</span><span class="n">events</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s1">'type'</span><span class="p">],</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'text'</span><span class="p">,</span> <span class="s1">''</span><span class="p">))</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Method or attribute</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Runtime.open(path=None, *, sink=None, ui=None, config=None, engine=None, plugin_manager=None, provider=None, runs=None, approve_models=False)</code></td>
+<td>Build a runtime from a project path or an existing config or engine</td>
+</tr>
+<tr>
+<td><code>runtime.chat(prompt, session=None, *, sink=None, origin='embed', turn_id=None)</code></td>
+<td>Start a turn and return a <code>TurnHandle</code> immediately</td>
+</tr>
+<tr>
+<td><code>runtime.run(prompt, session=None, *, origin='embed')</code></td>
+<td>Start a turn and block for its <code>TurnResult</code></td>
+</tr>
+<tr>
+<td><code>runtime.cancel(turn_id)</code></td>
+<td>Request cancellation of a running turn, returning whether the request matched</td>
+</tr>
+<tr>
+<td><code>runtime.handle(turn_id)</code></td>
+<td>The <code>TurnHandle</code> for a known turn</td>
+</tr>
+<tr>
+<td><code>runtime.sessions</code> / <code>runtime.close()</code></td>
+<td>Session manager and flush-on-close</td>
+</tr>
+</tbody>
+</table>
+<p><code>TurnHandle</code> exposes <code>turn_id</code>, <code>closed</code>, <code>result</code>, <code>error</code>, <code>events(after_seq=0, follow=True)</code>
+(also its iterator), <code>wait(timeout=None)</code> (raises <code>TimeoutError</code> when the turn is
+still running and re-raises a turn exception), and <code>cancel()</code>.</p>
+<p><code>Engine.request_cancel(turn_id=None)</code> is the underlying flag. The loop checks it
+between provider tokens, before each tool execution, and before the next round.
+A cancelled turn ends with status <code>cancelled</code>, its in-flight stream closes, any
+tool call not yet started is recorded as <code>[cancelled]</code>, and <code>round.end</code> /
+<code>turn.end</code> report <code>cancelled</code>. The REPL's paused-turn <code>continue_turn()</code> /
+<code>cancel_turn()</code> behavior is separate and unchanged.</p>
+<p>A <code>Runtime</code> owns one workspace: one plugin manager, one run registry, one
+session manager, and lazily created session engines. Each session behaves like
+its own engine (<code>runtime.chat(..., session='work')</code> and <code>session='other'</code> run
+concurrently), while turns on the same session serialize on a per-session lock.
+<code>serve.max_sessions</code> caps live engines (least recently used idle engines are
+evicted after their session is materialized), and <code>serve.session_idle_seconds</code>
+evicts idle engines on later access. <code>runtime.handles()</code> returns known turn
+handles, <code>runtime.engines()</code> the live engines, <code>runtime.default_engine()</code> the
+engine for the unnamed default session, and <code>runtime.plugin_manager</code> the shared
+plugin manager.</p>
+<p><code>Runtime.open(..., provider=..., approve_models=True)</code> injects a provider for
+every engine and approves the configured model, which is useful for embedding
+and tests. <code>serve.event_buffer</code> bounds each turn's replay buffer in <code>TurnHandle</code>.
+<code>runtime.rename_session(old, new)</code> evicts or updates the live session engine and
+renames the stored document, references, and sidecars. <code>runtime.delete_session(name)</code>
+evicts the engine, deletes the files, and gives a fixed engine a fresh session
+when its current one is removed.</p>
+<h2 id="decision-handler">Decision handler<a class="headerlink" href="#decision-handler" title="Permanent link">&para;</a></h2>
+<p><code>Engine.set_decision_handler(fn, timeout=...)</code> replaces the interactive UI for
+confirmation and ask decisions. When set, a confirming tool call emits
+<code>permission.request</code> with <code>request_id</code>, <code>name</code>, <code>label</code>, and <code>deadline</code>, then
+calls <code>fn(event)</code> and allows the call only when the returned mapping has
+<code>{"decision": "allow"}</code>. The <code>ask</code> tool's user channel emits <code>ask.request</code> with
+<code>request_id</code>, <code>question</code>, <code>context</code>, <code>options</code>, <code>origin</code>, and <code>deadline</code>, then
+calls <code>fn(event)</code> and reads <code>{"answer": "..."}</code> from the result. Exceptions,
+<code>None</code>, or an empty result fail closed: deny or no answer.</p>
+<p><code>Runtime.set_decision_handler(fn, timeout=...)</code> stores the handler for future
+session engines and applies it to live engines. Sub-engines inherit the handler
+and their own ask adapter, so a sub-agent's user-routed ask and permission
+confirm still report the sub-agent's role and session. Caller-routed asks keep
+resolving in-process through the delegating agent's provider.</p>
+<p><code>serve.decision_timeout</code> clears an unanswered request after the configured
+seconds (auto-deny, empty answer) so a disconnected client cannot hang a worker.
+<code>DecisionBroker</code> in <code>polyglav-core-serve</code> implements this handler over HTTP
+decisions.</p>
+<h2 id="tools-providers-models">Tools, providers, models<a class="headerlink" href="#tools-providers-models" title="Permanent link">&para;</a></h2>
+<p><code>Runtime.list_tools(session=None)</code> returns the tool schemas and metadata allowed
+by the policy for that session's mode. <code>Runtime.execute_tool(name, arguments=None,
+session=None)</code> runs a direct tool synchronously through the same policy and
+returns <code>{output, is_error, permission}</code>, or starts a loop tool as a persisted
+turn and returns <code>{status, turn_id, loop}</code>.</p>
+<p><code>Runtime.providers</code> and <code>Runtime.models</code> are the workspace registries, rooted at
+<code>Config.global_dir</code>. <code>Runtime.provider_entries()</code> returns masked entries,
+<code>connect_provider(provider, base_url='', api_key=None, model='')</code> probes before
+storing, and <code>remove_provider</code>, <code>check_provider</code>, <code>provider_models(provider,
+refresh=False)</code>, <code>select_model(provider, model)</code>, <code>current_target()</code>, and
+<code>update_config(key, value, persist=True, reinit_provider=False)</code> cover the HTTP
+API. Injected providers (<code>Runtime.open(..., provider=...)</code>) are never
+reinitialized by these operations.</p>
+<h2 id="workspace-profile">Workspace profile<a class="headerlink" href="#workspace-profile" title="Permanent link">&para;</a></h2>
+<p><code>polyglav.workspace.Workspace</code> describes one workspace profile: <code>id</code>, <code>root</code>
+(the project directory holding <code>.polyglav</code>), optional <code>global_dir</code> (the
+home-style base for <code>.config/polyglav</code>, credentials, models, roles, teams, and
+skills), <code>plugin_roots</code>, and an optional <code>token</code>. <code>Workspace.config()</code> builds a
+<code>Config(path=root, global_dir=...)</code> and applies the extra plugin roots.
+<code>Workspace.from_spec(id, spec)</code> accepts a path, a dict, or another profile.</p>
+<p><code>Runtime.open(..., workspace=workspace)</code> builds the runtime from the profile.
+<code>runtime.describe_workspace()</code> and <code>runtime.update_workspace(patch)</code> read and
+edit profile-level settings, <code>runtime.config_listing()</code> and
+<code>runtime.set_config(key, value)</code> expose the masked config view, and
+<code>runtime.plugin_entries()</code> / <code>runtime.set_plugin_enabled(name, enabled)</code> list
+and toggle plugins. Catalog helpers cover roles and teams
+(<code>list_roles</code>, <code>get_role</code>, <code>validate_role</code>, <code>save_role</code>, <code>delete_role</code> and the
+team equivalents), skills (<code>list_skills</code>, <code>get_skill</code>), and role or team runs
+(<code>run_role</code>, <code>run_team</code>) that return a <code>TurnHandle</code> streaming <code>sub.*</code> and
+<code>stage.*</code> events under the root turn id.</p>
+<h2 id="memory-and-cost-helpers">Memory and cost helpers<a class="headerlink" href="#memory-and-cost-helpers" title="Permanent link">&para;</a></h2>
+<p><code>Runtime.read_memory(scope, name)</code>, <code>write_memory(scope, name, content)</code>, and
+<code>delete_memory(scope, name)</code> expose the memory service for the workspace
+worktree, with scopes <code>role</code>, <code>team</code>, and <code>job</code>. <code>cost.rates</code> drives the <code>cost</code>
+field on <code>TurnResult</code>, <code>round.end</code>, <code>usage</code>, and <code>turn.end</code>.</p>
+<h2 id="ui-sink-protocol">UI sink protocol<a class="headerlink" href="#ui-sink-protocol" title="Permanent link">&para;</a></h2>
+<p><code>polyglav.ui.UISink</code> is a <code>typing.Protocol</code> for the methods the loop calls as it
+runs (<code>token</code>, <code>thinking</code>, <code>tool_begin</code>, <code>tool_end</code>, <code>tool_status</code>, <code>activity</code>,
+<code>turn_begin</code>, <code>turn_end</code>, <code>footer</code>, <code>confirm</code>, <code>ask</code>, <code>error</code>, ...). The bundled
+sinks (<code>ReplUI</code>, <code>HeadlessUI</code>, <code>SubRunUI</code>, <code>NullUI</code>) satisfy it, and
+<code>tests/test_events.py</code> checks protocol conformance.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

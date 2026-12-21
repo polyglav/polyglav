@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1868,7 +1868,7 @@
 <tr>
 <td><code>verbosity.stats</code></td>
 <td><code>"inherit"</code></td>
-<td><code>off</code> hides duration and tokens, <code>footer</code> shows them on Worked and Done, <code>all</code> also adds them to step summaries and per-tool lines</td>
+<td><code>off</code> hides duration and tokens, <code>footer</code> shows them on Worked and Done, <code>all</code> also adds them to step summaries and, at <code>tools=all</code>, appends per-tool duration and result token estimates</td>
 </tr>
 </tbody>
 </table>
@@ -1876,7 +1876,7 @@
 <p>See <a href="../config/">config.md</a> for the <code>tools.allow</code>, <code>tools.deny</code>, and <code>tool_permission</code> keys, and <a href="../security/">security.md</a> for the threat model.</p>
 <h2 id="status-and-activity-lines">Status and activity lines<a class="headerlink" href="#status-and-activity-lines" title="Permanent link">&para;</a></h2>
 <p>Tool status is ephemeral REPL/CLI UI, never persisted to session files (tool calls and results are already recorded there). The default REPL display is compact: <code>verbosity.tools = off</code> prints one summary line per run of non-call steps, and the summary always prints regardless of tool detail, for example <code>~ 1 command, 1 edit, 1 read</code>. Duration and tokens join the summary only at <code>verbosity.stats = all</code>. In every mode the live line shows the accumulating step counts, for example <code>1 command, 2 edits</code>, and each stage ends with its <code>~</code> summary. Each <code>Call</code>, <code>Delegate</code>, question, or tool error breaks the summary, prints its own line, and the next summary segment starts after it. Set <code>verbosity.tools = all</code> to print one typed activity line per tool, <code>&lt;glyph&gt; &lt;verb&gt; &lt;key_arg&gt;</code> (e.g. <code>← Read README.md</code>, <code>→ Write test.md</code>, <code>$ Shell pytest</code>). Category defaults map to glyphs: read <code>←</code> Read, write <code>→</code> Write, search <code>%</code> Search, exec <code>$</code> Run, ask <code>?</code> Ask, todo <code>-</code> Todo, call <code>↳</code> Call, delegate <code>↳</code> Delegate, catalog <code>+</code> Catalog. <code>run_command</code> overrides the exec verb with <code>Shell</code>. Unmapped categories fall back to the <code>* &lt;name&gt; &lt;value&gt;</code> one-line label. Filesystem tools use the <code>*</code> glyph with distinct verbs: <code>* Glob</code>, <code>* List</code>, <code>* Grep</code>. MCP and Git use <code>*</code>.</p>
-<p>Result contents and parameters are never printed live at any level. <code>/print</code> reprints a tool part in full, <code>/history</code> lists the parts, and <code>/diff</code> prints changed files in git diff style. At <code>verbosity.stats = all</code>, every activity line includes the tool's own result token estimate, for example <code>← Read engine.py (4,965 tokens)</code>, which is the result size divided by four and not the request or round total. Confirm prompts use the activity verb and label, for example <code>? Shell pytest - approve? [Y/n]</code>, without parameters. Call and delegate activity lines use bright blue, read mode uses teal for its prompt, and exec stays green.</p>
+<p>Result contents and parameters are never printed live at any level. <code>/print</code> reprints a tool part in full, <code>/history</code> lists the parts, and <code>/diff</code> prints changed files in git diff style. At <code>verbosity.tools = all</code> and <code>verbosity.stats = all</code>, every activity line includes the tool's duration and result token estimate, for example <code>← Read engine.py (1s, 4,965 tokens)</code>. The duration is the tool's wall time in whole seconds, and the token estimate is the result size divided by four and not the request or round total. A thinking stage ends with <code>✓ Thought &lt;duration&gt;</code> when reasoning is visible for the agent or <code>verbosity.tools = all</code>. With tool lines off the marker shows only when reasoning is visible for the agent. Confirm prompts use the activity verb and label, for example <code>? Shell pytest - approve? [Y/n]</code>, without parameters. Call and delegate activity lines use bright blue, read mode uses teal for its prompt, and exec stays green.</p>
 <p>When a tool call fails, the first line of its <code>Error:</code> result is echoed as a red <code>✗ ...</code> line under the activity line. Errors are never hidden. This applies to every tool through the shared dispatch point: the agent loop and policy-denied calls alike.</p>
 <p>Soft tool results (short one-line informational notes a tool returns instead of content, like <code>(empty file)</code>, <code>(empty directory)</code>, <code>(no matches for "x")</code>, <code>(end of content)</code>, or <code>No search results found.</code>) surface as a dimmed info line. A tool opts in by declaring a <code>note</code> predicate (a callable taking the raw result and returning whether it is a note) in its registration metadata. The result itself is unchanged and still fed to the model.</p>
 <p><code>VERDICT:</code> lines are internal review markers. The core hides them when it echoes a stored result or tool output, but keeps them when the model streams them directly. The session log always keeps the full text.</p>

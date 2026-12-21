@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1513,6 +1513,11 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Minimum length of a <code>kind='direction'</code> ask question when it has no <code>context</code> and no <code>options</code>. A shorter question is rejected with an error so the model asks a self-contained question. <code>0</code> disables the guard</td>
 </tr>
 <tr>
+<td><code>attachment_max_bytes</code></td>
+<td><code>10485760</code></td>
+<td>Maximum decoded size of one inline chat attachment in bytes. Larger attachments return <code>400</code></td>
+</tr>
+<tr>
 <td><code>ask_policy</code></td>
 <td><em>(see below)</em></td>
 <td>Routing for the <code>ask</code> tool by kind (<code>permission</code>/<code>direction</code>)</td>
@@ -1653,6 +1658,11 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Plan file directory, relative to the worktree or absolute. Plans are local by default and ignored by the <code>.polyglav/*</code> rule. See <a href="../modes/">modes.md</a></td>
 </tr>
 <tr>
+<td><code>plugin_roots</code></td>
+<td><code>[]</code></td>
+<td>Extra plugin directories searched after bundled and global plugins and before <code>.polyglav/plugins</code></td>
+</tr>
+<tr>
 <td><code>plugins</code></td>
 <td><em>(bundled)</em></td>
 <td>Plugins to load. Empty = all discovered plugins load</td>
@@ -1703,9 +1713,49 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <td>Allow <code>polyglav serve</code> to bind a non-loopback host without a token. Only for a container published on loopback. See <a href="../api/#authentication">api.md</a></td>
 </tr>
 <tr>
+<td><code>serve.catalog_write</code></td>
+<td><code>false</code></td>
+<td>Allow remote role and team catalog writes over HTTP (also requires write mode)</td>
+</tr>
+<tr>
+<td><code>serve.config_write</code></td>
+<td><code>false</code></td>
+<td>Allow remote config edits and plugin enable/disable over HTTP (also requires write mode)</td>
+</tr>
+<tr>
+<td><code>serve.decision_timeout</code></td>
+<td><code>120</code></td>
+<td>Seconds an HTTP permission or ask request waits for <code>POST /decisions/{request_id}</code> before auto-denying or returning no answer (<code>0</code> waits forever)</td>
+</tr>
+<tr>
+<td><code>serve.event_buffer</code></td>
+<td><code>2000</code></td>
+<td>Per-turn SSE replay buffer size in events</td>
+</tr>
+<tr>
+<td><code>serve.max_sessions</code></td>
+<td><code>32</code></td>
+<td>Maximum live session engines per workspace runtime</td>
+</tr>
+<tr>
+<td><code>serve.session_idle_seconds</code></td>
+<td><code>1800</code></td>
+<td>Seconds an idle session engine stays loaded before eviction (<code>0</code> disables)</td>
+</tr>
+<tr>
+<td><code>serve.stream_heartbeat</code></td>
+<td><code>15</code></td>
+<td>Seconds between SSE heartbeat comments while a turn emits no events</td>
+</tr>
+<tr>
 <td><code>serve.token</code></td>
 <td><code>""</code></td>
 <td>Bearer token required on every serve route except <code>/health</code> and <code>/version</code> (owned by <code>polyglav-core-serve</code>, also <code>POLYGLAV_TOKEN</code> and <code>--token</code>). A non-loopback bind without one refuses to start</td>
+</tr>
+<tr>
+<td><code>serve.workspaces</code></td>
+<td><code>{}</code></td>
+<td>Named workspaces for multi-workspace serving: id to <code>{path, global_dir?, plugin_roots?, token?}</code></td>
 </tr>
 <tr>
 <td><code>show_version</code></td>
@@ -1795,9 +1845,10 @@ polyglav<span class="w"> </span>config<span class="w"> </span><span class="nb">u
 <li><code>main</code> - the agent the user talks to, with or without a role.</li>
 <li><code>all</code> - the user-facing agent plus every sub-run, including role-less siblings.</li>
 </ul>
+<p>A thinking stage ends with <code>✓ Thought &lt;duration&gt;</code> when the reasoning scope is visible for that agent or <code>verbosity.tools</code> is <code>all</code>. The line is hidden only when reasoning is hidden for the agent and tool lines are off, while every thought is still counted in the step summary.</p>
 <p><code>verbosity.subruns</code> controls sub-run detail. <code>off</code> hides the task and result and keeps the stage line and step summary. <code>summary</code> shows the task and final result, both dimmed, and <code>full</code> also streams the sub-run work dimmed. Presets map <code>quiet</code> to <code>off</code>, <code>normal</code> to <code>summary</code>, and <code>verbose</code> to <code>full</code>. Old keys and values are not migrated and fall back to the preset default.</p>
 <p><code>verbosity.tools</code> controls per-call lines. <code>off</code> keeps the compact step summary and hides individual call lines, so tool occurrences still show as <code>~ 1 command, 1 edit, 1 read</code>. <code>all</code> prints one glyph line per call, such as <code>← Read engine.py</code>, without parameters or result contents. Tool output is never printed live. <code>/print</code> reprints a tool part, and <code>/history</code> lists the parts. <code>/diff</code> prints changed files in git diff style. The summary always prints, and each Call, Delegate, question, or tool error breaks it into a new segment. The footer uses parentheses, for example <code>✓ Done (24m 44s, 5.1M tokens)</code>. Context size stays in <code>/status</code> and <code>/context</code>, and each sub-agent reports its own tokens when it returns. <code>/verbosity</code> shows the effective values, what each level hides, and allowed options. <code>/status</code> and <code>/context</code> report context, input, output, thinking, and request token counts.</p>
-<p><code>verbosity.stats</code> controls every duration and token number. <code>off</code> hides them all, <code>footer</code> shows them on <code>✓ Worked</code> and the <code>✓ Done</code> footer and keeps the live elapsed time, and <code>all</code> also adds them to <code>~</code> step summaries, reports model speed on the footer, and appends the per-tool token estimate at <code>verbosity.tools=all</code>.</p>
+<p><code>verbosity.stats</code> controls every duration and token number. <code>off</code> hides them all, <code>footer</code> shows them on <code>✓ Worked</code> and the <code>✓ Done</code> footer and keeps the live elapsed time, and <code>all</code> also adds them to <code>~</code> step summaries, reports model speed on the footer, and appends the per-tool duration and result token estimate at <code>verbosity.tools=all</code>.</p>
 <h3 id="modes"><code>modes</code><a class="headerlink" href="#modes" title="Permanent link">&para;</a></h3>
 <p>There are two modes: <code>read</code> (default, described as <strong>plan</strong>) and <code>write</code> (described as <strong>work</strong>). <code>read</code> allows read-class permission keys plus the bookkeeping tools <code>plan_write</code> and <code>todo</code>, and denies every workspace write key. <code>write</code> leaves write keys to <code>tool_permission</code>. A mode may set a <code>cap</code>, a description, an instruction block, and a submitted-line color:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

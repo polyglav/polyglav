@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -530,6 +530,72 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#post-turns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /turns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-turnsturn_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /turns/{turn_id}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-turnsturn_idevents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /turns/{turn_id}/events
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-turnsturn_idpending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /turns/{turn_id}/pending
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-decisionsrequest_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /decisions/{request_id}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-turnsturn_idcancel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /turns/{turn_id}/cancel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#as-a-tool-for-another-agent-or-ui" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -556,6 +622,270 @@
     <span class="md-ellipsis">
       
         GET /sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnametranscript" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/transcript
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#patch-sessionsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /sessions/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#delete-sessionsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /sessions/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnameexportformatjsonmd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/export?format=json|md
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-sessionsimport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /sessions/import
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnametree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/tree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnamesub-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/sub-sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-sessionsprune" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /sessions/prune
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-runs-and-get-runsid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /runs and GET /runs/{id}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-toolsnameexecute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /tools/{name}/execute
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /providers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /providers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#delete-providersname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /providers/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-providersnamecheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /providers/{name}/check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-providersnamemodelsrefresh1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /providers/{name}/models?refresh=1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-modelsselect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /models/select
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roles-teams-and-skills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles, teams, and skills
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plugins-workspace-and-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plugins, workspace, and config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost-and-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost and usage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory-endpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory endpoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi-workspace-serving" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-workspace serving
       
     </span>
   </a>
@@ -1265,6 +1595,72 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#post-turns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /turns
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-turnsturn_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /turns/{turn_id}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-turnsturn_idevents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /turns/{turn_id}/events
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-turnsturn_idpending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /turns/{turn_id}/pending
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-decisionsrequest_id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /decisions/{request_id}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-turnsturn_idcancel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /turns/{turn_id}/cancel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#as-a-tool-for-another-agent-or-ui" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1291,6 +1687,270 @@
     <span class="md-ellipsis">
       
         GET /sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnametranscript" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/transcript
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#patch-sessionsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PATCH /sessions/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#delete-sessionsname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /sessions/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnameexportformatjsonmd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/export?format=json|md
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-sessionsimport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /sessions/import
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnametree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/tree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-sessionsnamesub-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /sessions/{name}/sub-sessions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-sessionsprune" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /sessions/prune
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-runs-and-get-runsid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /runs and GET /runs/{id}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-toolsnameexecute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /tools/{name}/execute
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /providers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /providers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#delete-providersname" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DELETE /providers/{name}
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-providersnamecheck" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /providers/{name}/check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-providersnamemodelsrefresh1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /providers/{name}/models?refresh=1
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-modelsselect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /models/select
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roles-teams-and-skills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles, teams, and skills
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plugins-workspace-and-config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plugins, workspace, and config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost-and-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost and usage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory-endpoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory endpoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multi-workspace-serving" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multi-workspace serving
       
     </span>
   </a>
@@ -1339,7 +1999,7 @@
 <h1 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h1>
 <p><code>polyglav serve</code> runs an HTTP JSON API on <code>127.0.0.1:8787</code> by default (override with <code>--host</code> / <code>--port</code>).</p>
 <div class="highlight"><pre><span></span><code>polyglav<span class="w"> </span>serve
-<span class="c1"># polyglav serve (read mode, no auth) - http://127.0.0.1:8787 (POST /chat, POST /cancel, GET /sessions, GET /health, GET /version)</span>
+<span class="c1"># polyglav serve (read mode, no auth) - http://127.0.0.1:8787 (POST /chat, POST /turns, GET /turns/&lt;id&gt;, GET /turns/&lt;id&gt;/events, POST /turns/&lt;id&gt;/cancel, POST /cancel, GET /sessions, GET /health, GET /version)</span>
 </code></pre></div>
 <p>All responses are JSON with <code>Content-Type: application/json</code>.</p>
 <h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
@@ -1378,16 +2038,252 @@ curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authoriz
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"prompt": "Hi", "session": "api"}'</span>
 </code></pre></div>
 <p>Response is the same <code>TurnResult</code> the CLI returns (see the README). <code>session</code> is the resolved session name. Errors: <code>400</code> for a missing/empty <code>prompt</code> or invalid JSON body.</p>
-<p><code>POST /chat</code> returns the completed turn. The REPL and CLI stream live output.</p>
-<h2 id="as-a-tool-for-another-agent-or-ui">As a tool for another agent or UI<a class="headerlink" href="#as-a-tool-for-another-agent-or-ui" title="Permanent link">&para;</a></h2>
-<p><code>POST /chat</code> is the full-turn entry point for a UI or another agent. <code>POST /cancel</code> stops a paused turn and <code>GET /sessions</code> reads saved sessions. In write mode, the prompt can use the <code>catalog</code> tool to create roles, teams, and skills. The same mode and tool policy apply to every caller. For structured tool calls and session resources, use MCP. Jobs and fleet are CLI-first today.</p>
-<h2 id="post-cancel">POST /cancel<a class="headerlink" href="#post-cancel" title="Permanent link">&para;</a></h2>
-<p>Cancels the current paused turn. The response is <code>{"status": "cancelled"}</code> when a turn was paused, or <code>{"status": "idle"}</code> when there was nothing to cancel.</p>
-<h2 id="get-sessions">GET /sessions<a class="headerlink" href="#get-sessions" title="Permanent link">&para;</a></h2>
-<p>Lists saved session names.</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>localhost:8787/sessions
-<span class="c1"># {"sessions": ["ses_20260814_192251_ab12cd", "api"]}</span>
+<p><code>POST /chat</code> returns the completed turn; the response also carries the turn's <code>turn_id</code>. The REPL and CLI stream live output. For live events over HTTP use <code>POST /turns</code>.</p>
+<p>Both <code>POST /turns</code> and <code>POST /chat</code> accept optional chat attachments:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"prompt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"summarize this"</span><span class="p">,</span><span class="w"> </span><span class="nt">"attachments"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"notes.txt"</span><span class="p">,</span><span class="w"> </span><span class="nt">"mime"</span><span class="p">:</span><span class="w"> </span><span class="s2">"text/plain"</span><span class="p">,</span><span class="w"> </span><span class="nt">"data_base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"aGVsbG8="</span><span class="p">}</span>
+<span class="p">]}</span>
 </code></pre></div>
+<p>Each attachment needs <code>name</code> and <code>data_base64</code>; <code>mime</code> defaults to
+<code>application/octet-stream</code>. URL attachments are rejected and each decoded file
+must fit <code>attachment_max_bytes</code> (default 10 MB). Invalid entries return <code>400</code>
+before the turn starts. Files are stored under
+<code>.polyglav/attachments/&lt;session&gt;/&lt;id&gt;/&lt;name&gt;</code>, recorded as <code>attachment</code> parts
+in the session transcript, and announced by <code>attachment</code> events. Text
+attachments are inlined for the model, images use an <code>image_url</code> part when the
+provider supports images, and other binary attachments appear as a note with
+their path.</p>
+<h2 id="post-turns">POST /turns<a class="headerlink" href="#post-turns" title="Permanent link">&para;</a></h2>
+<p>Starts a turn and returns immediately with a turn handle. Request body:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prompt</code></td>
+<td>string</td>
+<td><strong>Required.</strong> The user message</td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>string</td>
+<td>Optional. Load or create a persistent session by name</td>
+</tr>
+<tr>
+<td><code>origin</code></td>
+<td>string</td>
+<td>Optional. Recorded as the user part's origin (default <code>api</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Response: <code>202 {"turn_id": "&lt;hex&gt;", "status": "running"}</code>. Turns on the same session are serialized; different sessions run concurrently on separate engines.</p>
+<h2 id="get-turnsturn_id">GET /turns/{turn_id}<a class="headerlink" href="#get-turnsturn_id" title="Permanent link">&para;</a></h2>
+<p>Returns the turn handle state: <code>{"turn_id", "closed"}</code>, plus <code>"status"</code> and <code>"result"</code> (a <code>TurnResult</code> object) when the turn finished, or <code>"status": "error"</code> and <code>"error"</code> when the worker raised. Unknown ids return <code>404</code>.</p>
+<h2 id="get-turnsturn_idevents">GET /turns/{turn_id}/events<a class="headerlink" href="#get-turnsturn_idevents" title="Permanent link">&para;</a></h2>
+<p>Server-Sent Events stream of the turn's v1 events (see <a href="../embed/#event-schema-v1">embed.md</a>). Each event is sent as <code>id: &lt;seq&gt;</code>, <code>event: &lt;type&gt;</code>, and <code>data: &lt;json&gt;</code>. The stream ends after the final <code>turn.end</code> event. Heartbeat comments (<code>: heartbeat</code>) are written every <code>serve.stream_heartbeat</code> seconds while the turn is quiet.</p>
+<p>Replay from a sequence number with <code>?after=&lt;seq&gt;</code> or the <code>Last-Event-ID</code> header, bounded by the per-turn <code>serve.event_buffer</code> events. Browser <code>EventSource</code> clients cannot set an <code>Authorization</code> header, so send the bearer token with <code>fetch()</code> streaming instead.</p>
+<p>When a tool call needs confirmation the turn emits <code>permission.request</code> and blocks. When the <code>ask</code> tool reaches the user the turn emits <code>ask.request</code> and blocks. Both carry a <code>request_id</code> and <code>deadline</code>, and neither blocks the HTTP server.</p>
+<h2 id="get-turnsturn_idpending">GET /turns/{turn_id}/pending<a class="headerlink" href="#get-turnsturn_idpending" title="Permanent link">&para;</a></h2>
+<p>Lists the turn's open decision requests: <code>{"turn_id": "...", "pending": [{"request_id", "type", "turn_id", "deadline", "role", "session", ...}]}</code>. A <code>permission.request</code> entry carries <code>name</code> and <code>label</code>. An <code>ask.request</code> entry carries <code>question</code>, <code>context</code>, <code>options</code>, and <code>origin</code>.</p>
+<h2 id="post-decisionsrequest_id">POST /decisions/{request_id}<a class="headerlink" href="#post-decisionsrequest_id" title="Permanent link">&para;</a></h2>
+<p>Answers a pending <code>permission.request</code> or <code>ask.request</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Request field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>decision</code></td>
+<td>string</td>
+<td>Required. <code>allow</code> or <code>deny</code> for a permission request. <code>answer</code> or <code>deny</code> for an ask request</td>
+</tr>
+<tr>
+<td><code>answer</code></td>
+<td>string</td>
+<td>The answer text when <code>decision</code> is <code>answer</code></td>
+</tr>
+</tbody>
+</table>
+<p>Responses: <code>200 {"status": "decided", "request_id", "decision"}</code>. <code>404</code> when the request id is unknown, already decided, or expired. <code>400</code> when the decision or answer does not match the request type. An unanswered request times out after <code>serve.decision_timeout</code> (default 120 seconds) and is denied or given an empty answer.</p>
+<h2 id="post-turnsturn_idcancel">POST /turns/{turn_id}/cancel<a class="headerlink" href="#post-turnsturn_idcancel" title="Permanent link">&para;</a></h2>
+<p>Requests cancellation of one running turn: <code>200 {"status": "cancelling", "turn_id": "..."}</code>. Unknown or already finished turns return <code>404</code>, and a queued turn that is not running returns <code>409</code>. The loop checks the request between provider tokens, before each tool execution, and before the next round. The turn ends with status <code>cancelled</code>, and any tool call not yet started is recorded as <code>[cancelled]</code>.</p>
+<h2 id="as-a-tool-for-another-agent-or-ui">As a tool for another agent or UI<a class="headerlink" href="#as-a-tool-for-another-agent-or-ui" title="Permanent link">&para;</a></h2>
+<p><code>POST /chat</code> is the full-turn entry point for a UI or another agent. <code>POST /turns</code> plus <code>GET /turns/{turn_id}/events</code> streams a live turn, and <code>POST /turns/{turn_id}/cancel</code> stops it. <code>POST /cancel</code> keeps its legacy behavior for paused turns and also cancels running turns. <code>GET /sessions</code> reads saved session names. In write mode, the prompt can use the <code>catalog</code> tool to create roles, teams, and skills. The same mode and tool policy apply to every caller. For structured tool calls and session resources, use MCP. Jobs and fleet are CLI-first today.</p>
+<h2 id="post-cancel">POST /cancel<a class="headerlink" href="#post-cancel" title="Permanent link">&para;</a></h2>
+<p>Cancels paused turns in the workspace and running turns when none are paused. The response is <code>{"status": "cancelled", "turns": N}</code> when anything was cancelled, or <code>{"status": "idle"}</code> when there was nothing to cancel. For one turn, use <code>POST /turns/{turn_id}/cancel</code>.</p>
+<h2 id="get-sessions">GET /sessions<a class="headerlink" href="#get-sessions" title="Permanent link">&para;</a></h2>
+<p>Lists saved sessions. Response: <code>{"sessions": [names...], "items": [metadata...], "total": N}</code>. Each item carries <code>name</code>, <code>session_id</code>, <code>title</code>, <code>outcome</code>, <code>idle_at</code>, <code>created_at</code>, <code>updated_at</code>, <code>role</code>, <code>team</code>, <code>parent</code>, <code>turns</code>, and <code>sub_sessions</code>. Query parameters: <code>q</code> matches name, title, role, or team, <code>role</code> filters exactly, and <code>limit</code> and <code>offset</code> paginate.</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>localhost:8787/sessions
+<span class="c1"># {"sessions": ["ses_20260814_192251_ab12cd", "api"], "items": [...], "total": 2}</span>
+</code></pre></div>
+<h2 id="post-sessions">POST /sessions<a class="headerlink" href="#post-sessions" title="Permanent link">&para;</a></h2>
+<p>Creates an empty session: <code>{"name": "optional", "role": "optional"}</code> returns <code>201 {"session": meta}</code>. An existing name returns <code>409</code> and an invalid name returns <code>400</code>.</p>
+<h2 id="get-sessionsname">GET /sessions/{name}<a class="headerlink" href="#get-sessionsname" title="Permanent link">&para;</a></h2>
+<p>Returns <code>{"session": meta, "turns": [summaries]}</code> with each turn's index, <code>turn_id</code>, status, timestamps, model, provider, mode, usage, context tokens, finish reason, and part count. Unknown names return <code>404</code>.</p>
+<h2 id="get-sessionsnametranscript">GET /sessions/{name}/transcript<a class="headerlink" href="#get-sessionsnametranscript" title="Permanent link">&para;</a></h2>
+<p>Returns <code>{"session": meta, "turns": [...], "errors": [...], "permissions": [...]}</code> with full turn and part data. Tool parts with an output ref keep their summary as <code>output</code>.</p>
+<h2 id="patch-sessionsname">PATCH /sessions/{name}<a class="headerlink" href="#patch-sessionsname" title="Permanent link">&para;</a></h2>
+<p>Renames a session: <code>{"name": "new"}</code> returns <code>200 {"status": "renamed", "old": "...", "session": meta}</code>. The stored document name and id, parent <code>sub_sessions</code> lists, child <code>parent_id</code> links, <code>.tools.log</code> sidecar, and summary file follow the new name. Unknown names return <code>404</code>, a collision or a running session returns <code>409</code>, and an invalid name returns <code>400</code>.</p>
+<h2 id="delete-sessionsname">DELETE /sessions/{name}<a class="headerlink" href="#delete-sessionsname" title="Permanent link">&para;</a></h2>
+<p>Deletes a session and its sidecars: <code>200 {"deleted": "name"}</code>. Unknown names return <code>404</code> and a running session returns <code>409</code>.</p>
+<h2 id="get-sessionsnameexportformatjsonmd">GET /sessions/{name}/export?format=json|md<a class="headerlink" href="#get-sessionsnameexportformatjsonmd" title="Permanent link">&para;</a></h2>
+<p>Exports a session. <code>format=json</code> (default) returns the export document; <code>format=md</code> returns the rendered Markdown transcript with <code>Content-Type: text/markdown</code>. Unknown names return <code>404</code> and other formats return <code>400</code>.</p>
+<h2 id="post-sessionsimport">POST /sessions/import<a class="headerlink" href="#post-sessionsimport" title="Permanent link">&para;</a></h2>
+<p>Imports a session document: <code>{"document": {...}, "name": "optional", "force": false}</code> or a raw document as the body. Returns <code>201 {"session": meta}</code>. An existing target name without <code>force</code> returns <code>409</code> and an invalid document returns <code>400</code>.</p>
+<h2 id="get-sessionsnametree">GET /sessions/{name}/tree<a class="headerlink" href="#get-sessionsnametree" title="Permanent link">&para;</a></h2>
+<p>Returns <code>{"session": name, "tree": [nodes]}</code> with <code>depth</code> on each node, including sub-sessions. Unknown names return <code>404</code>.</p>
+<h2 id="get-sessionsnamesub-sessions">GET /sessions/{name}/sub-sessions<a class="headerlink" href="#get-sessionsnamesub-sessions" title="Permanent link">&para;</a></h2>
+<p>Lists the direct child sessions used for handoff inspection: <code>{"session": name, "sub_sessions": [meta...]}</code>.</p>
+<h2 id="post-sessionsprune">POST /sessions/prune<a class="headerlink" href="#post-sessionsprune" title="Permanent link">&para;</a></h2>
+<p>Prunes old session files: <code>{"older_than_days": N, "dry_run": false, "keep": "optional"}</code>. Returns <code>{"removed", "bytes", "sessions", "dry_run", "older_than_days"}</code>. <code>keep</code> defaults to the most recently used live session.</p>
+<h2 id="get-runs-and-get-runsid">GET /runs and GET /runs/{id}<a class="headerlink" href="#get-runs-and-get-runsid" title="Permanent link">&para;</a></h2>
+<p><code>GET /runs</code> lists runs with <code>{"runs": [...], "count": N}</code>. <code>GET /runs/{id}</code> returns <code>{"run": {...}, "children": [...], "rollup": {...}}</code>. Run dicts carry id, role, session, session id, parent, child ids, task, status, timestamps, usage, and duration. Unknown ids return <code>404</code>.</p>
+<h2 id="get-tools">GET /tools<a class="headerlink" href="#get-tools" title="Permanent link">&para;</a></h2>
+<p>Lists registered tools allowed by the current mode and tool policy: <code>{"tools": [{"name", "description", "category", "permission", "loop", "aliases", "parameters"}], "count": N}</code>. Pass <code>?session=&lt;name&gt;</code> to list with that session's mode. Registering external tools over HTTP is intentionally not provided. Use <code>POST /mcp</code> and the MCP server protocol for remote tool registration.</p>
+<h2 id="post-toolsnameexecute">POST /tools/{name}/execute<a class="headerlink" href="#post-toolsnameexecute" title="Permanent link">&para;</a></h2>
+<p>Executes one tool: <code>{"arguments": {...}, "session": "optional"}</code>. The request passes through the same <code>ToolPolicy</code> as a model call, and a confirmation routes through <code>permission.request</code> and <code>POST /decisions/{request_id}</code> when the broker is enabled.</p>
+<p>A direct tool returns <code>200 {"output", "is_error", "permission"}</code> where <code>permission</code> is <code>allowed</code>, <code>confirmed</code>, <code>granted</code>, <code>declined</code>, <code>denied</code>, or <code>unknown</code>. Loop tools (<code>call</code>, <code>delegate</code>) run as a persisted agent turn and return <code>202 {"status": "running", "loop": true, "turn_id": "&lt;hex&gt;"}</code>; follow it with <code>GET /turns/{turn_id}/events</code> or <code>GET /turns/{turn_id}</code>. Unknown tools return <code>404</code> and bad arguments return <code>400</code>.</p>
+<h2 id="get-providers">GET /providers<a class="headerlink" href="#get-providers" title="Permanent link">&para;</a></h2>
+<p>Lists configured provider connections and the active target:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"providers"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="s2">"provider"</span><span class="p">,</span><span class="w"> </span><span class="s2">"base_url"</span><span class="p">,</span><span class="w"> </span><span class="s2">"api_key"</span><span class="p">,</span><span class="w"> </span><span class="s2">"has_key"</span><span class="p">,</span><span class="w"> </span><span class="s2">"added_at"</span><span class="p">,</span><span class="w"> </span><span class="s2">"last_used"</span><span class="p">}],</span>
+<span class="w"> </span><span class="nt">"current"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="s2">"provider"</span><span class="p">,</span><span class="w"> </span><span class="s2">"model"</span><span class="p">,</span><span class="w"> </span><span class="s2">"base_url"</span><span class="p">,</span><span class="w"> </span><span class="s2">"mode"</span><span class="p">},</span>
+<span class="w"> </span><span class="nt">"available"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"anthropic"</span><span class="p">,</span><span class="w"> </span><span class="s2">"groq"</span><span class="p">,</span><span class="w"> </span><span class="s2">"ollama"</span><span class="p">,</span><span class="w"> </span><span class="s2">"openai-compatible"</span><span class="p">,</span><span class="w"> </span><span class="err">...</span><span class="p">]}</span>
+</code></pre></div>
+<p>API keys are masked to a prefix and suffix and never returned in full.</p>
+<h2 id="post-providers">POST /providers<a class="headerlink" href="#post-providers" title="Permanent link">&para;</a></h2>
+<p>Connects a provider: <code>{"provider", "base_url"?, "api_key"?, "model"?}</code>. A missing provider name is detected from <code>base_url</code> when possible, an unknown provider without a custom <code>base_url</code> returns <code>400</code>, and the connection is probed with <code>check_connection</code> before saving. Responses are <code>200 {"provider", "connected", "message", "models"}</code>; a failed probe returns <code>connected: false</code> and stores nothing. On success the entry is stored in the workspace's provider registry, and <code>model</code> also approves it and sets the workspace default model.</p>
+<h2 id="delete-providersname">DELETE /providers/{name}<a class="headerlink" href="#delete-providersname" title="Permanent link">&para;</a></h2>
+<p>Removes a stored provider connection: <code>200 {"deleted": "name"}</code>, or <code>404</code> when it is not stored.</p>
+<h2 id="post-providersnamecheck">POST /providers/{name}/check<a class="headerlink" href="#post-providersnamecheck" title="Permanent link">&para;</a></h2>
+<p>Probes a provider connection, optionally overriding <code>base_url</code>, <code>api_key</code>, or <code>model</code> in the body: <code>200 {"provider", "connected", "message", "models"}</code>.</p>
+<h2 id="get-providersnamemodelsrefresh1">GET /providers/{name}/models?refresh=1<a class="headerlink" href="#get-providersnamemodelsrefresh1" title="Permanent link">&para;</a></h2>
+<p>Lists a provider's advertised models: <code>200 {"provider", "models": [...], "error", "cached"}</code>. Results are cached for 300 seconds unless <code>refresh</code> is truthy, and model limits learned during the probe are cached in the model registry.</p>
+<h2 id="post-modelsselect">POST /models/select<a class="headerlink" href="#post-modelsselect" title="Permanent link">&para;</a></h2>
+<p>Sets the workspace default model: <code>{"provider", "model"}</code> returns <code>200 {"status": "selected", "provider", "model", "base_url", "mode"}</code>. The model is recorded as approved and live engines are reinitialized. Unknown providers and missing fields return <code>400</code>.</p>
+<h2 id="roles-teams-and-skills">Roles, teams, and skills<a class="headerlink" href="#roles-teams-and-skills" title="Permanent link">&para;</a></h2>
+<p>Catalog endpoints return structured definitions:</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /roles</code></td>
+<td><code>{"roles": [{name, description, model, skills, tags, callable, origin}]}</code></td>
+</tr>
+<tr>
+<td><code>GET /roles/{name}</code></td>
+<td>Full role definition with <code>system_prompt</code>, <code>instructions</code>, permission maps, <code>ask_policy</code>, and <code>origin</code>; <code>404</code> if missing</td>
+</tr>
+<tr>
+<td><code>POST /roles</code></td>
+<td>Create or override a role (write mode and <code>serve.catalog_write=true</code> required): body fields plus <code>name</code>; <code>201 {"role": ...}</code>; <code>400</code> for validation errors</td>
+</tr>
+<tr>
+<td><code>PUT /roles/{name}</code></td>
+<td>Update or override a role (same gate); <code>200 {"role": ...}</code></td>
+</tr>
+<tr>
+<td><code>DELETE /roles/{name}</code></td>
+<td>Remove a local role; <code>404</code> if missing, <code>409</code> when the role is non-local (override it instead)</td>
+</tr>
+<tr>
+<td><code>POST /roles/validate</code></td>
+<td>Validate <code>{name, ...fields}</code> without saving: <code>{"name", "valid", "errors"}</code></td>
+</tr>
+<tr>
+<td><code>GET /teams</code>, <code>GET /teams/{name}</code>, <code>POST /teams</code>, <code>PUT /teams/{name}</code>, <code>DELETE /teams/{name}</code>, <code>POST /teams/validate</code></td>
+<td>Same shape for team definitions with a structured <code>team</code> key and stage or member lists</td>
+</tr>
+<tr>
+<td><code>POST /roles/{name}/run</code>, <code>POST /teams/{name}/run</code></td>
+<td>Start a role or team run as a turn: <code>{task, session?, mode?, origin?}</code> returns <code>202 {"turn_id", "status": "running", "role"\|"team": name}</code>; unknown names return <code>404</code></td>
+</tr>
+<tr>
+<td><code>GET /skills</code>, <code>GET /skills/{name}</code></td>
+<td>List skill metadata or read one skill including <code>content</code> and <code>origin</code></td>
+</tr>
+</tbody>
+</table>
+<p>Catalog writes require <code>mode=write</code> and <code>serve.catalog_write=true</code>. Otherwise the response is <code>403</code>.</p>
+<h2 id="plugins-workspace-and-config">Plugins, workspace, and config<a class="headerlink" href="#plugins-workspace-and-config" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /plugins</code></td>
+<td>Lists discovered plugins with <code>name</code>, <code>version</code>, <code>description</code>, <code>origin</code> (<code>bundled</code>, <code>global</code>, <code>extra</code>, <code>local</code>), <code>status</code>, <code>error</code>, <code>depends</code>, and <code>provides</code></td>
+</tr>
+<tr>
+<td><code>POST /plugins/{name}/enable</code>, <code>POST /plugins/{name}/disable</code></td>
+<td>Toggle a plugin in the workspace <code>plugins</code> list and reload discovery (write mode and <code>serve.config_write=true</code> required); returns <code>200 {"plugin": {name, status, error, enabled}}</code></td>
+</tr>
+<tr>
+<td><code>GET /workspace</code></td>
+<td>Returns the active workspace profile: <code>id</code>, <code>root</code>, <code>global_dir</code>, <code>plugin_roots</code>, <code>plugins</code>, <code>mode</code>, <code>model</code>, <code>catalog_write</code>, <code>config_write</code></td>
+</tr>
+<tr>
+<td><code>PATCH /workspace</code></td>
+<td>Updates profile-level fields (<code>mode</code>, <code>model</code>, <code>plugins</code>, <code>plugin_roots</code>, <code>catalog_write</code>, <code>config_write</code>) in write mode and persists to the local config; unknown or invalid fields return <code>400</code></td>
+</tr>
+<tr>
+<td><code>GET /config</code></td>
+<td>Lists every config key with masked secret values, plus <code>origin</code>, <code>description</code>, <code>owner</code>, and <code>default</code></td>
+</tr>
+<tr>
+<td><code>PATCH /config/{key}</code></td>
+<td>Sets one config key: <code>{"value": ...}</code>. Requires write mode and <code>serve.config_write=true</code>; unknown keys return <code>400</code>, and <code>api_key</code> or <code>token</code> values are returned masked</td>
+</tr>
+</tbody>
+</table>
+<p><code>plugin_roots</code> adds plugin directories searched after the bundled and global plugin folders and before the workspace's <code>.polyglav/plugins</code>. A plugin loaded from one of those directories reports <code>origin: "extra"</code>.</p>
+<h2 id="cost-and-usage">Cost and usage<a class="headerlink" href="#cost-and-usage" title="Permanent link">&para;</a></h2>
+<p><code>TurnResult</code> includes <code>cost</code>, and <code>round.end</code>, <code>usage</code>, and <code>turn.end</code> events carry per-round and per-turn <code>cost</code> values computed from <code>cost.rates</code> (<code>input</code>, <code>output</code>, <code>cache_read</code> USD per million tokens keyed by <code>provider/model</code>, then <code>provider</code>, then <code>default</code>).</p>
+<h2 id="memory-endpoints">Memory endpoints<a class="headerlink" href="#memory-endpoints" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /memory/{scope}/{name}</code></td>
+<td>Reads memory: <code>{"scope", "name", "content", "exists"}</code>. Scopes are <code>role</code>, <code>team</code>, and <code>job</code></td>
+</tr>
+<tr>
+<td><code>PUT /memory/{scope}/{name}</code></td>
+<td>Writes memory in write mode: <code>{"content": "..."}</code> returns the stored record</td>
+</tr>
+<tr>
+<td><code>DELETE /memory/{scope}/{name}</code></td>
+<td>Deletes the memory file in write mode: <code>200 {"deleted": "scope/name"}</code> or <code>404</code></td>
+</tr>
+</tbody>
+</table>
+<p>Memory files live under <code>.polyglav/memory/</code> in the workspace worktree, matching the CLI memory storage.</p>
+<h2 id="multi-workspace-serving">Multi-workspace serving<a class="headerlink" href="#multi-workspace-serving" title="Permanent link">&para;</a></h2>
+<p><code>polyglav serve --workspace id=path</code> (repeatable) or <code>serve.workspaces</code> in config maps workspace ids to <code>{path, global_dir?, plugin_roots?, token?}</code>. Requests select a workspace with the <code>X-Polyglav-Workspace</code> header; without it the default workspace (the first configured) is used. Each workspace has its own <code>.polyglav</code>, sessions, plugin manager, and <code>global_dir</code> for credentials, models, roles, teams, and skills.</p>
+<p>The server token authenticates every workspace. A workspace's own <code>token</code> authenticates only that workspace; requests without a matching token return <code>401</code>, and an unknown workspace header returns <code>404</code>. <code>/health</code> and <code>/version</code> remain open.</p>
+<p>Credentials and model approvals are scoped to the workspace's <code>global_dir</code> (<code>Config.global_dir</code>), so two workspaces with different profile roots do not share keys.</p>
 <h2 id="get-health">GET /health<a class="headerlink" href="#get-health" title="Permanent link">&para;</a></h2>
 <p>Liveness check.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>localhost:8787/health

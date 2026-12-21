@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1776,6 +1776,10 @@
 <td>1-based position in the log</td>
 </tr>
 <tr>
+<td><code>turn_id</code></td>
+<td>Short hex handle for the turn, returned by <code>TurnResult</code> and used to cancel or stream it</td>
+</tr>
+<tr>
 <td><code>started_at</code> / <code>ended_at</code></td>
 <td>ISO 8601 UTC timestamps (duration is the difference)</td>
 </tr>
@@ -1846,6 +1850,11 @@
 <td><code>tool</code></td>
 <td><code>name</code>, <code>input</code>, <code>output</code>, <code>is_error</code>, <code>analysis</code>, <code>call_id</code>, <code>duration</code>, <code>usage</code>, <code>result_tokens</code>, <code>category</code>, <code>sub_sessions</code></td>
 <td>One tool call and its result, co-located. <code>usage</code> is the assistant round that issued the call, recorded once per round. <code>input</code> is the parsed argument object, <code>is_error</code> marks an <code>Error</code> result, <code>analysis</code> is reserved for a one-line insight, <code>call_id</code> is the provider's tool-call id, <code>duration</code> is the wall-clock seconds the call took, <code>result_tokens</code> is the chars/4 estimate of the full result before truncation, <code>category</code> feeds the compact step summary, and <code>sub_sessions</code> lists the sessions a <code>call</code> or <code>delegate</code> spawned</td>
+</tr>
+<tr>
+<td><code>attachment</code></td>
+<td><code>id</code>, <code>name</code>, <code>mime</code>, <code>size</code>, <code>path</code>, <code>sha256</code></td>
+<td>A stored chat attachment file. <code>path</code> is relative to the worktree, under <code>.polyglav/attachments/&lt;session&gt;/&lt;id&gt;/&lt;name&gt;</code></td>
 </tr>
 <tr>
 <td><code>command</code></td>
