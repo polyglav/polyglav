@@ -1,5 +1,7 @@
 from typing import Callable
 
+from ..ui import format_duration
+
 
 _WRITE_PREFIXES = ('Created ', 'Overwritten ', 'Appended ')
 _RANK = {'deny': 0, 'ask': 1, 'allow': 2}
