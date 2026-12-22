@@ -1,13 +1,7 @@
 __pycache__/
 .agents/
-.opencode/
-.polyglav/*
-!.polyglav/roles.json
-!.polyglav/teams.json
-!.polyglav/roles/
-!.polyglav/skills/
-.polyglav/skills/*
-!.polyglav/skills/polyglav.md
+.opencode
+.polyglav
 .venv/
 *.egg-info/
 *.pyc
