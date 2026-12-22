@@ -1161,6 +1161,43 @@ class TestCompactSteps(unittest.TestCase):
         self.assertEqual(value.count('~ '), 1)
         self.assertIn('~ 2 reads, 2 thoughts', value)
 
+    def test_tool_note_flushes_summary_first(self):
+        def run():
+            self.ui.turn_begin()
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 10, True)
+            self.ui.tool_note('(empty file)')
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 10, True)
+            self.ui.footer(1.0, {'total': 20})
+        value = self._capture(run)
+        self.assertEqual(value.count('~ 1 read'), 2)
+        self.assertLess(value.index('~ 1 read'), value.index('(empty file)'))
+        self.assertLess(value.index('(empty file)'),
+                        value.index('~ 1 read', value.index('(empty file)')))
+        self.assertNotIn('~ 2 reads', value)
+        self.assertNotIn('\n\n', value)
+
+    def test_tool_note_can_interrupt_thought_summary(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+
+        def run():
+            self.ui.turn_begin()
+            self.ui.thinking_begin()
+            self.ui.thinking('one')
+            self.ui.thinking_end(1.0)
+            self.ui.tool_begin('grep', 'read')
+            self.ui.tool_end('grep', 'read', 10, True)
+            self.ui.tool_note('(no matches for "x")')
+            self.ui.tool_begin('file_read', 'read')
+            self.ui.tool_end('file_read', 'read', 10, True)
+            self.ui.footer(1.0, {'total': 20})
+        value = self._capture(run)
+        self.assertLess(value.index('~ 1 read, 1 thought'),
+                        value.index('(no matches for "x")'))
+        self.assertIn('~ 1 read', value[value.index('(no matches for "x")'):])
+
     def test_tool_error_flushes_summary_first(self):
         def run():
             self.ui.turn_begin()

@@ -2,6 +2,7 @@
 
 ## v0.60.0
 
+- Fixed compact summary around tool notes - a soft tool note such as `(empty file)` or `(no matches for "x")` flushes the pending `~` summary first and starts a new segment, so the note interrupts the summary instead of being embedded inside it. Docs (`config.md`, `tools.md`). Tests: `polyglav-core-repl`
 - Fixed compact summary around confirms - compact mode shows `1 thought` immediately on an empty segment and never falls back to `Thinking`, while full mode keeps the `Thinking` label, the pending summary prints before each confirm prompt and before `✓ approved`, and declined, denied, or otherwise unexecuted tool calls are not counted as steps. Stored step counts include an empty object so history does not fall back to tool parts, and headless and null UIs track executed steps so headless sessions keep their summaries. Docs (`config.md`, `session.md`, `tools.md`)
 - Fixed call tool duration import - the call tool imports `format_duration` from `polyglav.ui` again, so paused and cancelled targets report elapsed time instead of raising `NameError`
 - Added attachment rendering to session export - Markdown session render and export print an `Attachment: <name>` section with MIME type, size, and stored path, and JSON export keeps the attachment part metadata. Tests: `polyglav-core-serve`

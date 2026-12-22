@@ -558,11 +558,14 @@ class ReplUI:
         self._emit(f'{indent}{mark} {lines[0]}', RED)
 
     def tool_note(self, output):
+        if self._compact_mode():
+            self._flush_step()
         self.flush()
         self._ensure_newline()
         lines = [l for l in output.splitlines() if l]
         if lines:
-            self._emit(lines[-1], DIM)
+            indent = self._frame_indent() if self._compact_mode() else ''
+            self._emit(f'{indent}{lines[-1]}', DIM)
 
     def tool_result(self, output):
         if str(output or '').strip():
