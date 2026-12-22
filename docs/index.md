@@ -28,6 +28,7 @@ Use it at the prompt when you want. Put it on a server and let it work. There is
 - [Testing](testing.md) - running the mock test suite, per-file coverage map
 - [Tools](tools.md) - tool registry, bundled tools, tool policy, registration metadata
 - [Usage](usage/programming.md) - step-by-step setup variations
+- [Web search](web.md) - search and fetch providers, keys, and the provider catalog
 - [Use cases](use-cases/) - audience guides: developer, education, enterprise, home lab, personal, research, small business
 - [Workflows and usage](usage/workflow.md) - how work flows from a request to a result, and common patterns
 - [Writing tools for agents](writing-tools.md) - how to design, name, and describe tools for the agent loop
