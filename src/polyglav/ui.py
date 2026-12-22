@@ -9,6 +9,7 @@ import unicodedata
 from typing import Protocol
 
 from .config import verbosity_level
+from .steps import StepCounts
 
 
 SPINNER_FRAMES = ('⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏')
@@ -572,6 +573,9 @@ class UISink(Protocol):
 
 
 class NullUI:
+    def __init__(self):
+        self._steps = StepCounts()
+
     def token(self, text):
         pass
 
@@ -582,7 +586,7 @@ class NullUI:
         pass
 
     def thinking_end(self, duration):
-        pass
+        self._steps.thought()
 
     def request_begin(self, label='Waiting'):
         pass
@@ -621,20 +625,20 @@ class NullUI:
         pass
 
     def tool_begin(self, name, category=''):
-        pass
+        self._steps.add(category, name=name)
 
     def tool_end(self, name, category='', tokens=0, ok=True,
                  duration=0.0):
         pass
 
     def turn_begin(self):
-        pass
+        self._steps = StepCounts()
 
     def turn_end(self, status=''):
         pass
 
     def step_counts(self):
-        return {}
+        return self._steps.to_dict()
 
     def tool_status(self, name, value, body):
         pass
@@ -696,6 +700,7 @@ class HeadlessUI:
         self.stats_level = stats_level or 'footer'
         self.show_thinking = thinking_level != 'off'
         self.show_thought_duration = show_thought_duration is not False
+        self._steps = StepCounts()
 
     def token(self, text):
         if self.stream:
@@ -711,6 +716,7 @@ class HeadlessUI:
         pass
 
     def thinking_end(self, duration):
+        self._steps.thought()
         if not (self.verbose and self.stream):
             return
         if self.show_thought_duration:
@@ -784,20 +790,20 @@ class HeadlessUI:
         pass
 
     def tool_begin(self, name, category=''):
-        pass
+        self._steps.add(category, name=name)
 
     def tool_end(self, name, category='', tokens=0, ok=True,
                  duration=0.0):
         pass
 
     def turn_begin(self):
-        pass
+        self._steps = StepCounts()
 
     def turn_end(self, status=''):
         pass
 
     def step_counts(self):
-        return {}
+        return self._steps.to_dict()
 
     def tool_status(self, name, value, body):
         if self.verbose:

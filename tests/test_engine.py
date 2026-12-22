@@ -106,6 +106,32 @@ class TestEngine(unittest.TestCase):
         self.engine._reinit_provider()
         self.assertEqual(self.engine.provider.base_url, 'https://custom.example/v1')
 
+    def test_headless_sinks_track_step_counts(self):
+        for ui in (HeadlessUI(stream=False), NullUI()):
+            ui.turn_begin()
+            ui.thinking_end(1.0)
+            ui.tool_begin('run_command', 'exec')
+            self.assertEqual(ui.step_counts(), {'commands': 1, 'thoughts': 1})
+            ui.turn_begin()
+            self.assertEqual(ui.step_counts(), {})
+
+    def test_headless_chat_persists_executed_steps(self):
+        self.engine._ui = HeadlessUI(stream=False)
+        self.engine.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [{
+                'id': 'call_1',
+                'type': 'function',
+                'function': {'name': 'list_dir',
+                             'arguments': json.dumps({
+                                 'path': self.engine._tmp.name})},
+            }]}],
+            [{'type': 'token', 'content': 'Done'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        self.engine.chat('list')
+        turn = self.engine.current_session.turns[-1]
+        self.assertEqual(turn.get('steps'), {'reads': 1})
+
     def test_chat_returns_turn_result(self):
         self.engine.provider.chat.return_value = [
             {'type': 'token', 'content': 'Hello world'},

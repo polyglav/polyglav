@@ -401,8 +401,7 @@ class ReplUI:
                         f'{format_duration(self._status_metrics.elapsed())}')
             return indent + text
         if self._compact_mode():
-            text = (frame.label if frame is not None and frame.label
-                    else 'Thinking')
+            text = frame.label if frame is not None and frame.label else ''
             indent = '  ' * (frame.indent if frame is not None else 0)
             return indent + text
         label = self._spinner_label
@@ -471,8 +470,9 @@ class ReplUI:
         self.content_newline = text.endswith('\n')
 
     def thinking_end(self, duration):
-        self._thinking_active = False
-        self.thought()
+        with self._spinner_lock:
+            self._thinking_active = False
+            self.thought()
         self._stop_spinner()
         if not (self._thinking_visible() or not self._compact_mode()):
             return
@@ -873,8 +873,11 @@ class SubRunUI:
 
     def thinking_end(self, duration):
         if self._compact():
-            self.parent._thinking_active = False
-        self.parent.thought()
+            with self.parent._spinner_lock:
+                self.parent._thinking_active = False
+                self.parent.thought()
+        else:
+            self.parent.thought()
         self.parent._stop_spinner()
         if not (self._thinking_visible() or not self._compact()):
             return

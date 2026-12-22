@@ -130,7 +130,7 @@ The reasoning scopes are:
 - `main` - the agent the user talks to, with or without a role.
 - `all` - the user-facing agent plus every sub-run, including role-less siblings.
 
-A thinking stage ends with `✓ Thought <duration>` when the reasoning scope is visible for that agent or `verbosity.tools` is `all`. The line is hidden only when reasoning is hidden for the agent and tool lines are off, while every thought is still counted in the step summary. In compact mode the live line includes the thought currently in progress, so hidden reasoning shows `1 thought` instead of `Thinking`, and the thought count settles into the pending summary when the stage ends.
+A thinking stage ends with `✓ Thought <duration>` when the reasoning scope is visible for that agent or `verbosity.tools` is `all`. The line is hidden only when reasoning is hidden for the agent and tool lines are off, while every thought is still counted in the step summary. In compact mode the live line includes the thought currently in progress, so hidden reasoning shows `1 thought` instead of `Thinking`, and the thought count settles into the pending summary when the stage ends. An empty compact segment shows no label (or its frame label for a sub-run) until its first thought or tool starts, while full mode keeps the `Thinking` label.
 
 `verbosity.subruns` controls sub-run detail. `off` hides the task and result and keeps the stage line and step summary. `summary` shows the task and final result, both dimmed, and `full` also streams the sub-run work dimmed. Presets map `quiet` to `off`, `normal` to `summary`, and `verbose` to `full`. Old keys and values are not migrated and fall back to the preset default.
 

@@ -1197,11 +1197,26 @@ class TestCompactSteps(unittest.TestCase):
         self.chat.config.set('verbosity.thinking', 'off')
         self.chat.config.set('verbosity.tools', 'off')
         self.ui.turn_begin()
+        self.assertEqual(self.ui._spinner_text().strip(), '')
         self.ui.thinking_begin()
         self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
         self.ui.thinking_end(1.0)
         self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
         self.assertEqual(self.ui.step_counts(), {'thoughts': 1})
+        self._capture(self.ui._flush_step)
+        self.assertEqual(self.ui._spinner_text().strip(), '')
+
+    def test_compact_live_line_shows_tool_and_active_thought(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.ui.turn_begin()
+        self.ui.tool_begin('file_read', 'read')
+        self.assertEqual(self.ui._spinner_text().strip(), '1 read')
+        self.ui.thinking_begin()
+        self.assertEqual(self.ui._spinner_text().strip(), '1 read, 1 thought')
+        self.ui.thinking_end(1.0)
+        self.assertEqual(self.ui._spinner_text().strip(), '1 read, 1 thought')
+        self.assertEqual(self.ui.step_counts(), {'reads': 1, 'thoughts': 1})
 
     def test_confirm_flushes_pending_summary_before_prompt(self):
         self.chat.config.set('verbosity.thinking', 'off')
@@ -1267,6 +1282,12 @@ class TestCompactSteps(unittest.TestCase):
                         value.index('✓ approved'))
         self.assertLess(value.index('✓ approved'),
                         value.index('~ 1 command, 1 thought'))
+
+    def test_full_mode_keeps_thinking_label(self):
+        self.chat.config.set('verbosity.tools', 'all')
+        self.ui.turn_begin()
+        self.ui._spinner_label = 'Thinking'
+        self.assertEqual(self.ui._spinner_text(), 'Thinking')
 
     def test_live_counts_in_full_mode(self):
         self.chat.config.set('verbosity.tools', 'all')
