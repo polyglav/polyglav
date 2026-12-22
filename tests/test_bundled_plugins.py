@@ -34,6 +34,7 @@ BUNDLED = {
     'polyglav-core-storage-sqlite',
     'polyglav-core-teams',
     'polyglav-core-web',
+    'polyglav-core-web-ddg',
     'polyglav-core-webhook',
 }
 

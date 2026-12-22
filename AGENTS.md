@@ -107,7 +107,8 @@ Polyglav/
     ├── polyglav-core-skills/      # skill catalog
     ├── polyglav-core-storage-sqlite/ # optional SQLite session store (off by default)
     ├── polyglav-core-teams/       # team registry, runner, and team memory hooks
-    ├── polyglav-core-web/         # web_search, web_fetch + search service
+    ├── polyglav-core-web/         # web_search, web_fetch + search provider registry
+    ├── polyglav-core-web-ddg/     # default web scraping search provider
     └── polyglav-core-webhook/     # report-back connector (job run reports)
 ```
 

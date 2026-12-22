@@ -21,7 +21,6 @@ def _load_plugin(name: str, path: Path):
 
 ws_plugin = _load_plugin('polyglav_ws_plugin', SRC / 'plugin.py')
 import display
-import search as ddg
 
 
 class _Resp:
@@ -36,42 +35,6 @@ class _Resp:
 
     def __exit__(self, *a):
         return False
-
-
-LITE_HTML = (
-    '<table><tr><td>'
-    '<a rel="nofollow" href="http://e.com/1">Example title</a>'
-    '<br>Example snippet<br>'
-    '</td></tr>'
-    '<tr><td>'
-    '<a rel="nofollow" href="http://e.com/2">Second</a>'
-    '<br>Another snippet<br>'
-    '</td></tr></table>'
-)
-
-
-class TestDdgParser(unittest.TestCase):
-
-    def test_parses_lite_results(self):
-        parser = ddg.DDGResultParser()
-        parser.feed(LITE_HTML)
-        self.assertEqual(parser.results, [
-            {'url': 'http://e.com/1', 'title': 'Example title', 'snippet': 'Example snippet'},
-            {'url': 'http://e.com/2', 'title': 'Second', 'snippet': 'Another snippet'},
-        ])
-
-    def test_search_slices_to_num_results(self):
-        with patch('urllib.request.urlopen', return_value=_Resp(LITE_HTML)):
-            results = ddg.search('example', num_results=1)
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['title'], 'Example title')
-
-    def test_search_network_error_raises(self):
-        def _raise(*a, **kw):
-            raise OSError('boom')
-        with patch('urllib.request.urlopen', _raise):
-            with self.assertRaises(RuntimeError):
-                ddg.search('example')
 
 
 class TestDisplay(unittest.TestCase):
@@ -177,11 +140,34 @@ class TestOpenTarget(unittest.TestCase):
         self.assertIn('no previous web_search', err)
 
 
+class _StubProvider:
+    label = 'stub'
+    needs_key = False
+    caps = frozenset()
+
+    def __init__(self):
+        self.results = [
+            {'url': 'http://x.dev/1', 'title': 'T1', 'snippet': 'S1'}]
+
+    def search(self, query, **kwargs):
+        return self.results
+
+
 class TestRegistration(unittest.TestCase):
 
     def setUp(self):
+        self._search = dict(ws_plugin.REGISTRY._search)
+        self._default = ws_plugin.REGISTRY._default_search
+        self._last = list(ws_plugin.SERVICE.last_results)
+        ws_plugin.REGISTRY.register_search(
+            'stub', _StubProvider(), default=True)
         self.registry = ToolRegistry()
         ws_plugin.register_tools(self.registry)
+
+    def tearDown(self):
+        ws_plugin.REGISTRY._search = self._search
+        ws_plugin.REGISTRY._default_search = self._default
+        ws_plugin.SERVICE.last_results = self._last
 
     def test_tools_and_metadata(self):
         self.assertTrue(self.registry.refine_required('web_search'))
@@ -213,25 +199,19 @@ class TestRegistration(unittest.TestCase):
             self.assertEqual(self.registry.execute('web_fetch', {'url': 'http://x.dev/2'}), 'page')
 
     def test_web_search_records_last_results(self):
-        with patch('search.search', return_value=[
-            {'url': 'http://x.dev/1', 'title': 'T1', 'snippet': 'S1'}]):
-            out = self.registry.execute('web_search', {'query': 'hi'})
+        out = self.registry.execute('web_search', {'query': 'hi'})
         self.assertIn('T1', out)
         self.assertEqual(ws_plugin.SERVICE.last_results[0]['url'], 'http://x.dev/1')
 
     def test_web_search_refs(self):
-        with patch('search.search', return_value=[
-            {'url': 'http://x.dev/1', 'title': 'T1', 'snippet': 'S1'}]):
-            self.registry.execute('web_search', {'query': 'hi'})
+        self.registry.execute('web_search', {'query': 'hi'})
         refs = self.registry.refs_for('web_search', {}, '')
         self.assertEqual(refs, [
             {'title': 'T1', 'url': 'http://x.dev/1', 'snippet': 'S1'}])
 
     def test_search_alias_resolves_to_web_search(self):
         self.assertTrue(self.registry.is_registered('search'))
-        with patch('search.search', return_value=[
-            {'url': 'http://x.dev/1', 'title': 'T1', 'snippet': 'S1'}]):
-            out = self.registry.execute('search', {'q': 'hi'})
+        out = self.registry.execute('search', {'q': 'hi'})
         self.assertIn('T1', out)
 
     def test_open_by_id(self):

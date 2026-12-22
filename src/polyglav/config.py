@@ -82,6 +82,7 @@ DEFAULT_CONFIG = {
         'polyglav-core-skills',
         'polyglav-core-teams',
         'polyglav-core-web',
+        'polyglav-core-web-ddg',
     ],
     'plugin_roots': [],
     'project_instructions': 'AGENTS.md',

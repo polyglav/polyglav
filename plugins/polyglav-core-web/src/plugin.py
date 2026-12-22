@@ -6,7 +6,6 @@ import sys
 from html.parser import HTMLParser
 
 import display
-import search
 from providers import (FetchProvider, SearchError, SearchProvider,
                        WebRegistry)
 
@@ -50,16 +49,6 @@ class _TextExtractor(HTMLParser):
         return text.strip()
 
 
-class _DuckDuckGoProvider(SearchProvider):
-    name = 'duckduckgo'
-    label = 'web scraping'
-
-    def search(self, query: str, *, key: str = '', count: int = 10,
-               domains: list[str] | None = None,
-               recency: str | None = None) -> list[dict]:
-        return search.search(query, count)
-
-
 class _SearchService:
     def __init__(self):
         self.last_results: list[dict] = []
@@ -79,7 +68,6 @@ class _SearchService:
 
 SERVICE = _SearchService()
 REGISTRY = WebRegistry()
-REGISTRY.register_search('duckduckgo', _DuckDuckGoProvider(), default=True)
 
 
 def _paginate(text: str, offset: int = 0) -> str:
