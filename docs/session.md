@@ -155,7 +155,7 @@ Every part has `type` and `timestamp`. Fields beyond those depend on the type:
 | Part type | Fields | Description |
 |-----------|--------|-------------|
 | `user` | `text`, `origin` | A user prompt. `origin` records who sent it: absent or `user` for the person, a role name for a delegated prompt |
-| `text` | `text` | Assistant answer text |
+| `text` | `text`, `citations` | Assistant answer text. `citations` lists the tool references whose URLs appear in the answer, each `{title, url, snippet?}`, recorded when the turn finishes |
 | `thinking` | `text` | Reasoning that preceded the answer or the tool call |
 | `tool` | `name`, `input`, `output`, `is_error`, `analysis`, `call_id`, `duration`, `usage`, `result_tokens`, `category`, `sub_sessions` | One tool call and its result, co-located. `usage` is the assistant round that issued the call, recorded once per round. `input` is the parsed argument object, `is_error` marks an `Error` result, `analysis` is reserved for a one-line insight, `call_id` is the provider's tool-call id, `duration` is the wall-clock seconds the call took, `result_tokens` is the chars/4 estimate of the full result before truncation, `category` feeds the compact step summary, and `sub_sessions` lists the sessions a `call` or `delegate` spawned |
 | `attachment` | `id`, `name`, `mime`, `size`, `path`, `sha256` | A stored chat attachment file. `path` is relative to the worktree, under `.polyglav/attachments/<session>/<id>/<name>` |

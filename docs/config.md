@@ -113,7 +113,7 @@ Deleting a project's `.polyglav/config.json` reverts it to the global and built-
 | `show_version`              | `true`                 | Show the version in the REPL banner                                    |
 | `stream_retries`            | `2`                    | Extra attempts (after the first) when a provider stream ends before a completion event without content |
 | `stream_retry_delay`        | `0.5`                  | Seconds to wait between stream retries                                  |
-| `streaming`                 | `"word"`               | Streaming mode: `plain` streams character by character, `word` buffers to word boundaries (default), and `markdown` adds basic markdown rendering |
+| `streaming`                 | `"word"`               | Streaming mode: `plain` streams character by character, `word` buffers to word boundaries (default), and `markdown` adds basic markdown rendering and renders markdown links as OSC 8 hyperlinks |
 | `system_prompt`             | `""`                   | The root instruction, injected for every front-end (REPL, `run`, `serve`) and composed with the active mode. Onboarding uses the global value when set, otherwise the built-in persona and operating guidance as the local default, and `/config system_prompt` shows or changes it later |
 | `temperature`               | `0.7`                  | Sampling temperature                                                   |
 | `tool_calling`              | `true`                 | Enable OpenAI-compatible function calling                              |

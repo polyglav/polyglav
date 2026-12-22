@@ -967,6 +967,9 @@ class Engine:
         open_turn = self.current_session.open_turn() or {}
         if not open_turn.get('turn_id'):
             open_turn['turn_id'] = turns.new_turn_id()
+        for part in open_turn.get('parts') or []:
+            if part.get('type') == 'tool' and part.get('refs'):
+                self._turn_refs.extend(part.get('refs') or [])
         self._pending_turn_id = ''
         self._current_turn_id = str(open_turn.get('turn_id', ''))
         self._root_turn_id = self._current_turn_id
@@ -1316,6 +1319,7 @@ class Engine:
         self._pause_after_tool = False
         self._auto_compact_done = False
         self._turn_compactions: list[dict] = []
+        self._turn_refs: list[dict] = []
         self._request_round = 0
         self._turn_deny_tools = {str(name) for name in (deny_tools or [])}
         self._cancel_requested = False
@@ -1747,7 +1751,10 @@ class Engine:
                 stamp = end.isoformat(timespec='seconds')
                 self.current_session.add_thinking(thinking, stamp)
                 if content:
-                    self.current_session.add_text(content, stamp)
+                    citations = self._citations_for(
+                        content, getattr(self, '_turn_refs', []))
+                    self.current_session.add_text(content, stamp,
+                                                  citations=citations)
                 counts = self._usage_counts(usage_total)
                 self.ui.footer(duration, counts, status=status)
             steps = {}
@@ -1806,6 +1813,32 @@ class Engine:
             turn_id=self._current_turn_id,
             cost=round(cost_total, 6),
         )
+
+    def _citations_for(self, content: str, refs: list[dict]) -> list[dict]:
+        if not content or not refs:
+            return []
+        seen: set[str] = set()
+        found: list[dict] = []
+        for ref in refs:
+            if not isinstance(ref, dict):
+                continue
+            url = str(ref.get('url') or '').strip()
+            if not url or url in seen:
+                continue
+            variants = {url}
+            if url.endswith('/'):
+                variants.add(url.rstrip('/'))
+            else:
+                variants.add(url + '/')
+            if not any(v and v in content for v in variants):
+                continue
+            seen.add(url)
+            entry = {'title': str(ref.get('title') or ''), 'url': url}
+            snippet = str(ref.get('snippet') or '').strip()
+            if snippet:
+                entry['snippet'] = snippet
+            found.append(entry)
+        return found
 
     def _execute_tool_calls(self, tcs: list[dict], thinking: str = '',
                             usage: dict | None = None) -> list[dict]:
@@ -1881,6 +1914,8 @@ class Engine:
             refs = self._tool_registry.refs_for(name, args, output)
             if refs:
                 part['refs'] = refs
+                if isinstance(getattr(self, '_turn_refs', None), list):
+                    self._turn_refs.extend(refs)
             if (self._tool_registry.echo_for(name) and output
                     and not self._tool_registry.is_note_result(name, output)
                     and not output.startswith(('[cancelled]', 'Error'))):

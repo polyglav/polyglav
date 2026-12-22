@@ -168,6 +168,15 @@ def _render_text(part: dict, turn: dict, ts: str) -> list[str]:
     content = part.get('text')
     if content:
         lines.append(str(content))
+    citations = part.get('citations') or []
+    if citations:
+        lines.append('')
+        for citation in citations:
+            url = str(citation.get('url') or '').strip()
+            title = str(citation.get('title') or '').strip()
+            if not url:
+                continue
+            lines.append(f'- [{title or url}]({url})')
     return lines
 
 

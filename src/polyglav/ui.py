@@ -440,6 +440,9 @@ def _hidden_input_fd(prompt: str, timeout: float, tty_file,
 
 def render_markdown(token: str, state: dict) -> list[tuple[str, str]]:
     segments = []
+    pending = state.pop('link_pending', '')
+    if pending:
+        token = pending + token
     while token:
         if state['code_block']:
             idx = token.find('```')
@@ -477,11 +480,36 @@ def render_markdown(token: str, state: dict) -> list[tuple[str, str]]:
         else:
             idx = -1
             marker = ''
-            for m in ('```', '**', '`'):
+            for m in ('```', '**', '`', '['):
                 pos = token.find(m)
                 if pos != -1 and (idx == -1 or pos < idx):
                     idx = pos
                     marker = m
+            if idx != -1 and marker == '[':
+                before = token[:idx]
+                if before:
+                    segments.append((before, ''))
+                link = re.match(
+                    r'\[([^\]\n]+)\]\((https?://[^)\s]+)\)',
+                    token[idx:])
+                if link:
+                    text = link.group(1)
+                    url = link.group(2)
+                    segments.append(
+                        (f'\033]8;;{url}\033\\{text}\033]8;;\033\\',
+                         '\033[4m'))
+                    token = token[idx + link.end():]
+                    continue
+                remainder = token[idx:]
+                if '\n' not in remainder:
+                    after = remainder.split('](', 1)[1] if '](' in remainder else None
+                    if ']' not in remainder or (after is not None and ')' not in after):
+                        state['link_pending'] = remainder
+                        token = ''
+                        continue
+                segments.append(('[', ''))
+                token = token[idx + 1:]
+                continue
             if idx != -1:
                 before = token[:idx]
                 if before:
@@ -497,6 +525,11 @@ def render_markdown(token: str, state: dict) -> list[tuple[str, str]]:
                 segments.append((token, ''))
                 token = ''
     return segments
+
+
+def flush_markdown(state: dict) -> str:
+    pending = state.pop('link_pending', '')
+    return pending
 
 
 def reasoning_visible(config, role: str = '', sub_run: bool = False) -> bool:

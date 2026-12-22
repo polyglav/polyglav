@@ -10,7 +10,7 @@ from polyglav.ui import (
     YELLOW, SPINNER_FRAMES, SPINNER_INTERVAL, colors_enabled,
     display_width, format_duration, format_speed, format_tokens,
     glyph, glyph_map, reasoning_visible,
-    render_markdown, terminal_columns, truncate_display, _hidden_input,
+    render_markdown, flush_markdown, terminal_columns, truncate_display, _hidden_input,
     _key_input, _select_option, _timed_input,
     is_internal_verdict_line,
 )
@@ -158,6 +158,11 @@ class ReplUI:
         if self._word_buffer:
             self._render(self._word_buffer)
             self._word_buffer = ''
+        if streaming_mode(self._loop.config) == 'markdown':
+            pending = flush_markdown(self.md_state)
+            if pending:
+                self._write(pending)
+                self.content_newline = pending.endswith('\n')
 
     def _thinking_visible(self) -> bool:
         return reasoning_visible(

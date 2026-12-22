@@ -147,8 +147,9 @@ class Session:
             return None
         return self.add_part(turns.thinking_part(text, timestamp))
 
-    def add_text(self, text: str, timestamp: str | None = None) -> dict:
-        return self.add_part(turns.text_part(text, timestamp))
+    def add_text(self, text: str, timestamp: str | None = None,
+                 citations: list[dict] | None = None) -> dict:
+        return self.add_part(turns.text_part(text, timestamp, citations))
 
     def add_tool(self, name: str, input=None, **kwargs) -> dict:
         return self.add_part(turns.tool_part(name, input, **kwargs))

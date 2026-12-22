@@ -67,8 +67,12 @@ def user_part(text: str, timestamp: str | None = None,
     return part
 
 
-def text_part(text: str, timestamp: str | None = None) -> dict:
-    return _part('text', text=text, timestamp=timestamp)
+def text_part(text: str, timestamp: str | None = None,
+              citations: list[dict] | None = None) -> dict:
+    part = _part('text', text=text, timestamp=timestamp)
+    if citations:
+        part['citations'] = list(citations)
+    return part
 
 
 def thinking_part(text: str, timestamp: str | None = None) -> dict:
