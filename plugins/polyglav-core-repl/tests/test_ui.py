@@ -1197,14 +1197,14 @@ class TestCompactSteps(unittest.TestCase):
         self.chat.config.set('verbosity.thinking', 'off')
         self.chat.config.set('verbosity.tools', 'off')
         self.ui.turn_begin()
-        self.assertEqual(self.ui._spinner_text().strip(), '')
+        self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
         self.ui.thinking_begin()
         self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
         self.ui.thinking_end(1.0)
         self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
         self.assertEqual(self.ui.step_counts(), {'thoughts': 1})
         self._capture(self.ui._flush_step)
-        self.assertEqual(self.ui._spinner_text().strip(), '')
+        self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
 
     def test_compact_live_line_shows_tool_and_active_thought(self):
         self.chat.config.set('verbosity.thinking', 'off')
@@ -1217,6 +1217,19 @@ class TestCompactSteps(unittest.TestCase):
         self.ui.thinking_end(1.0)
         self.assertEqual(self.ui._spinner_text().strip(), '1 read, 1 thought')
         self.assertEqual(self.ui.step_counts(), {'reads': 1, 'thoughts': 1})
+
+    def test_compact_ask_calls_stay_uncounted(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.ui.turn_begin()
+        self.ui.thinking_begin()
+        self.ui.thinking_end(1.0)
+        self.ui.tool_begin('ask', 'ask')
+        self.ui.tool_end('ask', 'ask', 10, True)
+        self.ui.tool_begin('ask', 'ask')
+        self.ui.tool_end('ask', 'ask', 10, True)
+        self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
+        self.assertEqual(self.ui.step_counts(), {'thoughts': 1})
 
     def test_confirm_flushes_pending_summary_before_prompt(self):
         self.chat.config.set('verbosity.thinking', 'off')

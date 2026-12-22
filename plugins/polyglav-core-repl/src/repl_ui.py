@@ -390,7 +390,7 @@ class ReplUI:
         counts = StepCounts()
         if frame is not None:
             counts.merge(frame.counts)
-        if self._compact_mode() and self._thinking_active:
+        if self._compact_mode() and (self._thinking_active or counts.empty()):
             counts.thought()
         text = counts.render()
         if text:
@@ -399,10 +399,6 @@ class ReplUI:
                     and self._stats_level() in ('footer', 'all')):
                 return (f'{indent}{text} '
                         f'{format_duration(self._status_metrics.elapsed())}')
-            return indent + text
-        if self._compact_mode():
-            text = frame.label if frame is not None and frame.label else ''
-            indent = '  ' * (frame.indent if frame is not None else 0)
             return indent + text
         label = self._spinner_label
         if (self._status_metrics is not None
