@@ -107,7 +107,7 @@ class TestToolCalling(unittest.TestCase):
             self._run()
 
         self.chat._refine_query.assert_called_once_with('ai')
-        search_mock.assert_called_once_with('latest AI news')
+        self.assertEqual(search_mock.call_args.args[0], 'latest AI news')
         self.assertEqual(self._texts()[-1], 'Done.')
 
     def test_thought_finishes_before_tool_spinner(self):

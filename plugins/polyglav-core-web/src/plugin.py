@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 
 import display
 from providers import (FetchProvider, SearchError, SearchProvider,
-                       WebRegistry)
+                       SearchResponse, WebRegistry)
 
 MAX_FETCH_CHARS = 8000
 
@@ -52,10 +52,13 @@ class _TextExtractor(HTMLParser):
 class _SearchService:
     def __init__(self):
         self.last_results: list[dict] = []
+        self.last_response = None
 
-    def search(self, query: str, num: int = 5,
+    def search(self, query: str, num: int = 5, domains=None, recency=None,
                _config=None) -> list[dict]:
-        response = REGISTRY.search(query, count=num, config=_config)
+        response = REGISTRY.search(query, count=num, domains=domains,
+                                   recency=recency, config=_config)
+        self.last_response = response
         self.last_results = response.results
         return response.results
 
@@ -446,12 +449,14 @@ def register_tools(registry):
         else:
             limit = 10
         try:
-            response = REGISTRY.search(
-                query, count=limit, domains=domains, recency=recency,
-                config=_config)
+            results = SERVICE.search(query, num=limit, domains=domains,
+                                     recency=recency, _config=_config)
         except SearchError as e:
             return f'Error: {e.message}'
-        SERVICE.last_results = response.results
+        response = SERVICE.last_response
+        if results is not SERVICE.last_results or response is None:
+            response = SearchResponse(provider='', label='',
+                                      results=list(results or []))
         return _format_search(query, response)
 
     @registry.register(
