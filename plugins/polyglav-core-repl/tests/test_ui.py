@@ -1193,15 +1193,80 @@ class TestCompactSteps(unittest.TestCase):
             self.ui._ensure_newline()
         self.assertEqual(self._capture(run), 'line\n')
 
-    def test_confirm_does_not_flush_summary(self):
+    def test_compact_live_line_counts_active_thought(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
         self.ui.turn_begin()
-        self.ui.tool_begin('run_command', 'exec')
+        self.ui.thinking_begin()
+        self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
+        self.ui.thinking_end(1.0)
+        self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
+        self.assertEqual(self.ui.step_counts(), {'thoughts': 1})
+
+    def test_confirm_flushes_pending_summary_before_prompt(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.ui.turn_begin()
+        self.ui.thinking_begin()
+        self.ui.thinking('reason')
+        self.ui.thinking_end(1.0)
         out = io.StringIO()
-        with patch('polyglav_core_repl_ui._key_input', return_value='y'), \
+        before = {}
+
+        def fake_input(prompt, timeout, choices, default='y', echo=True):
+            before['value'] = out.getvalue()
+            return 'y'
+
+        with patch('polyglav_core_repl_ui._key_input', side_effect=fake_input), \
              patch('sys.stdout', new=out):
             self.assertTrue(self.ui.confirm('run_command', 'Shell x'))
-        self.assertNotIn('~ 1 command', out.getvalue())
+        self.assertIn('~ 1 thought', before['value'])
+        self.assertNotIn('1 command', before['value'])
+        self.assertIn('✓ approved', out.getvalue())
+        self.assertLess(out.getvalue().index('~ 1 thought'),
+                        out.getvalue().index('✓ approved'))
         self.ui._stop_spinner()
+
+    def test_confirm_splits_summary_segments_in_sequence(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.ui.turn_begin()
+        out = io.StringIO()
+        prompts = []
+        answers = iter(['y', 'y'])
+
+        def fake_input(prompt, timeout, choices, default='y', echo=True):
+            prompts.append(out.getvalue())
+            return next(answers)
+
+        def run():
+            self.ui.thinking_begin()
+            self.ui.thinking('one')
+            self.ui.thinking_end(1.0)
+            self.ui.confirm('run_command', 'Shell x')
+            self.ui.tool_begin('run_command', 'exec')
+            self.ui.tool_end('run_command', 'exec', 10, True)
+            self.ui.thinking_begin()
+            self.ui.thinking('two')
+            self.ui.thinking_end(1.0)
+            self.ui.confirm('file_edit', 'Edit a.md')
+            self.ui.tool_begin('file_edit', 'write')
+            self.ui.tool_end('file_edit', 'write', 5, True)
+            self.ui.footer(2.0, {'total': 15})
+
+        with patch.object(self.ui, '_start_spinner'), \
+             patch('polyglav_core_repl_ui._key_input', side_effect=fake_input), \
+             patch('sys.stdout', new=out):
+            run()
+        self.assertIn('~ 1 thought', prompts[0])
+        self.assertNotIn('command', prompts[0])
+        self.assertIn('~ 1 command, 1 thought', prompts[1])
+        value = out.getvalue()
+        self.assertIn('~ 1 edit', value)
+        self.assertLess(value.index('~ 1 thought'),
+                        value.index('✓ approved'))
+        self.assertLess(value.index('✓ approved'),
+                        value.index('~ 1 command, 1 thought'))
 
     def test_live_counts_in_full_mode(self):
         self.chat.config.set('verbosity.tools', 'all')

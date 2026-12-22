@@ -137,7 +137,7 @@ def summarize_parts(parts: list[dict] | None) -> dict:
 
 def turn_step_counts(turn: dict | None) -> dict:
     stored = (turn or {}).get('steps')
-    if isinstance(stored, dict) and stored:
+    if isinstance(stored, dict):
         return dict(stored)
     return summarize_parts((turn or {}).get('parts') or [])
 

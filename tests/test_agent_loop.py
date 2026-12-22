@@ -3,6 +3,7 @@ import io
 import json
 from unittest.mock import patch
 
+from polyglav.steps import turn_step_counts
 from tests.helpers import make_chat
 
 
@@ -55,7 +56,8 @@ class TestAgentLoop(unittest.TestCase):
                 'id': 'call_1',
                 'type': 'function',
                 'function': {'name': 'list_dir',
-                             'arguments': json.dumps({'path': '.'})},
+                             'arguments': json.dumps({
+                                 'path': self.chat._tmp.name})},
             }]}],
             [{'type': 'token', 'content': 'Done'},
              {'type': 'done', 'reason': 'stop'}],
@@ -65,6 +67,47 @@ class TestAgentLoop(unittest.TestCase):
         self.assertEqual(turn.get('steps'), {'reads': 1})
         part = next(p for p in turn['parts'] if p['type'] == 'tool')
         self.assertEqual(part.get('category'), 'read')
+
+    def test_declined_tool_not_counted_in_steps(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.chat.config.set('tool_permission', {'bash': 'ask'})
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [{
+                'id': 'call_1',
+                'type': 'function',
+                'function': {'name': 'run_command',
+                             'arguments': json.dumps({'command': 'echo hi'})},
+            }]}],
+            [{'type': 'token', 'content': 'Done'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        with patch.object(self.chat._ui, 'confirm', return_value=False):
+            self._run()
+        turn = self.chat.current_session.turns[-1]
+        self.assertEqual(turn.get('steps'), {})
+        self.assertEqual(turn_step_counts(turn), {})
+
+    def test_confirmed_tool_counted_after_approval(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.chat.config.set('tool_permission', {'list': 'ask'})
+        self.chat.provider.chat.side_effect = [
+            [{'type': 'tool_calls', 'tool_calls': [{
+                'id': 'call_1',
+                'type': 'function',
+                'function': {'name': 'list_dir',
+                             'arguments': json.dumps({
+                                 'path': self.chat._tmp.name})},
+            }]}],
+            [{'type': 'token', 'content': 'Done'},
+             {'type': 'done', 'reason': 'stop'}],
+        ]
+        with patch.object(self.chat._ui, 'confirm', return_value=True) as confirm:
+            self._run()
+        confirm.assert_called_once()
+        turn = self.chat.current_session.turns[-1]
+        self.assertEqual(turn.get('steps'), {'reads': 1})
 
     def test_thinking_persisted_as_metadata_not_content(self):
         self.chat.provider.chat.return_value = [

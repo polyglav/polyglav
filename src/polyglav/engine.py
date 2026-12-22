@@ -1755,7 +1755,7 @@ class Engine:
                 count_steps = getattr(self.ui, 'step_counts', None)
                 steps = count_steps() if callable(count_steps) else {}
                 turn = self.current_session.open_turn()
-                if turn is not None and steps:
+                if turn is not None:
                     prior = turn.get('steps') if isinstance(turn.get('steps'), dict) else {}
                     merged = dict(prior)
                     for key, value in steps.items():
@@ -1853,15 +1853,13 @@ class Engine:
                     path=path or '',
                 ))
             tool_start = time.monotonic()
-            tool_begin = getattr(self.ui, 'tool_begin', None)
-            if callable(tool_begin):
-                tool_begin(name, category)
             before_subs = len(self.current_session.sub_sessions)
             self._last_sub_session = ''
             self._last_sub_engine = None
             self._last_tool_duration = None
             try:
-                output = self._run_tool(name, args, started=tool_start)
+                output = self._run_tool(name, args, started=tool_start,
+                                        emit_begin=True)
             except KeyboardInterrupt:
                 turns.finish_tool(part, '[interrupted]', is_error=False)
                 self.session_auto_save()
@@ -2000,7 +1998,8 @@ class Engine:
         return registry.schema_filtered(allowed)
 
     def _run_tool(self, name: str, args: dict, echo: bool = True,
-                  started: float | None = None) -> str:
+                  started: float | None = None,
+                  emit_begin: bool = False) -> str:
         registry = self._tool_registry
         if started is None:
             started = time.monotonic()
@@ -2057,6 +2056,10 @@ class Engine:
         else:
             self._last_tool_permission = 'allowed'
             self._log_permission(name, action, 'granted', path)
+        if emit_begin:
+            tool_begin = getattr(self.ui, 'tool_begin', None)
+            if callable(tool_begin):
+                tool_begin(name, registry.category(name))
         status = self._prepare_tool_status(name, args)
         result = registry.execute(name, args, config=self.config, echo=echo)
         duration = round(time.monotonic() - started, 1)

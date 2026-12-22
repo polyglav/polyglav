@@ -77,6 +77,11 @@ class TestSteps(unittest.TestCase):
                 {'type': 'tool', 'category': 'write'}]}),
             {'edits': 1})
 
+    def test_empty_stored_steps_do_not_fall_back_to_parts(self):
+        turn = {'steps': {}, 'parts': [
+            {'type': 'tool', 'category': 'exec'}]}
+        self.assertEqual(turn_step_counts(turn), {})
+
 
 if __name__ == '__main__':
     unittest.main()

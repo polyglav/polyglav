@@ -147,7 +147,7 @@ A turn is one user prompt (or one slash command) and the agent's response to it.
 | `usage` | Provider usage summed across every request in the turn (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`, `total_tokens`, `requests`) plus the last request's `context_tokens`, when the provider reported it. Recorded on agent turns |
 | `context_tokens` | Context/input token count the turn ran with (`prompt_tokens`, else a chars/4 fallback). Recorded on agent turns |
 | `finish_reason` | The provider's raw stop reason (`stop`, `length`, `tool_calls`, ...) when the provider reported one. Recorded on agent turns |
-| `steps` | Optional compact step counts for the root turn (`commands`, `edits`, `reads`, `searches`, `tools`), including delegated work |
+| `steps` | Optional compact step counts for the root turn (`commands`, `edits`, `reads`, `searches`, `tools`), including delegated work and counting executed calls only, not declined or denied calls. Stored when present, including an empty object, so history does not recount unexecuted tool parts |
 | `parts` | Ordered list of parts (below) |
 
 Every part has `type` and `timestamp`. Fields beyond those depend on the type:

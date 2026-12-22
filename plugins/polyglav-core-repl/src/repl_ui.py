@@ -47,6 +47,7 @@ class ReplUI:
         self._echo_saved = None
         self._word_buffer = ''
         self._thinking_streamed = False
+        self._thinking_active = False
         self._status_name = ''
         self._status_metrics = None
         self._hints_shown: set[str] = set()
@@ -174,6 +175,7 @@ class ReplUI:
         self.flush()
         self._ensure_newline()
         self._thinking_streamed = False
+        self._thinking_active = True
         self._start_spinner('Thinking')
 
     def status_begin(self, label: str, name: str = '', metrics=None,
@@ -254,12 +256,14 @@ class ReplUI:
         self._emit(body, DIM if ok else RED)
 
     def turn_begin(self):
+        self._thinking_active = False
         self._step_frames = [_StepFrame(0)]
         self._turn_steps = StepCounts()
         self._turn_tokens = 0
         self._steps_printed = False
 
     def turn_end(self, status: str = ''):
+        self._thinking_active = False
         if self._compact_mode():
             self._flush_step()
         self._stop_spinner()
@@ -383,7 +387,12 @@ class ReplUI:
 
     def _spinner_text(self) -> str:
         frame = self._step_frames[-1] if self._step_frames else None
-        text = frame.counts.render() if frame is not None else ''
+        counts = StepCounts()
+        if frame is not None:
+            counts.merge(frame.counts)
+        if self._compact_mode() and self._thinking_active:
+            counts.thought()
+        text = counts.render()
         if text:
             indent = '  ' * (frame.indent if frame is not None else 0)
             if (self._status_metrics is not None
@@ -462,6 +471,7 @@ class ReplUI:
         self.content_newline = text.endswith('\n')
 
     def thinking_end(self, duration):
+        self._thinking_active = False
         self.thought()
         self._stop_spinner()
         if not (self._thinking_visible() or not self._compact_mode()):
@@ -661,6 +671,8 @@ class ReplUI:
         self._emit(msg, DIM)
 
     def confirm(self, name, label):
+        if self._compact_mode():
+            self._flush_step()
         indent = self._frame_indent() if self._compact_mode() else ''
         self.flush()
         self._ensure_newline()
@@ -856,9 +868,12 @@ class SubRunUI:
 
     def thinking_begin(self):
         if self._compact():
+            self.parent._thinking_active = True
             self.parent._start_spinner('Thinking')
 
     def thinking_end(self, duration):
+        if self._compact():
+            self.parent._thinking_active = False
         self.parent.thought()
         self.parent._stop_spinner()
         if not (self._thinking_visible() or not self._compact()):
