@@ -162,12 +162,15 @@ Tool behavior is controlled by config keys (see [config.md](config.md) for the f
 
 | Key | Default | Controls |
 |-----|---------|----------|
+| `fetch_provider` | `""` | Page fetch provider for `web_fetch`, empty keeps built-in HTTP extraction |
 | `glyphs` | `{}` | Glyph overrides by meaning, or `"ascii"` for the ASCII preset |
 | `list_dir_max_entries` | `200` | Cap the number of entries `list_dir` returns (`0` = unlimited) |
 | `project_instructions` | `"AGENTS.md"` | Per-worktree instructions file auto-loaded into the system prompt, `""` disables |
 | `query_refine` | `false` | Auto-refine short `query` args via a lightweight model call |
 | `query_refine_context` | `4` | Recent-message context injected into refinement |
 | `query_refine_min_words` | `3` | Minimum query length before refinement applies |
+| `search_fallback` | `""` | Provider retried on a search failure, empty uses the default backend, `off` disables |
+| `search_provider` | `""` | Search provider name, empty uses the default backend |
 | `search_results` | `10` | Number of results `web_search` returns |
 | `tool_analysis` | `false` | Model-generated one-line analysis of each tool result (log-only) |
 | `tool_calling` | `true` | Enable OpenAI-compatible function calling |

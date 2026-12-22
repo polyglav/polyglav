@@ -66,11 +66,12 @@ class TestDdgParser(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]['title'], 'Example title')
 
-    def test_search_network_error_returns_empty(self):
+    def test_search_network_error_raises(self):
         def _raise(*a, **kw):
             raise OSError('boom')
         with patch('urllib.request.urlopen', _raise):
-            self.assertEqual(ddg.search('example'), [])
+            with self.assertRaises(RuntimeError):
+                ddg.search('example')
 
 
 class TestDisplay(unittest.TestCase):

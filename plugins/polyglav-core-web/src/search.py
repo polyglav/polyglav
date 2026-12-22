@@ -60,8 +60,8 @@ def search(query: str, num_results: int = 5) -> list[dict]:
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             html = resp.read().decode('utf-8', errors='replace')
-    except Exception:
-        return []
+    except Exception as e:
+        raise RuntimeError(f'search request failed: {e}') from e
 
     parser = DDGResultParser()
     parser.feed(html)

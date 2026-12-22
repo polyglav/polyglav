@@ -1,7 +1,7 @@
 {
   "name": "polyglav-core-web",
   "version": "0.14.0",
-  "description": "Web tools - search (DuckDuckGo) and page fetching - bundled with polyglav",
+  "description": "Web tools - search providers and page fetching - bundled with polyglav",
   "polyglav_version": ">=0.13.0,<1.0",
   "python": ">=3.11",
   "entry": "src/plugin.py",
@@ -11,8 +11,14 @@
       "web_search"
     ],
     "providers": [],
-    "commands": [],
+    "commands": [
+      "/web"
+    ],
     "config": {
+      "fetch_provider": {
+        "default": "",
+        "description": "Page fetch provider, empty uses built-in HTTP extraction"
+      },
       "query_refine": {
         "default": false,
         "description": "Auto-refine short web-search queries"
@@ -24,6 +30,14 @@
       "query_refine_min_words": {
         "default": 3,
         "description": "Minimum query length before refinement applies"
+      },
+      "search_fallback": {
+        "default": "",
+        "description": "Provider retried on search failure, empty uses the default backend, off disables"
+      },
+      "search_provider": {
+        "default": "",
+        "description": "Search provider name, empty uses the default backend"
       },
       "search_results": {
         "default": 10,

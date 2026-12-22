@@ -56,6 +56,7 @@ Run `polyglav` and type `/` to tab-complete commands. Use `/help` or `/help <cmd
 | `/todo`                 |                | Show or edit the current run's internal todo: `add <title>`, `start <id>`, `done <id>`, `block <id> [note]`, `remove <id>`, `list`. See [modes.md](modes.md) |
 | `/todos`                |                | List every stored todo, marking the current one. `/todos <id>` prints one by session id or name. See [modes.md](modes.md) |
 | `/version`              |                | Show the Polyglav version                                       |
+| `/web`                  |                | Show or configure web search providers: `/web status`, `/web provider <name>`, `/web fallback <name>`, `/web fetch <name>`, `/web key <provider> [key]`, `/web test <query>` |
 
 `/help` renders commands with subcommands indented below and then lists the allowed tools (policy- and mode-filtered, so read mode hides write and exec tools). Providers and models complete at the prompt: `/connect`, `/provider`, `/providers`, and `/models list` complete provider names, and `/model` completes a provider then its known models (from `models.json` and a cached live probe).
 
@@ -270,3 +271,14 @@ Manage plugins headlessly. See [plugins.md](plugins.md).
 | `update`      | `polyglav plugins update <name>` - re-fetch from the recorded source |
 
 `--path` may be given before the subcommand (`polyglav --path X plugins list`) or after it (`polyglav plugins --path X list`).
+
+### `polyglav web`
+
+Inspect or configure web search providers. Owned by `polyglav-core-web`.
+
+| Subcommand | Description |
+|------------|-------------|
+| `key` | `polyglav web key <provider> [key]` - store an API key in the global `search.json` (omitted key reads stdin or prompts) |
+| `provider` | `polyglav web provider [name]` - show or set the search provider (`default` resets) |
+| `status` | Show the active provider, fallback, fetch backend, and available providers |
+| `test` | `polyglav web test <query>` - run a test search with the active provider |
