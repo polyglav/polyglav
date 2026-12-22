@@ -572,6 +572,78 @@ def _connection_section(chat, ask, mode: str) -> None:
     print()
 
 
+def _web_provider_entries(provides) -> list:
+    if not isinstance(provides, dict):
+        return []
+    entries = provides.get('search') or []
+    return entries if isinstance(entries, list) else []
+
+
+def _web_section(chat, ask) -> None:
+    pm = getattr(chat, '_plugin_manager', None)
+    service = getattr(pm, 'service', None)
+    web = service('web') if callable(service) else None
+    if web is None:
+        return
+    config = chat.config
+    try:
+        status = web.status(config) if hasattr(web, 'status') else {}
+    except Exception:
+        status = {}
+    registered = set()
+    if hasattr(web, 'search_provider_names'):
+        try:
+            registered = set(web.search_provider_names())
+        except Exception:
+            registered = set()
+    default_label = str(status.get('default_label') or '')
+    available = []
+    if pm is not None and hasattr(pm, 'status'):
+        try:
+            infos = pm.status()
+        except Exception:
+            infos = []
+        for info in infos:
+            for entry in _web_provider_entries(getattr(info, 'provides', {})):
+                if isinstance(entry, dict):
+                    name = str(entry.get('name') or '')
+                    label = str(entry.get('label') or name)
+                    is_default = bool(entry.get('default'))
+                else:
+                    name = str(entry)
+                    label = name
+                    is_default = False
+                if is_default:
+                    if not default_label:
+                        default_label = label
+                    continue
+                if name in registered:
+                    continue
+                plugin_name = str(getattr(info, 'name', '') or '')
+                available.append((label, plugin_name))
+    label = str(status.get('label') or '')
+    configured = str(status.get('configured') or '')
+    print('Web search:')
+    if label:
+        marker = _paint('/web provider to switch', DIM)
+        suffix = '' if configured else ', default'
+        print(f'{_circle(True)} Web search ({label}{suffix})  {marker}')
+    elif default_label:
+        marker = _paint('/plugins enable to restore', DIM)
+        print(f'{_circle(False)} Web search ({default_label} unavailable)  {marker}')
+    else:
+        marker = _paint('/web provider to choose', DIM)
+        print(f'{_circle(False)} Web search (none)  {marker}')
+    if available:
+        labels = ', '.join(label for label, _ in available)
+        _print_dim(f'Available providers: {labels}')
+        _print_dim('Enable with /plugins enable <plugin>, set a key with /web key <provider>')
+        for label, plugin_name in available:
+            if plugin_name:
+                _print_dim(f'  {label}: /plugins enable {plugin_name}')
+    print()
+
+
 def _apply_system_prompt(chat, raw: str, visible_prompt: str,
                          prompt_full: str, had_operating: bool) -> str:
     config = chat.config
@@ -647,6 +719,7 @@ def run(chat, force: bool = False, ask=None) -> bool:
     _print_bold('Welcome to Polyglav')
     print()
     _connection_section(chat, ask, mode)
+    _web_section(chat, ask)
 
     prompt_full, visible_prompt, had_operating = _resolve_system_prompt(config)
     print('System prompt:')

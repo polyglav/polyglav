@@ -764,6 +764,72 @@ class TestOnboarding(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn('Saved project setup to', text)
 
+    def test_web_section_shows_default_and_available_providers(self):
+        chat = self._chat()
+        web = SimpleNamespace(
+            status=lambda config: {
+                'label': 'web scraping', 'default_label': 'web scraping',
+                'configured': '', 'provider': 'duckduckgo'},
+            search_provider_names=lambda: ['duckduckgo'])
+        infos = [
+            SimpleNamespace(status='loaded', name='polyglav-core-web-ddg',
+                            provides={'search': [{
+                                'name': 'duckduckgo',
+                                'label': 'web scraping',
+                                'default': True}]}),
+            SimpleNamespace(status='disabled',
+                            name='polyglav-core-web-tavily',
+                            provides={'search': [{
+                                'name': 'tavily', 'label': 'Tavily'}]}),
+        ]
+        chat._plugin_manager = SimpleNamespace(
+            service=lambda name: web if name == 'web' else None,
+            status=lambda: infos)
+        ok, text = self._run(chat, ask=lambda prompt: None)
+        self.assertTrue(ok)
+        self.assertIn('Web search:', text)
+        self.assertIn('Web search (web scraping, default)', text)
+        self.assertIn('Tavily', text)
+        self.assertIn('/plugins enable polyglav-core-web-tavily', text)
+        self.assertNotIn('duckduckgo', text.lower())
+
+    def test_web_section_configured_provider(self):
+        chat = self._chat()
+        web = SimpleNamespace(
+            status=lambda config: {
+                'label': 'Tavily', 'default_label': 'web scraping',
+                'configured': 'tavily', 'provider': 'tavily'},
+            search_provider_names=lambda: ['duckduckgo', 'tavily'])
+        chat._plugin_manager = SimpleNamespace(
+            service=lambda name: web if name == 'web' else None,
+            status=lambda: [])
+        ok, text = self._run(chat, ask=lambda prompt: None)
+        self.assertIn('Web search (Tavily)', text)
+        self.assertNotIn('Tavily (default)', text)
+
+    def test_web_section_skipped_without_service(self):
+        ok, text = self._run(self._chat(), ask=lambda prompt: None)
+        self.assertNotIn('Web search:', text)
+
+    def test_web_section_provider_agnostic_when_default_disabled(self):
+        chat = self._chat()
+        web = SimpleNamespace(
+            status=lambda config: {
+                'label': '', 'default_label': '', 'configured': '',
+                'provider': ''},
+            search_provider_names=lambda: [])
+        infos = [SimpleNamespace(
+            status='disabled', name='polyglav-core-web-ddg',
+            provides={'search': [{
+                'name': 'duckduckgo', 'label': 'web scraping',
+                'default': True}]})]
+        chat._plugin_manager = SimpleNamespace(
+            service=lambda name: web if name == 'web' else None,
+            status=lambda: infos)
+        ok, text = self._run(chat, ask=lambda prompt: None)
+        self.assertIn('web scraping unavailable', text)
+        self.assertNotIn('duckduckgo', text.lower())
+
     def test_register_startup_appends_run(self):
         hooks = []
         plugin.register_startup(hooks)
