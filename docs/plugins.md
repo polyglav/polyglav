@@ -13,7 +13,39 @@ Plugins extend Polyglav with **tools**, **providers**, **slash commands**, and *
 
 `plugin_roots` is a list of extra plugin directories. With a workspace profile, the global plugin root follows `Config.global_dir`, so different workspaces can use separate global plugin folders.
 
-First-party plugins ship with polyglav. The default `plugins` config enables the everyday set, while jobs, fleet, MCP, webhook, eval, quality, and SQLite stay off until enabled. `polyglav-core-web` provides `web_search`, `web_fetch`, and the search provider registry (see [web.md](web.md)), and `polyglav-core-web-ddg` provides the default web scraping backend. `polyglav-core-webhook` provides the job report-back connector (`report.webhook`). `polyglav-core-fs` provides `file_read`, `list_dir`, `file_write`, `glob`, and `grep`. `polyglav-core-exec` provides `run_command`. `polyglav-core-mcp` provides the MCP client (`mcp_connect`/`mcp_list`/`mcp_disconnect`) and server (`polyglav mcp` and `POST /mcp`). See [mcp.md](mcp.md). `polyglav-core-eval` provides the eval harness, fixture catalog, and `polyglav eval` CLI. See [eval.md](eval.md). `polyglav-core-edit` provides `file_edit`, `polyglav-core-git` provides `git`/`git_commit` and `/diff`, `polyglav-core-dev` provides `code_test`/`code_check`, and `polyglav-core-onboarding` runs first-run project setup (`/onboard`) and shows the web search provider hint. `polyglav-core-providers` owns provider connections and model commands (`/connect`, `/model`, `/models`, `/provider`, `/providers`) and the `models` CLI. `polyglav-core-repl` owns the terminal front-end and `/clear`. `polyglav-core-roles` owns the role registry, the role catalog, and the `call` tool. `polyglav-core-teams` owns the team catalog and `/teams`, and depends on roles. `polyglav-core-skills` owns `/skills`. `polyglav-core-bookkeeping` owns the plan and todo tools and commands. `polyglav-core-memory` owns `/memorize`. `polyglav-core-jobs` owns `/jobs`. `polyglav-core-sessions` owns `/sessions`, `/print`, `/history`, session render, and export and import. `polyglav-core-serve` owns the `serve` CLI. `polyglav-core-fleet` owns the fleet supervisor and the `fleet` CLI. The vendor providers ship as bundled plugins too (`polyglav-core-ollama`, `polyglav-core-openai`, `polyglav-core-groq`, `polyglav-core-anthropic`, `polyglav-core-opencode`). See [providers.md](providers.md). They behave like any other plugin but cannot be uninstalled or updated, since they version with polyglav. Remove a name from `plugins` (or `/plugins disable`) to stop one loading. A global or local plugin with the same name overrides the bundled one. `polyglav-core-quality` provides `code_lint`/`code_format` and is off by default, so lint and format stay opt-in. `polyglav-core-storage-sqlite` provides the optional SQLite session store and is also off by default.
+First-party plugins ship with polyglav. The default `plugins` config enables the everyday set, while jobs, fleet, MCP, webhook, eval, quality, and SQLite stay off until enabled. The bundled plugins are:
+
+- `polyglav-core-anthropic` - Anthropic provider
+- `polyglav-core-bookkeeping` - plan and todo tools and commands
+- `polyglav-core-dev` - `code_test` and `code_check`
+- `polyglav-core-edit` - `file_edit`
+- `polyglav-core-eval` - eval harness, fixture catalog, and `polyglav eval` CLI (see [eval.md](eval.md))
+- `polyglav-core-exec` - `run_command`
+- `polyglav-core-fleet` - fleet supervisor and `fleet` CLI
+- `polyglav-core-fs` - `file_read`, `list_dir`, `file_write`, `glob`, and `grep`
+- `polyglav-core-git` - `git`, `git_commit`, and `/diff`
+- `polyglav-core-groq` - Groq provider
+- `polyglav-core-jobs` - `/jobs`
+- `polyglav-core-mcp` - MCP client (`mcp_connect`/`mcp_list`/`mcp_disconnect`) and server (`polyglav mcp` and `POST /mcp`) (see [mcp.md](mcp.md))
+- `polyglav-core-memory` - `/memorize`
+- `polyglav-core-ollama` - Ollama provider
+- `polyglav-core-onboarding` - first-run project setup (`/onboard`) and web search provider hint
+- `polyglav-core-openai` - OpenAI provider
+- `polyglav-core-opencode` - OpenCode and OpenCode Go providers
+- `polyglav-core-providers` - provider connections and model commands (`/connect`, `/model`, `/models`, `/provider`, `/providers`) and `models` CLI
+- `polyglav-core-quality` - `code_lint` and `code_format`, off by default so lint and format stay opt-in
+- `polyglav-core-repl` - terminal front-end and `/clear`
+- `polyglav-core-roles` - role registry, role catalog, and `call` tool
+- `polyglav-core-serve` - `serve` CLI
+- `polyglav-core-sessions` - `/sessions`, `/print`, `/history`, session render, and export and import
+- `polyglav-core-skills` - `/skills`
+- `polyglav-core-storage-sqlite` - optional SQLite session store, off by default
+- `polyglav-core-teams` - team catalog and `/teams`, depends on roles
+- `polyglav-core-web` - `web_search`, `web_fetch`, and the search provider registry (see [web.md](web.md))
+- `polyglav-core-web-ddg` - default web scraping backend
+- `polyglav-core-webhook` - job report-back connector (`report.webhook`)
+
+The vendor provider plugins behave like any other plugin but cannot be uninstalled or updated, since they version with polyglav. See [providers.md](providers.md). Remove a name from `plugins` (or `/plugins disable`) to stop one loading. A global or local plugin with the same name overrides the bundled one.
 
 ## Plugin layout
 
@@ -23,8 +55,8 @@ A plugin is a directory with a `manifest.json`, an entry module, and an optional
 ~/.config/polyglav/plugins/web-scraper/
   manifest.json
   src/
-    plugin.py          # entry module (manifest "entry" points here)
     helpers.py         # sibling modules, importable by the entry
+    plugin.py          # entry module (manifest "entry" points here)
   tests/
     test_plugins.py    # optional - run by `polyglav plugins test` and the core suite
 ```
@@ -140,7 +172,7 @@ The bundled `polyglav-core-web` registers `services['search']` with `search(quer
 
 ### Startup
 
-`register_startup(hooks)` appends a `callable(chat)` that the REPL runs once when it starts, after plugins load, after the banner, and before the first prompt. It is the first-run hook: the bundled `polyglav-core-onboarding` plugin uses it to detect an unconfigured project and walk through connection, system prompt, verbosity, output log, and tool output one section at a time. Each setting prints its command hint and a prefilled slash command; Enter echoes and runs it, and setting values still accept raw input. Missing provider or model values pause with `/connect` or `/model <provider>/`, choosing the first provider with a stored key, showing a spinner while preloading its model completion cache, describing the system prompt in the summary, and never reprinting the filled provider line after `/connect`. It writes local values only when they differ from the global value or built-in default, creates the local config file when missing, and defaults the output log to `ansi`. `/onboard` reruns the same interactive flow. A hook that raises is swallowed so one plugin cannot stop the REPL from starting. Only `ChatLoop` runs startup hooks, so headless `run`/`serve` engines never prompt.
+`register_startup(hooks)` appends a `callable(chat)` that the REPL runs once when it starts, after plugins load, after the banner, and before the first prompt. It is the first-run hook: the bundled `polyglav-core-onboarding` plugin uses it to detect an unconfigured project and walk through connection, system prompt, verbosity, output log, and tool output one section at a time. Each setting prints its command hint and a prefilled slash command. Enter echoes and runs it, and setting values still accept raw input. Missing provider or model values pause with `/connect` or `/model <provider>/`, choosing the first provider with a stored key, showing a spinner while preloading its model completion cache, describing the system prompt in the summary, and never reprinting the filled provider line after `/connect`. It writes local values only when they differ from the global value or built-in default, creates the local config file when missing, and defaults the output log to `ansi`. `/onboard` reruns the same interactive flow. A hook that raises is swallowed so one plugin cannot stop the REPL from starting. Only `ChatLoop` runs startup hooks, so headless `run`/`serve` engines never prompt.
 
 ### Lazy dependencies
 
@@ -165,12 +197,12 @@ def register_tools(registry):
 
 ```json
 {
-  "plugins": ["polyglav-core-web", "polyglav-core-fs", "polyglav-core-exec"]
+  "plugins": ["polyglav-core-exec", "polyglav-core-fs", "polyglav-core-web"]
 }
 ```
 
 - `plugins` is the list of plugins to load. **Empty (`[]`) = all discovered plugins load.** The default config lists the bundled plugins so they are active by default. Remove a name (or `/plugins disable`) to stop one loading.
-- `plugin_roots` lists extra plugin directories searched after the global root and before `.polyglav/plugins`; a plugin found there reports origin `extra`.
+- `plugin_roots` lists extra plugin directories searched after the global root and before `.polyglav/plugins`. A plugin found there reports origin `extra`.
 - `/plugins enable <name>` appends a name. `/plugins install` and `/plugins uninstall` add or remove the name automatically.
 - Changes apply on the next start (plugins load once at engine init). `plugins.enabled` / `plugins.deny` from earlier versions are migrated automatically.
 

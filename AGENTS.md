@@ -36,80 +36,80 @@ Providers (`providers/`) keep the base classes and registry in the core (`BasePr
 
 ```
 Polyglav/
-├── pyproject.toml
 ├── AGENTS.md
-├── README.md
-├── TODO.md
 ├── CHANGELOG.md
-├── tests/
-│   └── test_tool_calling.py   # Mock tests (no network/API key needed)
+├── plugins/                 # bundled plugins (shipped as polyglav.plugins.bundled), each is {src/, tests/}
+│   ├── polyglav-core-anthropic/   # AnthropicProvider
+│   ├── polyglav-core-bookkeeping/ # plan and todo tools and commands
+│   ├── polyglav-core-dev/         # code_test, code_check
+│   ├── polyglav-core-edit/        # file_edit
+│   ├── polyglav-core-eval/        # eval fixtures and CLI (off by default)
+│   ├── polyglav-core-exec/        # run_command
+│   ├── polyglav-core-fleet/       # fleet supervisor CLI and /spawn (off by default)
+│   ├── polyglav-core-fs/          # file_read, list_dir, file_write, glob, grep
+│   ├── polyglav-core-git/         # git, git_commit
+│   ├── polyglav-core-groq/        # GroqProvider
+│   ├── polyglav-core-jobs/        # job model, registry, scheduler, CLI, and job memory (off by default)
+│   ├── polyglav-core-mcp/         # MCP client and server (off by default)
+│   ├── polyglav-core-memory/      # memory commands and summaries
+│   ├── polyglav-core-ollama/      # OllamaProvider
+│   ├── polyglav-core-onboarding/  # first-run project setup (/onboard)
+│   ├── polyglav-core-openai/      # OpenAIProvider
+│   ├── polyglav-core-opencode/    # OpenCodeProvider + OpenCodeGoProvider (session-id base)
+│   ├── polyglav-core-providers/   # provider connections, model commands, models CLI
+│   ├── polyglav-core-quality/     # code_lint, code_format (off by default)
+│   ├── polyglav-core-repl/        # terminal front-end, ReplUI, display config, and /clear
+│   ├── polyglav-core-roles/       # role registry, catalog, and the call tool
+│   ├── polyglav-core-serve/       # serve CLI
+│   ├── polyglav-core-sessions/    # session catalog, render, export, and import
+│   ├── polyglav-core-skills/      # skill catalog
+│   ├── polyglav-core-storage-sqlite/ # optional SQLite session store (off by default)
+│   ├── polyglav-core-teams/       # team registry, runner, and team memory hooks
+│   ├── polyglav-core-web/         # web_search, web_fetch + search provider registry
+│   ├── polyglav-core-web-ddg/     # default web scraping search provider
+│   └── polyglav-core-webhook/     # report-back connector (job run reports)
+├── pyproject.toml
+├── README.md
 ├── src/polyglav/
 │   ├── __init__.py
 │   ├── __main__.py          # python -m polyglav
-│   ├── main.py              # CLI arg parsing + bootstrap (default REPL, run, serve)
 │   ├── cli.py               # `polyglav run` / `polyglav serve` / `polyglav eval` / `polyglav metrics` headless entry points
+│   ├── commands/
+│   │   ├── __init__.py
+│   │   ├── builtins.py      # /help, /connect, /model, /session, /sessions, /plugins, etc.
+│   │   └── registry.py      # Command registration + dispatch
 │   ├── config.py            # JSON config (global + local merge)
 │   ├── cost.py              # Token cost model for metric records
+│   ├── engine.py            # Headless agent core - Engine + TurnResult + run_subagent
+│   ├── main.py              # CLI arg parsing + bootstrap (default REPL, run, serve)
 │   ├── metrics.py           # Metric task runner, evidence tracking, and run records
 │   ├── models.py            # global model registry - models.json (connections + keys)
-│   ├── role_model.py        # Role model, frontmatter, and permission helpers
-│   ├── engine.py            # Headless agent core - Engine + TurnResult + run_subagent
-│   ├── ui.py                # HeadlessUI, NullUI, glyphs, markdown, and prompt primitives
+│   ├── plugins/
+│   │   ├── __init__.py
+│   │   └── manager.py       # PluginManager - discovery, manifest/compat, install/update/uninstall
 │   ├── providers/
 │   │   ├── __init__.py      # PROVIDERS registry + detect_provider (host-pattern) + merged_providers
 │   │   ├── base.py          # BaseProvider + OpenAICompatibleProvider (HOST_PATTERNS)
 │   │   └── registry.py      # ProviderRegistry - providers.json (keys + custom base URLs)
+│   ├── role_model.py        # Role model, frontmatter, and permission helpers
 │   ├── sessions/
 │   │   ├── __init__.py
 │   │   ├── manager.py       # Session CRUD (turn/part JSON files)
 │   │   └── turns.py         # Turn/part model + provider-context reconstruction
-│   ├── commands/
-│   │   ├── __init__.py
-│   │   ├── registry.py      # Command registration + dispatch
-│   │   └── builtins.py      # /help, /connect, /model, /session, /sessions, /plugins, etc.
 │   ├── tools/
 │   │   ├── __init__.py
-│   │   ├── registry.py      # Tool registration + dispatch (OpenAI function calling)
-│   │   ├── policy.py        # ToolPolicy - allow/ask/deny permissions + path scoping
+│   │   ├── ask.py           # Core ask tool - user mid-run questions
 │   │   ├── call.py          # Core call tool - role or team target
 │   │   ├── delegate.py      # Core delegate tool - read-class role-less sibling
-│   │   └── ask.py           # Core ask tool - user mid-run questions
-│   ├── plugins/
-│   │   ├── __init__.py
-│   │   └── manager.py       # PluginManager - discovery, manifest/compat, install/update/uninstall
+│   │   ├── policy.py        # ToolPolicy - allow/ask/deny permissions + path scoping
+│   │   └── registry.py      # Tool registration + dispatch (OpenAI function calling)
+│   ├── ui.py                # HeadlessUI, NullUI, glyphs, markdown, and prompt primitives
 │   └── utils/
 │       ├── __init__.py
 │       └── http.py          # urllib-based SSE streaming
-└── plugins/                 # bundled plugins (shipped as polyglav.plugins.bundled), each is {src/, tests/}
-    ├── polyglav-core-anthropic/   # AnthropicProvider
-    ├── polyglav-core-bookkeeping/ # plan and todo tools and commands
-    ├── polyglav-core-dev/         # code_test, code_check
-    ├── polyglav-core-edit/        # file_edit
-    ├── polyglav-core-eval/        # eval fixtures and CLI (off by default)
-    ├── polyglav-core-exec/        # run_command
-    ├── polyglav-core-fleet/       # fleet supervisor CLI and /spawn (off by default)
-    ├── polyglav-core-fs/          # file_read, list_dir, file_write, glob, grep
-    ├── polyglav-core-git/         # git, git_commit
-    ├── polyglav-core-groq/        # GroqProvider
-    ├── polyglav-core-jobs/        # job model, registry, scheduler, CLI, and job memory (off by default)
-    ├── polyglav-core-mcp/         # MCP client and server (off by default)
-    ├── polyglav-core-memory/      # memory commands and summaries
-    ├── polyglav-core-ollama/      # OllamaProvider
-    ├── polyglav-core-onboarding/  # first-run project setup (/onboard)
-    ├── polyglav-core-openai/      # OpenAIProvider
-    ├── polyglav-core-opencode/    # OpenCodeProvider + OpenCodeGoProvider (session-id base)
-    ├── polyglav-core-providers/   # provider connections, model commands, models CLI
-    ├── polyglav-core-repl/        # terminal front-end, ReplUI, display config, and /clear
-    ├── polyglav-core-quality/     # code_lint, code_format (off by default)
-    ├── polyglav-core-roles/       # role registry, catalog, and the call tool
-    ├── polyglav-core-sessions/    # session catalog, render, export, and import
-    ├── polyglav-core-serve/       # serve CLI
-    ├── polyglav-core-skills/      # skill catalog
-    ├── polyglav-core-storage-sqlite/ # optional SQLite session store (off by default)
-    ├── polyglav-core-teams/       # team registry, runner, and team memory hooks
-    ├── polyglav-core-web/         # web_search, web_fetch + search provider registry
-    ├── polyglav-core-web-ddg/     # default web scraping search provider
-    └── polyglav-core-webhook/     # report-back connector (job run reports)
+├── tests/
+│   └── test_tool_calling.py   # Mock tests (no network/API key needed)
+└── TODO.md
 ```
 
 ## Conventions

@@ -6,7 +6,6 @@ Use it at the prompt when you want. Put it on a server and let it work. There is
 
 - [Agent fleets](fleet.md) - single-purpose agent fleets, one scoped process per agent, deployment
 - [Agent swarms](swarm.md) - swarm orchestration, delegation, types, auditor and team patterns
-- [Roles](roles.md) - role catalog, storage, delegation and permission rule
 - [API endpoints](api.md) - HTTP JSON API for `polyglav serve`
 - [Architecture](architecture.md) - agent core: the loop, engine, UI sinks, front-ends, extension points
 - [Commands & CLI](commands.md) - slash commands and headless CLI flags
@@ -22,13 +21,14 @@ Use it at the prompt when you want. Put it on a server and let it work. There is
 - [Modes and access](modes.md) - read (plan) and write (work) posture, plan and todo bookkeeping, access classification, the mode cap
 - [Plugins](plugins.md) - bundled, layout, manifest, management
 - [Providers](providers.md) - providers, auto-detection, the chat event contract, adding a provider
+- [Roles](roles.md) - role catalog, storage, delegation and permission rule
 - [Security](security.md) - permission model, threat model, data posture, prompt injection
 - [Sessions](session.md) - session log format, message schema, compaction, persistence
 - [Skills](skills.md) - skill registry, storage, type injection
 - [Testing](testing.md) - running the mock test suite, per-file coverage map
 - [Tools](tools.md) - tool registry, bundled tools, tool policy, registration metadata
 - [Usage](usage/programming.md) - step-by-step setup variations
-- [Web search](web.md) - search and fetch providers, keys, and the provider catalog
 - [Use cases](use-cases/) - audience guides: developer, education, enterprise, home lab, personal, research, small business
+- [Web search](web.md) - search and fetch providers, keys, and the provider catalog
 - [Workflows and usage](usage/workflow.md) - how work flows from a request to a result, and common patterns
 - [Writing tools for agents](writing-tools.md) - how to design, name, and describe tools for the agent loop

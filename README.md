@@ -71,9 +71,9 @@ For source installs, the REPL, the headless CLI, the HTTP API, Docker, plugins, 
 
 - [AGENTS.md](AGENTS.md) - architecture and conventions
 - [CONTRIBUTING.md](CONTRIBUTING.md) - the contribution workflow
+- [docs/index.md](docs/index.md) - full documentation
 - [INSTALL.md](INSTALL.md) - install, run, and command reference
 - [VISION.md](VISION.md) - what Polyglav is and where it is going
-- [docs/index.md](docs/index.md) - full documentation
 
 ## License
 

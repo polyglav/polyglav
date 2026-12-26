@@ -47,7 +47,7 @@ When no tools are used, a turn is a single streaming request, with no separate n
 
 ## UI sinks
 
-The loop renders through a `UISink`, a `typing.Protocol` of methods the loop calls as events happen (`token`, `thinking`, `tool_status`, `tool_begin`, `tool_end`, `activity`, `turn_begin`, `turn_end`, `footer`, `confirm`, `error`, ...). Structured progress is also emitted as versioned observer events, independent of sink visibility; see [embed.md](embed.md):
+The loop renders through a `UISink`, a `typing.Protocol` of methods the loop calls as events happen (`token`, `thinking`, `tool_status`, `tool_begin`, `tool_end`, `activity`, `turn_begin`, `turn_end`, `footer`, `confirm`, `error`, ...). Structured progress is also emitted as versioned observer events, independent of sink visibility. See [embed.md](embed.md):
 
 | Sink | Purpose |
 |------|---------|
@@ -95,9 +95,9 @@ src/polyglav/
 │   ├── __init__.py      # PROVIDERS registry + detect_provider (host patterns)
 │   ├── base.py          # BaseProvider + OpenAICompatibleProvider
 │   └── registry.py      # ProviderRegistry (providers.json - keys + base URLs)
+├── role_model.py        # role model and permission helpers
 ├── sessions/            # session CRUD
 ├── tools/               # tool registry, tool policy, call, delegate, ask, plan, todo
-├── role_model.py        # role model and permission helpers
 ├── ui.py                # HeadlessUI, NullUI, glyphs, markdown, and prompt primitives
 └── utils/               # urllib-based SSE streaming
 ```

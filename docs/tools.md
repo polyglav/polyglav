@@ -75,23 +75,23 @@ Tools are registered with `@registry.register(name, description, parameters)` pl
 
 | Key | Description |
 |-----|-------------|
-| `refine` | Auto-refine short `query` args via a lightweight model call, gated by `query_refine` |
+| `aliases` | Extra tool names resolving to this tool (e.g. `read`/`view` for `file_read`, `open`/`fetch_page` for `web_fetch`) - absorbed at call time, never advertised |
 | `category` | `ask` / `call` / `catalog` / `delegate` / `exec` / `mcp` / `read` / `search` / `todo` / `write` - drives the default activity glyph and verb |
+| `confirm` | When false, the tool is never Y/n confirm-gated even when its category action is `ask`, so the call proceeds and the permission audit records it as granted. Used by `ask` so a question is never blocked by the prompt it needs |
+| `echo` | When true, the tool result is printed dimmed below the status oneliner (used by `run_command`) |
+| `error` | A `Callable[[str], bool]` predicate over the raw result. When true, the echoed result renders red instead of dim, so a failed command is visible. Used by `run_command` and the dev wrappers, which read the `exit N` line |
+| `glyph` / `verb` | Per-tool activity-line overrides (e.g. `glob` uses `* Glob`, `web_fetch` uses `↓ Fetch`) |
+| `key_arg` | Which argument appears in status/confirm labels and glyph activity lines |
+| `loop` | When true, the tool runs as a real agent-loop turn (`Engine.chat_tool`) - the tool call and result persist, then the model streams its final answer. Used by `call` so a call plan, results, and answer land in the session and a later prompt can continue the work. Direct `ToolRegistry.execute()` calls are unaffected |
+| `param_aliases` | Caller-side parameter synonyms mapped onto declared parameters (e.g. `cursor` -> `offset`, `query` -> `pattern`) |
+| `path_arg` | Which parameter is a filesystem path, for worktree scope checks |
 | `permission` | The `tool_permission` key that gates the tool: `bash` / `call` / `catalog` / `delegate` / `edit` / `list` / `mcp` / `read` / `vcs` / `web` |
 | `permission_fn` | Optional `Callable[[dict], str]` resolving the action (`allow`/`ask`/`deny`) from the current arguments - refines a non-`deny` base action at call time, or returns `None` to defer to the category action (see `call`, `git_commit`) |
-| `write_actions` | Optional list of argument-level actions that count as write-class even under a read-class `permission` key (for example the `catalog` tool's `save`/`remove`/`reload`), so a read-mode permission ask is redirected to a mode switch |
-| `path_arg` | Which parameter is a filesystem path, for worktree scope checks |
-| `key_arg` | Which argument appears in status/confirm labels and glyph activity lines |
-| `glyph` / `verb` | Per-tool activity-line overrides (e.g. `glob` uses `* Glob`, `web_fetch` uses `↓ Fetch`) |
-| `status` | A `Callable[[dict], str]` receiving the cleaned args, returning a block whose first line becomes the `[tool: <value>]` oneliner and the rest render as dimmed detail lines (used by `file_write` to preview/diff the written text) |
-| `echo` | When true, the tool result is printed dimmed below the status oneliner (used by `run_command`) |
-| `short` | Short label for `/help` listing (defaults to the description truncated) |
-| `aliases` | Extra tool names resolving to this tool (e.g. `read`/`view` for `file_read`, `open`/`fetch_page` for `web_fetch`) - absorbed at call time, never advertised |
-| `param_aliases` | Caller-side parameter synonyms mapped onto declared parameters (e.g. `cursor` -> `offset`, `query` -> `pattern`) |
-| `loop` | When true, the tool runs as a real agent-loop turn (`Engine.chat_tool`) - the tool call and result persist, then the model streams its final answer. Used by `call` so a call plan, results, and answer land in the session and a later prompt can continue the work. Direct `ToolRegistry.execute()` calls are unaffected |
-| `confirm` | When false, the tool is never Y/n confirm-gated even when its category action is `ask`, so the call proceeds and the permission audit records it as granted. Used by `ask` so a question is never blocked by the prompt it needs |
+| `refine` | Auto-refine short `query` args via a lightweight model call, gated by `query_refine` |
 | `refs` | A `Callable[[dict, str], list[dict]]` that extracts structured references from the call and result, stored on the tool part and rendered by `/print` |
-| `error` | A `Callable[[str], bool]` predicate over the raw result. When true, the echoed result renders red instead of dim, so a failed command is visible. Used by `run_command` and the dev wrappers, which read the `exit N` line |
+| `short` | Short label for `/help` listing (defaults to the description truncated) |
+| `status` | A `Callable[[dict], str]` receiving the cleaned args, returning a block whose first line becomes the `[tool: <value>]` oneliner and the rest render as dimmed detail lines (used by `file_write` to preview/diff the written text) |
+| `write_actions` | Optional list of argument-level actions that count as write-class even under a read-class `permission` key (for example the `catalog` tool's `save`/`remove`/`reload`), so a read-mode permission ask is redirected to a mode switch |
 
 `ToolRegistry.execute()` passes only arguments declared in the tool's schema. Undeclared and `null`-valued arguments (e.g. a hallucinated `recursive`, or `depth: null`) are dropped. It also passes the engine `Config` to handlers that declare a `_config` keyword argument (e.g. `def file_read(path, offset=1, limit=500, _config=None)`), so a tool can read config keys like `tool_max_result_chars` without exposing them to the model.
 
@@ -162,6 +162,7 @@ Tool behavior is controlled by config keys (see [config.md](config.md) for the f
 
 | Key | Default | Controls |
 |-----|---------|----------|
+| `exec_allow` | `[]` | `run_command` allowlist owned by `polyglav-core-exec` - token-matched prefix per chained segment, with substitution, redirection, heredocs, and multi-line commands rejected (see [config.md](config.md)) |
 | `fetch_provider` | `""` | Page fetch provider for `web_fetch`, empty keeps built-in HTTP extraction |
 | `glyphs` | `{}` | Glyph overrides by meaning, or `"ascii"` for the ASCII preset |
 | `list_dir_max_entries` | `200` | Cap the number of entries `list_dir` returns (`0` = unlimited) |
@@ -176,11 +177,10 @@ Tool behavior is controlled by config keys (see [config.md](config.md) for the f
 | `tool_calling` | `true` | Enable OpenAI-compatible function calling |
 | `tool_max_result_chars` | `100000` | Cap every tool result at N chars (`0` = unlimited) |
 | `tool_permission` | *(see config.md)* | Category actions - `read`/`list`/`edit`/`bash`/`web`/`mcp` -> `allow`/`ask`/`deny` |
-| `exec_allow` | `[]` | `run_command` allowlist owned by `polyglav-core-exec` - token-matched prefix per chained segment, with substitution, redirection, heredocs, and multi-line commands rejected (see [config.md](config.md)) |
 | `tools.allow` | `[]` | Name-level allowlist. When non-empty, only these tools are callable |
 | `tools.deny` | `[]` | Name-level deny list (takes precedence over allow) |
-| `verbosity.tools` | `"inherit"` | `off` hides per-call lines and leaves the compact step summary, `all` shows one line per call without contents or params |
 | `verbosity.stats` | `"inherit"` | `off` hides duration and tokens, `footer` shows them on Worked and Done, `all` also adds them to step summaries and, at `tools=all`, appends per-tool duration and result token estimates |
+| `verbosity.tools` | `"inherit"` | `off` hides per-call lines and leaves the compact step summary, `all` shows one line per call without contents or params |
 
 Handlers read config at runtime via the `_config` keyword argument, passed only when declared.
 

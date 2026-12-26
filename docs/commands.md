@@ -25,8 +25,8 @@ Run `polyglav` and type `/` to tab-complete commands. Use `/help` or `/help <cmd
 | `/diff`                 |                | Show changed files in git diff style, with `-` lines red and `+` lines green. Optional path restricts the diff |
 | `/exit`                 | `/quit`        | Save and exit                                                  |
 | `/help`                 |                | Show available commands and tools (`/help <cmd|tool>` for detail) |
-| `/init`                 |                | Generate an `AGENTS.md` skeleton, with `--force` and `--update` |
 | `/history`              |                | List the active session's turns as a numbered index: `/history [N|N-O|-O|N-|all] [session:<name>|sub:<name>] [--tree]`. With no selector it shows the last 10. A single turn expands into a compact event list with every prompt, thought, call, tool input and output, and answer. `session:<name>` and `sub:<name>` read another session, and `--tree` lists the root and its sub-runs. Use `/print <n>.<part>` for one part in full. See [session.md](session.md) |
+| `/init`                 |                | Generate an `AGENTS.md` skeleton, with `--force` and `--update` |
 | `/jobs`                 |                | Manage scheduled and durable jobs: `add`, `approve`, `disable`, `enable`, `list`, `reject`, `remove`, `run`, `show`, `status`. See [jobs.md](jobs.md) |
 | `/mcp`                  |                | Manage MCP servers: `connect` (all if no name), `disconnect` (all if no name), `list`. See [mcp.md](mcp.md) |
 | `/memorize`             |                | Summarize the active run into bounded memory: `/memorize` (active role), or `/memorize <role\|team\|job> <name>`. Writes `.polyglav/memory/<scopes>/<name>.md`. See [config.md](config.md) |
@@ -47,14 +47,14 @@ Run `polyglav` and type `/` to tab-complete commands. Use `/help` or `/help <cmd
 | `/session`              |                | Show or switch the active session: `/session new`, `/session load <name>`, `/session save`. The summary shows message count and token context. Saved-session catalog operations live under `/sessions` |
 | `/sessions`             |                | Manage the saved-session catalog: `delete`, `export <name> [out] [--json] [--tree]`, `import <file> [name] [--force]`, `list` (roots only), `preview`, `prune --older-than <days> [--dry-run]` (see [session.md](session.md)) |
 | `/skills`               |                | Manage skills: `list`, `new <name>`, `remove <name>`, `show <name>`. See [skills.md](skills.md) |
-| `/summary`              |                | Summarize the current session into `.polyglav/summaries/<session>.md` without trimming the provider context |
 | `/spawn`                |                | Launch, list, stop, or ask a scoped serve agent. `/spawn <name> <path>` launches one, `/spawn ask <name> <prompt>` delegates to it, `/spawn stop <name>` stops it, and `/spawn` lists agents |
 | `/status`               |                | Show the model, mode, current session, token context and window, current-turn and session token usage, live runs, plugins, jobs, and fleet state. It also reports tokens per second for the last turn. |
+| `/summary`              |                | Summarize the current session into `.polyglav/summaries/<session>.md` without trimming the provider context |
 | `/teams`                |                | Manage teams: `list` (`list <tag>` filters), `new <name> [description]`, `remove <name>`, `run <name> <task>`, `show <name>`. See [teams.md](teams.md) |
 | `/thinking`             | `/reasoning`   | Show or set the reasoning scope: `off`, `main`, or `all` (`/thinking on` = `all`, `off` = `off`). `main` shows the agent the user talks to, with or without a role. `off` hides the reasoning text and counts it in the step summary. The `✓ Thought <duration>` marker shows when the scope is visible for the agent or `verbosity.tools=all`, and stays hidden only when reasoning is hidden and tool lines are off. Prints `@ Thinking: <scope>` |
-| `/verbosity`            | `/verbose`     | Show or set display presets and scopes: `/verbosity`, `/verbosity quiet\|normal\|verbose`, `/verbosity <scope>` (`thinking`, `subruns`, `tools`, `stats`), `/verbosity <scope> <value>`, `/verbosity reset [scope]`. Each level notes what it hides, such as `subruns off` hiding the task and result or `tools off` keeping only the step summary |
 | `/todo`                 |                | Show or edit the current run's internal todo: `add <title>`, `start <id>`, `done <id>`, `block <id> [note]`, `remove <id>`, `list`. See [modes.md](modes.md) |
 | `/todos`                |                | List every stored todo, marking the current one. `/todos <id>` prints one by session id or name. See [modes.md](modes.md) |
+| `/verbosity`            | `/verbose`     | Show or set display presets and scopes: `/verbosity`, `/verbosity quiet\|normal\|verbose`, `/verbosity <scope>` (`thinking`, `subruns`, `tools`, `stats`), `/verbosity <scope> <value>`, `/verbosity reset [scope]`. Each level notes what it hides, such as `subruns off` hiding the task and result or `tools off` keeping only the step summary |
 | `/version`              |                | Show the Polyglav version                                       |
 | `/web`                  |                | Show or configure web search providers: `/web status`, `/web provider <name>`, `/web fallback <name>`, `/web fetch <name>`, `/web key <provider> [key]`, `/web test <query>` |
 
@@ -75,74 +75,23 @@ Global:
 | `--path`      | Project path (default: current directory)        |
 | `--version`, `-v` | Print the installed version and exit         |
 
-### `polyglav run`
+### `polyglav config`
 
-One-shot headless chat.
-
-| Flag                 | Description                                                  |
-|----------------------|--------------------------------------------------------------|
-| `--prompt`, `-p`     | **Required.** The prompt to send                              |
-| `--provider`         | Provider override (e.g. `ollama`, `openai`, `groq`)           |
-| `--model`            | Model override (accepts a `provider/model` ref. Explicit `--model` auto-approves) |
-| `--approve-model`    | Approve the configured model ref without prompting             |
-| `--base-url`         | Base URL override                                            |
-| `--mode`             | Agent mode override (`read` or `write`)                      |
-| `--output`           | `json` (default) or `text`                                   |
-| `--verbose`          | Print tool status and diagnostics to stderr                   |
-| `--yes`              | Auto-approve tools that require confirmation                 |
-| `--no`               | Auto-deny tools that require confirmation (default)          |
-| `--path`             | Project path                                                 |
-
-### `polyglav export`
-
-Export a saved session to Markdown or JSON (see [session.md](session.md)).
-
-| Flag             | Default                      | Description                       |
-|------------------|------------------------------|-----------------------------------|
-| `name`           | **Required**                 | Session name to export            |
-| `--out`          | `.polyglav/exports/<name>.md`  | Output file, `-` for stdout       |
-| `--json`         | off                          | Export JSON instead of Markdown (default `.polyglav/exports/<name>.json`) |
-| `--path`         |                              | Project path                      |
-
-### `polyglav import`
-
-Import a session from a JSON export (see [session.md](session.md)).
-
-| Flag             | Default                      | Description                       |
-|------------------|------------------------------|-----------------------------------|
-| `file`           | **Required**                 | JSON export to import             |
-| `--name`         | the file's session name      | Session name to import as         |
-| `--force`        | off                          | Overwrite an existing session with that name |
-| `--path`         |                              | Project path                      |
-
-### `polyglav providers`
-
-Manage provider connections.
+Scoped, scriptable config management, with the same layers as `/config` (see [config.md](config.md)).
 
 ```bash
-polyglav providers list
-polyglav providers connect <name> --base-url <url> --key <key>
-polyglav providers probe <name>
-polyglav providers remove <name>
+polyglav config get [key ...] [--show-origin]   # effective values, default all keys
+polyglav config set <key> <value> [--global]    # JSON-parseable value, default local
+polyglav config unset <key> [--global]          # drop a value from the selected scope
+polyglav config reload                          # re-read the config files from disk
 ```
-
-`connect` stores the connection in `providers.json` and sets the active provider and base URL. `probe` tests the stored endpoint. The key is never printed.
-
-### `polyglav models`
-
-List configured models, or probe a provider's available models (mirrors `/models`).
-
-```bash
-polyglav models                          # approved-model history grouped by provider, `>` marks the active model, `(key)` a stored key, `(ctx=..., out=...)` the provider budgets
-polyglav models list [provider]          # probe a provider's advertised models (default: current), exit 1 on failure
-polyglav models context <ref> <tokens>   # set the context budget for a model, e.g. opencode-go/deepseek-v4.1-flash 1000000
-```
-
-The context budget is used for relative compaction thresholds and display, not as a hard model limit. It is stored on the model entry in `models.json`.
 
 | Flag             | Default                      | Description                       |
 |------------------|------------------------------|-----------------------------------|
+| `--global`       |                              | Operate on `~/.config/polyglav/config.json` |
+| `--local`        | (default)                    | Operate on the project `.polyglav/config.json` |
 | `--path`         |                              | Project path                      |
+| `--show-origin`  |                              | `get` only - append default/global/local |
 
 ### `polyglav eval`
 
@@ -162,6 +111,72 @@ polyglav eval --path <project> run --compare ollama,openai --output json
 | `--base-url`     |                              | Base URL override                 |
 | `--compare`      |                              | Comma-separated providers to compare |
 | `--output`       | `table`                      | `table` or `json`                 |
+
+### `polyglav export`
+
+Export a saved session to Markdown or JSON (see [session.md](session.md)).
+
+| Flag             | Default                      | Description                       |
+|------------------|------------------------------|-----------------------------------|
+| `name`           | **Required**                 | Session name to export            |
+| `--out`          | `.polyglav/exports/<name>.md`  | Output file, `-` for stdout       |
+| `--json`         | off                          | Export JSON instead of Markdown (default `.polyglav/exports/<name>.json`) |
+| `--path`         |                              | Project path                      |
+
+### `polyglav fleet`
+
+Supervise a fleet of scoped `polyglav serve` agents: ports, health checks, restart policy, config generation. See [fleet.md](fleet.md).
+
+| Subcommand    | Description                                                                     |
+|---------------|---------------------------------------------------------------------------------|
+| `add`         | `add <name> [--dir] [--port N] [--max-restarts N]` - add an agent                |
+| `config`      | `config <name> --provider/--model/--role/--system-prompt/--mode/--tools-deny/--tool-permission` - write only those keys into `<dir>/.polyglav/config.json` |
+| `down`        | Stop the supervised agents and the daemon if running                             |
+| `init`        | Scan immediate subdirectories holding `.polyglav/config.json` into the manifest    |
+| `logs`        | `logs <name> [n] [--follow]` - tail an agent's `.polyglav/logs/<name>.log`         |
+| `remove`      | `remove <name>` - remove an agent (stops it if running)                          |
+| `restart`     | `restart [name|all]` - stop, reset restart backoff, relaunch (default: all)     |
+| `status`      | Live table: agent, enabled, port, pid, state, restarts, last error               |
+| `up`          | `up [--detach]` - start agents. Ctrl-C = graceful down, `--detach` = background daemon |
+
+`--path` may be given before the subcommand (`polyglav --path X fleet status`) or after it (`polyglav fleet --path X status`).
+
+### `polyglav import`
+
+Import a session from a JSON export (see [session.md](session.md)).
+
+| Flag             | Default                      | Description                       |
+|------------------|------------------------------|-----------------------------------|
+| `file`           | **Required**                 | JSON export to import             |
+| `--name`         | the file's session name      | Session name to import as         |
+| `--force`        | off                          | Overwrite an existing session with that name |
+| `--path`         |                              | Project path                      |
+
+### `polyglav jobs`
+
+Scheduled and durable jobs (cron / interval / one-shot), with retries, backoff, a user-in-the-loop approval gate, and recorded run history. See [jobs.md](jobs.md).
+
+| Subcommand    | Description                                                              |
+|---------------|--------------------------------------------------------------------------|
+| `add`         | `polyglav jobs add <name> --file jobs/<name>.md --cron "0 2 * * *"` (or `--interval N` / `--at ISO`, with `--prompt` optional when `--file` given), plus `--mode`, `--provider`/`--model`, `--role`, `--system-prompt`, `--tools-deny`, `--tool-permission`, `--retries`, `--backoff`, `--timeout`, `--require-approval`, `--approve-model`, `--approval auto` |
+| `approve`     | `approve <name>` - activate a job (or arm the next run for `--require-approval` jobs) |
+| `daemon`      | `daemon [--tick 15] [--quiet]` - scheduler loop, Ctrl-C to stop           |
+| `edit`        | `edit <name>` - open the job's linked task file in `$EDITOR` (creates the template first) |
+| `enable` / `disable` / `stop` | Toggle the enabled gate (`stop` = `disable`)                     |
+| `list`        | Table of jobs: schedule, status, next and last run                       |
+| `reject`      | `reject <name>` - send back to proposed and disable                       |
+| `remove`      | `remove <name>` - drop the definition (sessions are kept)                 |
+| `run`         | `run <name> [--no-retry] [--verbose]` - run now, apply retries, print the answer. `--verbose` streams the live turn. Exit `0` verified / `1` failed |
+| `show`        | `polyglav jobs show <name>` - definition plus full run history + last output|
+| `status`      | Runtime summary per job: fired count, last error, uptime, approval state |
+
+### `polyglav mcp`
+
+Run polyglav as an MCP server over stdio (newline-delimited JSON-RPC). See [mcp.md](mcp.md). Requires the `polyglav-core-mcp` plugin.
+
+| Flag          | Default      | Description                  |
+|---------------|--------------|------------------------------|
+| `--path`      |              | Project path                 |
 
 ### `polyglav metrics`
 
@@ -184,78 +199,21 @@ polyglav metrics --path <project> run --condition single,multi --output json
 | `--output`       | `table`                      | `table` or `json`                 |
 | `--out`          | `.polyglav/metrics/runs`     | Record directory                  |
 
-### `polyglav config`
+### `polyglav models`
 
-Scoped, scriptable config management, with the same layers as `/config` (see [config.md](config.md)).
+List configured models, or probe a provider's available models (mirrors `/models`).
 
 ```bash
-polyglav config get [key ...] [--show-origin]   # effective values, default all keys
-polyglav config set <key> <value> [--global]    # JSON-parseable value, default local
-polyglav config unset <key> [--global]          # drop a value from the selected scope
-polyglav config reload                          # re-read the config files from disk
+polyglav models                          # approved-model history grouped by provider, `>` marks the active model, `(key)` a stored key, `(ctx=..., out=...)` the provider budgets
+polyglav models list [provider]          # probe a provider's advertised models (default: current), exit 1 on failure
+polyglav models context <ref> <tokens>   # set the context budget for a model, e.g. opencode-go/deepseek-v4.1-flash 1000000
 ```
+
+The context budget is used for relative compaction thresholds and display, not as a hard model limit. It is stored on the model entry in `models.json`.
 
 | Flag             | Default                      | Description                       |
 |------------------|------------------------------|-----------------------------------|
-| `--global`       |                              | Operate on `~/.config/polyglav/config.json` |
-| `--local`        | (default)                    | Operate on the project `.polyglav/config.json` |
 | `--path`         |                              | Project path                      |
-| `--show-origin`  |                              | `get` only - append default/global/local |
-
-### `polyglav serve`
-
-HTTP JSON API server. See [api.md](api.md). Also serves `POST /mcp` (MCP server) when the `polyglav-core-mcp` plugin is loaded.
-
-| Flag          | Default      | Description                  |
-|---------------|--------------|------------------------------|
-| `--host`      | `127.0.0.1`  | Bind address                 |
-| `--port`      | `8787`       | Bind port                    |
-| `--path`      |              | Project path                 |
-| `--mode`      |              | Agent mode override (`read` or `write`)               |
-
-### `polyglav mcp`
-
-Run polyglav as an MCP server over stdio (newline-delimited JSON-RPC). See [mcp.md](mcp.md). Requires the `polyglav-core-mcp` plugin.
-
-| Flag          | Default      | Description                  |
-|---------------|--------------|------------------------------|
-| `--path`      |              | Project path                 |
-
-### `polyglav jobs`
-
-Scheduled and durable jobs (cron / interval / one-shot), with retries, backoff, a user-in-the-loop approval gate, and recorded run history. See [jobs.md](jobs.md).
-
-| Subcommand    | Description                                                              |
-|---------------|--------------------------------------------------------------------------|
-| `add`         | `polyglav jobs add <name> --file jobs/<name>.md --cron "0 2 * * *"` (or `--interval N` / `--at ISO`, with `--prompt` optional when `--file` given), plus `--mode`, `--provider`/`--model`, `--role`, `--system-prompt`, `--tools-deny`, `--tool-permission`, `--retries`, `--backoff`, `--timeout`, `--require-approval`, `--approve-model`, `--approval auto` |
-| `approve`     | `approve <name>` - activate a job (or arm the next run for `--require-approval` jobs) |
-| `daemon`      | `daemon [--tick 15] [--quiet]` - scheduler loop, Ctrl-C to stop           |
-| `edit`        | `edit <name>` - open the job's linked task file in `$EDITOR` (creates the template first) |
-| `enable` / `disable` / `stop` | Toggle the enabled gate (`stop` = `disable`)                     |
-| `list`        | Table of jobs: schedule, status, next and last run                       |
-| `reject`      | `reject <name>` - send back to proposed and disable                       |
-| `remove`      | `remove <name>` - drop the definition (sessions are kept)                 |
-| `run`         | `run <name> [--no-retry] [--verbose]` - run now, apply retries, print the answer. `--verbose` streams the live turn. Exit `0` verified / `1` failed |
-| `show`        | `polyglav jobs show <name>` - definition plus full run history + last output|
-| `status`      | Runtime summary per job: fired count, last error, uptime, approval state |
-
-### `polyglav fleet`
-
-Supervise a fleet of scoped `polyglav serve` agents: ports, health checks, restart policy, config generation. See [fleet.md](fleet.md).
-
-| Subcommand    | Description                                                                     |
-|---------------|---------------------------------------------------------------------------------|
-| `add`         | `add <name> [--dir] [--port N] [--max-restarts N]` - add an agent                |
-| `config`      | `config <name> --provider/--model/--role/--system-prompt/--mode/--tools-deny/--tool-permission` - write only those keys into `<dir>/.polyglav/config.json` |
-| `down`        | Stop the supervised agents and the daemon if running                             |
-| `init`        | Scan immediate subdirectories holding `.polyglav/config.json` into the manifest    |
-| `logs`        | `logs <name> [n] [--follow]` - tail an agent's `.polyglav/logs/<name>.log`         |
-| `remove`      | `remove <name>` - remove an agent (stops it if running)                          |
-| `restart`     | `restart [name|all]` - stop, reset restart backoff, relaunch (default: all)     |
-| `status`      | Live table: agent, enabled, port, pid, state, restarts, last error               |
-| `up`          | `up [--detach]` - start agents. Ctrl-C = graceful down, `--detach` = background daemon |
-
-`--path` may be given before the subcommand (`polyglav --path X fleet status`) or after it (`polyglav fleet --path X status`).
 
 ### `polyglav plugins`
 
@@ -271,6 +229,48 @@ Manage plugins headlessly. See [plugins.md](plugins.md).
 | `update`      | `polyglav plugins update <name>` - re-fetch from the recorded source |
 
 `--path` may be given before the subcommand (`polyglav --path X plugins list`) or after it (`polyglav plugins --path X list`).
+
+### `polyglav providers`
+
+Manage provider connections.
+
+```bash
+polyglav providers list
+polyglav providers connect <name> --base-url <url> --key <key>
+polyglav providers probe <name>
+polyglav providers remove <name>
+```
+
+`connect` stores the connection in `providers.json` and sets the active provider and base URL. `probe` tests the stored endpoint. The key is never printed.
+
+### `polyglav run`
+
+One-shot headless chat.
+
+| Flag                 | Description                                                  |
+|----------------------|--------------------------------------------------------------|
+| `--prompt`, `-p`     | **Required.** The prompt to send                              |
+| `--provider`         | Provider override (e.g. `ollama`, `openai`, `groq`)           |
+| `--model`            | Model override (accepts a `provider/model` ref. Explicit `--model` auto-approves) |
+| `--approve-model`    | Approve the configured model ref without prompting             |
+| `--base-url`         | Base URL override                                            |
+| `--mode`             | Agent mode override (`read` or `write`)                      |
+| `--output`           | `json` (default) or `text`                                   |
+| `--verbose`          | Print tool status and diagnostics to stderr                   |
+| `--yes`              | Auto-approve tools that require confirmation                 |
+| `--no`               | Auto-deny tools that require confirmation (default)          |
+| `--path`             | Project path                                                 |
+
+### `polyglav serve`
+
+HTTP JSON API server. See [api.md](api.md). Also serves `POST /mcp` (MCP server) when the `polyglav-core-mcp` plugin is loaded.
+
+| Flag          | Default      | Description                  |
+|---------------|--------------|------------------------------|
+| `--host`      | `127.0.0.1`  | Bind address                 |
+| `--port`      | `8787`       | Bind port                    |
+| `--path`      |              | Project path                 |
+| `--mode`      |              | Agent mode override (`read` or `write`)               |
 
 ### `polyglav web`
 

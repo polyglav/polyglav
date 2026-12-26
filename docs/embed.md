@@ -51,7 +51,7 @@ Every event carries the envelope fields:
 | `error` | `code`, `message` |
 
 Event emission does not depend on UI visibility. `verbosity.*` controls terminal
-rendering only; an attached observer receives every event listed above.
+rendering only, and an attached observer receives every event listed above.
 
 `polyglav.events.validate_event(event)` checks an event against the v1 schema,
 and `EVENT_TYPES` / `EVENT_REQUIRED` expose the table. Changes after v1 are
@@ -67,7 +67,7 @@ receive a per-handle monotonic `seq`, so sub-engine events interleave in order.
 
 `POST /turns` and `POST /chat` accept `attachments: [{name, mime, data_base64}]`,
 and `Runtime.chat(..., attachments=...)` accepts the same list plus
-`Runtime.run`. Entries are validated and base64-decoded synchronously; URL
+`Runtime.run`. Entries are validated and base64-decoded synchronously. URL
 attachments are rejected. Each file is written under
 `.polyglav/attachments/<session>/<attachment_id>/<safe name>` with private
 permissions (mode `0600`), and its metadata (`id`, `name`, `mime`, `size`,

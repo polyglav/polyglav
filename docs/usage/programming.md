@@ -41,13 +41,13 @@ All agents live under one directory so the permissions worktree scoping is easy 
 
 ```text
 ~/polyglav-agents/
-├── workspace/
-│   ├── repo/               # main checkout, user-owned (merge happens here)
-│   └── feature-hello/      # git worktree for the "hello" task
-└── agents/
-    ├── lead/
-    ├── tester/
-    └── reviewer/
+├── agents/
+│   ├── lead/
+│   ├── reviewer/
+│   └── tester/
+└── workspace/
+    ├── feature-hello/      # git worktree for the "hello" task
+    └── repo/               # main checkout, user-owned (merge happens here)
 ```
 
 Each of `lead`, `tester`, `reviewer`, and `feature-hello` holds its own `.polyglav/config.json`. Sessions are written next to it, under `.polyglav/sessions/`, so every agent keeps its own append-only audit log.

@@ -40,7 +40,7 @@ curl localhost:8787/chat -X POST -H 'Content-Type: application/json' \
 
 Response is the same `TurnResult` the CLI returns (see the README). `session` is the resolved session name. Errors: `400` for a missing/empty `prompt` or invalid JSON body.
 
-`POST /chat` returns the completed turn; the response also carries the turn's `turn_id`. The REPL and CLI stream live output. For live events over HTTP use `POST /turns`.
+`POST /chat` returns the completed turn, and the response also carries the turn's `turn_id`. The REPL and CLI stream live output. For live events over HTTP use `POST /turns`.
 
 Both `POST /turns` and `POST /chat` accept optional chat attachments:
 
@@ -50,7 +50,7 @@ Both `POST /turns` and `POST /chat` accept optional chat attachments:
 ]}
 ```
 
-Each attachment needs `name` and `data_base64`; `mime` defaults to
+Each attachment needs `name` and `data_base64`, and `mime` defaults to
 `application/octet-stream`. URL attachments are rejected and each decoded file
 must fit `attachment_max_bytes` (default 10 MB). Invalid entries return `400`
 before the turn starts. Files are stored under
@@ -70,7 +70,7 @@ Starts a turn and returns immediately with a turn handle. Request body:
 | `session`    | string   | Optional. Load or create a persistent session by name   |
 | `origin`      | string   | Optional. Recorded as the user part's origin (default `api`) |
 
-Response: `202 {"turn_id": "<hex>", "status": "running"}`. Turns on the same session are serialized; different sessions run concurrently on separate engines.
+Response: `202 {"turn_id": "<hex>", "status": "running"}`. Turns on the same session are serialized. Different sessions run concurrently on separate engines.
 
 ## GET /turns/{turn_id}
 
@@ -142,7 +142,7 @@ Deletes a session and its sidecars: `200 {"deleted": "name"}`. Unknown names ret
 
 ## GET /sessions/{name}/export?format=json|md
 
-Exports a session. `format=json` (default) returns the export document; `format=md` returns the rendered Markdown transcript with `Content-Type: text/markdown`. Unknown names return `404` and other formats return `400`.
+Exports a session. `format=json` (default) returns the export document, and `format=md` returns the rendered Markdown transcript with `Content-Type: text/markdown`. Unknown names return `404` and other formats return `400`.
 
 ## POST /sessions/import
 
@@ -172,7 +172,7 @@ Lists registered tools allowed by the current mode and tool policy: `{"tools": [
 
 Executes one tool: `{"arguments": {...}, "session": "optional"}`. The request passes through the same `ToolPolicy` as a model call, and a confirmation routes through `permission.request` and `POST /decisions/{request_id}` when the broker is enabled.
 
-A direct tool returns `200 {"output", "is_error", "permission"}` where `permission` is `allowed`, `confirmed`, `granted`, `declined`, `denied`, or `unknown`. Loop tools (`call`, `delegate`) run as a persisted agent turn and return `202 {"status": "running", "loop": true, "turn_id": "<hex>"}`; follow it with `GET /turns/{turn_id}/events` or `GET /turns/{turn_id}`. Unknown tools return `404` and bad arguments return `400`.
+A direct tool returns `200 {"output", "is_error", "permission"}` where `permission` is `allowed`, `confirmed`, `granted`, `declined`, `denied`, or `unknown`. Loop tools (`call`, `delegate`) run as a persisted agent turn and return `202 {"status": "running", "loop": true, "turn_id": "<hex>"}`. Follow it with `GET /turns/{turn_id}/events` or `GET /turns/{turn_id}`. Unknown tools return `404` and bad arguments return `400`.
 
 ## GET /providers
 
@@ -188,7 +188,7 @@ API keys are masked to a prefix and suffix and never returned in full.
 
 ## POST /providers
 
-Connects a provider: `{"provider", "base_url"?, "api_key"?, "model"?}`. A missing provider name is detected from `base_url` when possible, an unknown provider without a custom `base_url` returns `400`, and the connection is probed with `check_connection` before saving. Responses are `200 {"provider", "connected", "message", "models"}`; a failed probe returns `connected: false` and stores nothing. On success the entry is stored in the workspace's provider registry, and `model` also approves it and sets the workspace default model.
+Connects a provider: `{"provider", "base_url"?, "api_key"?, "model"?}`. A missing provider name is detected from `base_url` when possible, an unknown provider without a custom `base_url` returns `400`, and the connection is probed with `check_connection` before saving. Responses are `200 {"provider", "connected", "message", "models"}`. A failed probe returns `connected: false` and stores nothing. On success the entry is stored in the workspace's provider registry, and `model` also approves it and sets the workspace default model.
 
 ## DELETE /providers/{name}
 
@@ -213,13 +213,13 @@ Catalog endpoints return structured definitions:
 | Route | Description |
 |---|---|
 | `GET /roles` | `{"roles": [{name, description, model, skills, tags, callable, origin}]}` |
-| `GET /roles/{name}` | Full role definition with `system_prompt`, `instructions`, permission maps, `ask_policy`, and `origin`; `404` if missing |
-| `POST /roles` | Create or override a role (write mode and `serve.catalog_write=true` required): body fields plus `name`; `201 {"role": ...}`; `400` for validation errors |
-| `PUT /roles/{name}` | Update or override a role (same gate); `200 {"role": ...}` |
-| `DELETE /roles/{name}` | Remove a local role; `404` if missing, `409` when the role is non-local (override it instead) |
+| `GET /roles/{name}` | Full role definition with `system_prompt`, `instructions`, permission maps, `ask_policy`, and `origin`. Returns `404` if missing |
+| `POST /roles` | Create or override a role (write mode and `serve.catalog_write=true` required): body fields plus `name`. Returns `201 {"role": ...}` or `400` for validation errors |
+| `PUT /roles/{name}` | Update or override a role (same gate). Returns `200 {"role": ...}` |
+| `DELETE /roles/{name}` | Remove a local role. Returns `404` if missing or `409` when the role is non-local (override it instead) |
 | `POST /roles/validate` | Validate `{name, ...fields}` without saving: `{"name", "valid", "errors"}` |
 | `GET /teams`, `GET /teams/{name}`, `POST /teams`, `PUT /teams/{name}`, `DELETE /teams/{name}`, `POST /teams/validate` | Same shape for team definitions with a structured `team` key and stage or member lists |
-| `POST /roles/{name}/run`, `POST /teams/{name}/run` | Start a role or team run as a turn: `{task, session?, mode?, origin?}` returns `202 {"turn_id", "status": "running", "role"\|"team": name}`; unknown names return `404` |
+| `POST /roles/{name}/run`, `POST /teams/{name}/run` | Start a role or team run as a turn: `{task, session?, mode?, origin?}` returns `202 {"turn_id", "status": "running", "role"\|"team": name}`. Unknown names return `404` |
 | `GET /skills`, `GET /skills/{name}` | List skill metadata or read one skill including `content` and `origin` |
 
 Catalog writes require `mode=write` and `serve.catalog_write=true`. Otherwise the response is `403`.
@@ -229,11 +229,11 @@ Catalog writes require `mode=write` and `serve.catalog_write=true`. Otherwise th
 | Route | Description |
 |---|---|
 | `GET /plugins` | Lists discovered plugins with `name`, `version`, `description`, `origin` (`bundled`, `global`, `extra`, `local`), `status`, `error`, `depends`, and `provides` |
-| `POST /plugins/{name}/enable`, `POST /plugins/{name}/disable` | Toggle a plugin in the workspace `plugins` list and reload discovery (write mode and `serve.config_write=true` required); returns `200 {"plugin": {name, status, error, enabled}}` |
+| `POST /plugins/{name}/enable`, `POST /plugins/{name}/disable` | Toggle a plugin in the workspace `plugins` list and reload discovery (write mode and `serve.config_write=true` required). Returns `200 {"plugin": {name, status, error, enabled}}` |
 | `GET /workspace` | Returns the active workspace profile: `id`, `root`, `global_dir`, `plugin_roots`, `plugins`, `mode`, `model`, `catalog_write`, `config_write` |
-| `PATCH /workspace` | Updates profile-level fields (`mode`, `model`, `plugins`, `plugin_roots`, `catalog_write`, `config_write`) in write mode and persists to the local config; unknown or invalid fields return `400` |
+| `PATCH /workspace` | Updates profile-level fields (`mode`, `model`, `plugins`, `plugin_roots`, `catalog_write`, `config_write`) in write mode and persists to the local config. Unknown or invalid fields return `400` |
 | `GET /config` | Lists every config key with masked secret values, plus `origin`, `description`, `owner`, and `default` |
-| `PATCH /config/{key}` | Sets one config key: `{"value": ...}`. Requires write mode and `serve.config_write=true`; unknown keys return `400`, and `api_key` or `token` values are returned masked |
+| `PATCH /config/{key}` | Sets one config key: `{"value": ...}`. Requires write mode and `serve.config_write=true`. Unknown keys return `400`, and `api_key` or `token` values are returned masked |
 
 `plugin_roots` adds plugin directories searched after the bundled and global plugin folders and before the workspace's `.polyglav/plugins`. A plugin loaded from one of those directories reports `origin: "extra"`.
 
@@ -253,9 +253,9 @@ Memory files live under `.polyglav/memory/` in the workspace worktree, matching 
 
 ## Multi-workspace serving
 
-`polyglav serve --workspace id=path` (repeatable) or `serve.workspaces` in config maps workspace ids to `{path, global_dir?, plugin_roots?, token?}`. Requests select a workspace with the `X-Polyglav-Workspace` header; without it the default workspace (the first configured) is used. Each workspace has its own `.polyglav`, sessions, plugin manager, and `global_dir` for credentials, models, roles, teams, and skills.
+`polyglav serve --workspace id=path` (repeatable) or `serve.workspaces` in config maps workspace ids to `{path, global_dir?, plugin_roots?, token?}`. Requests select a workspace with the `X-Polyglav-Workspace` header. Without it the default workspace (the first configured) is used. Each workspace has its own `.polyglav`, sessions, plugin manager, and `global_dir` for credentials, models, roles, teams, and skills.
 
-The server token authenticates every workspace. A workspace's own `token` authenticates only that workspace; requests without a matching token return `401`, and an unknown workspace header returns `404`. `/health` and `/version` remain open.
+The server token authenticates every workspace. A workspace's own `token` authenticates only that workspace. Requests without a matching token return `401`, and an unknown workspace header returns `404`. `/health` and `/version` remain open.
 
 Credentials and model approvals are scoped to the workspace's `global_dir` (`Config.global_dir`), so two workspaces with different profile roots do not share keys.
 
