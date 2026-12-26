@@ -221,6 +221,18 @@ class TestThinkingSpinner(unittest.TestCase):
         self.assertIsNotNone(self.chat._ui._spinner_thread)
         self.assertTrue(self.chat._ui._spinner_thread.is_alive())
 
+    def test_spinner_does_not_toggle_terminal_echo(self):
+        try:
+            import termios
+        except ImportError:
+            self.skipTest('termios unavailable')
+        with patch.object(termios, 'tcsetattr') as set_attr, \
+             patch.object(self.chat._ui, '_stdin_pending', return_value=False), \
+             patch('sys.stdout', new=io.StringIO()):
+            self.chat._ui._start_spinner()
+            self.chat._ui._stop_spinner()
+        set_attr.assert_not_called()
+
     def test_spinner_starts_when_thinking_visible(self):
         self.chat.config.set('verbosity.thinking', 'all')
         self.chat._ui.thinking_begin()
@@ -1400,6 +1412,39 @@ class TestCompactSteps(unittest.TestCase):
 
         value = self._capture(end)
         self.assertIn('  ~ 3 reads', value)
+
+    def test_pending_input_clears_echoed_status_row(self):
+        out = io.StringIO()
+        with patch.object(self.ui, '_status_columns', return_value=40), \
+             patch('sys.stdout', new=out):
+            with self.ui._spinner_lock:
+                self.ui._draw_status_locked('  ⠹ 1 read')
+            out.seek(0)
+            out.truncate(0)
+            self.ui._stdin_seen = False
+            with patch.object(self.ui, '_stdin_pending', return_value=True):
+                self.ui._clear_echoed_status_locked()
+                value = out.getvalue()
+                self.assertIn('\033[A\r', value)
+                self.assertIn('\033[K', value)
+                self.assertFalse(self.ui._status_visible)
+                out.seek(0)
+                out.truncate(0)
+                self.ui._clear_echoed_status_locked()
+                self.assertEqual(out.getvalue(), '')
+
+    def test_prequeued_input_keeps_status_row(self):
+        out = io.StringIO()
+        with patch('sys.stdout', new=out):
+            with self.ui._spinner_lock:
+                self.ui._draw_status_locked('  ⠹ 1 read')
+            out.seek(0)
+            out.truncate(0)
+            self.ui._stdin_seen = True
+            with patch.object(self.ui, '_stdin_pending', return_value=True):
+                self.ui._clear_echoed_status_locked()
+                self.assertEqual(out.getvalue(), '')
+                self.assertTrue(self.ui._status_visible)
 
 
 if __name__ == '__main__':

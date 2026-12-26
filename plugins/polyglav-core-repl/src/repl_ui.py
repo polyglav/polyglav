@@ -1,4 +1,5 @@
 import re
+import select
 import sys
 import threading
 import time
@@ -44,7 +45,7 @@ class ReplUI:
         self._status_visible = False
         self._status_width = 0
         self._status_drawn_columns = 0
-        self._echo_saved = None
+        self._stdin_seen = False
         self._word_buffer = ''
         self._thinking_streamed = False
         self._thinking_active = False
@@ -344,37 +345,28 @@ class ReplUI:
         self._status_width = display_width(line)
         self._status_drawn_columns = columns
 
-    def _disable_echo(self) -> None:
-        if self._echo_saved is not None:
-            return
+    def _stdin_pending(self) -> bool:
         try:
-            import termios
-        except ImportError:
-            return
-        try:
-            fd = sys.stdin.fileno()
-            original = termios.tcgetattr(fd)
-            updated = list(original)
-            updated[3] &= ~termios.ECHO
-            termios.tcsetattr(fd, termios.TCSADRAIN, updated)
-            self._echo_saved = (fd, original)
-        except (AttributeError, OSError, ValueError, termios.error):
-            self._echo_saved = None
+            ready, _, _ = select.select([sys.stdin], [], [], 0)
+        except (OSError, TypeError, ValueError):
+            return False
+        return bool(ready)
 
-    def _restore_echo(self) -> None:
-        saved = self._echo_saved
-        self._echo_saved = None
-        if saved is None:
+    def _clear_echoed_status_locked(self) -> None:
+        pending = self._stdin_pending()
+        if not pending:
+            self._stdin_seen = False
             return
-        try:
-            import termios
-        except ImportError:
+        if self._stdin_seen:
             return
-        try:
-            fd, original = saved
-            termios.tcsetattr(fd, termios.TCSADRAIN, original)
-        except (AttributeError, OSError, ValueError, termios.error):
-            pass
+        self._stdin_seen = True
+        if not self._status_visible:
+            return
+        sys.stdout.write(f'\033[A\r{RESET}\033[K')
+        sys.stdout.flush()
+        self._status_visible = False
+        self._status_width = 0
+        self._status_drawn_columns = 0
 
     def _spinner_indent(self) -> str:
         return '  ' * (self._step_frames[-1].indent
@@ -394,6 +386,7 @@ class ReplUI:
             with self._spinner_lock:
                 if self._spinner_stop.is_set():
                     break
+                self._clear_echoed_status_locked()
                 self._draw_status_locked(self._spinner_line(frame))
             self._spinner_stop.wait(SPINNER_INTERVAL)
 
@@ -437,7 +430,7 @@ class ReplUI:
             self._spinner_stop.clear()
             self._spinner_frame = 0
             self._status_visible = False
-            self._disable_echo()
+            self._stdin_seen = self._stdin_pending()
             self._spinner_thread = threading.Thread(
                 target=self._spinner_run, name='polyglav-spinner', daemon=True)
             self._spinner_thread.start()
@@ -451,7 +444,6 @@ class ReplUI:
         with self._spinner_lock:
             self._clear_status_locked()
             self._spinner_thread = None
-        self._restore_echo()
 
     def request_begin(self, label: str = 'Waiting'):
         self.flush()
