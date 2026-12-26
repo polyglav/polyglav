@@ -1243,6 +1243,14 @@ class TestCompactSteps(unittest.TestCase):
         self._capture(self.ui._flush_step)
         self.assertEqual(self.ui._spinner_text().strip(), '1 thought')
 
+    def test_compact_live_line_prefers_explicit_frame_label(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        self.chat.config.set('verbosity.tools', 'off')
+        self.ui.turn_begin()
+        self.ui._step_frames[-1].label = 'Fetching models for opencode-go'
+        self.assertEqual(self.ui._spinner_text().strip(),
+                         'Fetching models for opencode-go')
+
     def test_compact_live_line_shows_tool_and_active_thought(self):
         self.chat.config.set('verbosity.thinking', 'off')
         self.chat.config.set('verbosity.tools', 'off')

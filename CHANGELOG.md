@@ -2,6 +2,7 @@
 
 ## v0.60.0
 
+- Fixed compact spinner label - an explicit frame label such as the onboarding `Fetching models for <provider>` line renders in compact mode instead of the generated `1 thought` status, while an ordinary thinking wait still shows `1 thought`. Docs (`config.md`). Tests: `polyglav-core-repl`, `polyglav-core-onboarding`
 - Added onboarding web hint - the project status screen shows the active web search provider, labels the default scraping backend, and lists disabled search provider plugins with their enable and key commands, without naming the default vendor. Docs (`plugins.md`). Tests: `polyglav-core-onboarding`
 - Added search citation tracking - `web_search` and `web_fetch` results carry `refs`, and when the assistant answer links one of those URLs the engine records the used references on the answer part as `citations`. Session render and export list them, `render_markdown` renders markdown links as OSC 8 hyperlinks (including links split across stream chunks), and tool descriptions ask the model to cite result URLs inline. Docs (`session.md`, `config.md`). Tests: `test_citations.py`
 - Moved web scraping search into its own plugin - `polyglav-core-web-ddg` registers the default `duckduckgo` provider (labeled web scraping) with the `web` service and is enabled in the default plugin set, while `polyglav-core-web` keeps the tools and registry. Docs (`plugins.md`, `AGENTS.md`). Tests: `polyglav-core-web-ddg`, `polyglav-core-web`

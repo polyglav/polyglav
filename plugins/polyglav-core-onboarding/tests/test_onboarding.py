@@ -365,6 +365,9 @@ class TestOnboarding(unittest.TestCase):
         kinds = [kind for kind, _ in chat.events
                  if kind in ('start', 'fetch', 'stop')]
         self.assertEqual(kinds, ['start', 'fetch', 'stop'])
+        start_label = next(label for kind, label in chat.events
+                           if kind == 'start')
+        self.assertEqual(start_label, 'Fetching models for opencode-go')
         self.assertEqual(ui._step_frames[0].label, '')
         self.assertNotIn('Fetching models for opencode-go ...', text)
 

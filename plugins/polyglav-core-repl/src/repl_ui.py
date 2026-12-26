@@ -395,9 +395,14 @@ class ReplUI:
         counts = StepCounts()
         if frame is not None:
             counts.merge(frame.counts)
-        if self._compact_mode() and (self._thinking_active or counts.empty()):
-            counts.thought()
+        if self._compact_mode():
+            if self._thinking_active:
+                counts.thought()
+            elif counts.empty() and not (frame is not None and frame.label):
+                counts.thought()
         text = counts.render()
+        if not text and self._compact_mode() and frame is not None and frame.label:
+            text = frame.label
         if text:
             indent = '  ' * (frame.indent if frame is not None else 0)
             if (self._status_metrics is not None
