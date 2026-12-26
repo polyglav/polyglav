@@ -376,6 +376,13 @@ class ReplUI:
         except (AttributeError, OSError, ValueError, termios.error):
             pass
 
+    def _spinner_indent(self) -> str:
+        return '  ' * (self._step_frames[-1].indent
+                       if self._step_frames else 0)
+
+    def _spinner_line(self, frame: str) -> str:
+        return f'{self._spinner_indent()}{frame} {self._spinner_text()}'
+
     def _spinner_run(self):
         while not self._spinner_stop.is_set():
             if self._prompting.is_set():
@@ -387,7 +394,7 @@ class ReplUI:
             with self._spinner_lock:
                 if self._spinner_stop.is_set():
                     break
-                self._draw_status_locked(f'{frame} {self._spinner_text()}')
+                self._draw_status_locked(self._spinner_line(frame))
             self._spinner_stop.wait(SPINNER_INTERVAL)
 
     def _spinner_text(self) -> str:
@@ -404,12 +411,11 @@ class ReplUI:
         if not text and self._compact_mode() and frame is not None and frame.label:
             text = frame.label
         if text:
-            indent = '  ' * (frame.indent if frame is not None else 0)
             if (self._status_metrics is not None
                     and self._stats_level() in ('footer', 'all')):
-                return (f'{indent}{text} '
+                return (f'{text} '
                         f'{format_duration(self._status_metrics.elapsed())}')
-            return indent + text
+            return text
         label = self._spinner_label
         if (self._status_metrics is not None
                 and self._stats_level() in ('footer', 'all')):

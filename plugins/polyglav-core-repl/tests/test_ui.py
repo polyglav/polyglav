@@ -1384,6 +1384,23 @@ class TestCompactSteps(unittest.TestCase):
     def test_summary_glyph_is_tilde(self):
         self.assertEqual(self.ui._summary_glyph(), '~')
 
+    def test_delegated_spinner_aligns_with_summary(self):
+        self.chat.config.set('verbosity.thinking', 'off')
+        with patch.object(self.ui, '_start_spinner'):
+            self.ui.turn_begin()
+            self.ui.status_begin('Call writer', name='writer')
+            for _ in range(3):
+                self.ui.tool_begin('file_read', 'read')
+                self.ui.tool_end('file_read', 'read', 10, True)
+        self.assertEqual(self.ui._spinner_line('⠹'),
+                         '  ⠹ 3 reads')
+
+        def end():
+            self.ui.status_end()
+
+        value = self._capture(end)
+        self.assertIn('  ~ 3 reads', value)
+
 
 if __name__ == '__main__':
     unittest.main()
