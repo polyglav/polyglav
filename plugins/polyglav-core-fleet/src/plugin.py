@@ -309,14 +309,10 @@ class FleetController:
         self.backoff_max = backoff_max
         self._procs: dict[int, subprocess.Popen] = {}
 
-    # ------- output helpers -------
-
     def _log(self, msg: str, error: bool = False):
         stream = sys.stderr if error else sys.stdout
         stream.write(f'[fleet] {msg}\n')
         stream.flush()
-
-    # ------- process helpers -------
 
     def _alive(self, pid: int) -> bool:
         if pid <= 0:
@@ -341,8 +337,6 @@ class FleetController:
             os.kill(pid, sig)
         except OSError:
             pass
-
-    # ------- agent helpers -------
 
     def agent_dir(self, agent: AgentDef) -> Path:
         base = Path(agent.dir) if agent.dir else self.root / agent.name
@@ -392,8 +386,6 @@ class FleetController:
     def _restart_delay(self, restarts: int) -> float:
         delay = self.backoff_start * (2 ** (max(1, restarts) - 1))
         return min(float(self.backoff_max), delay)
-
-    # ------- lifecycle -------
 
     def _launch(self, agent: AgentDef, st: AgentState):
         used = {s.port for s in self.state.agents.values()

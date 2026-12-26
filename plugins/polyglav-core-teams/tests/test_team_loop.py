@@ -144,7 +144,6 @@ class TestTeamLoop(unittest.TestCase):
         self.assertEqual(len(result.stages), 6)
         self.assertEqual(result.content, 'bib done')
         calls = [c[0][0] for c in self.chat.provider.chat.call_args_list]
-        # the post-loop referencer sees the final producer result
         last_user = next(m for m in calls[-1] if m.get('role') == 'user')
         self.assertIn('d2', last_user['content'])
 

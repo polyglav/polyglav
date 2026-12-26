@@ -137,7 +137,6 @@ class TestNextRun(unittest.TestCase):
                          datetime(2026, 8, 27, 9, 0, tzinfo=TZ))
 
     def test_weekday(self):
-        # 2026-08-26 is a Wednesday; next Monday is 2026-08-31
         self.assertEqual(next_run('0 9 * * 1', BASE),
                          datetime(2026, 8, 31, 9, 0, tzinfo=TZ))
 
@@ -158,7 +157,6 @@ class TestNextRun(unittest.TestCase):
                          datetime(2028, 2, 29, 0, 0, tzinfo=TZ))
 
     def test_both_day_fields_are_restrictive(self):
-        # AND semantics: the 15th that is also a Monday next occurs 2027-02-15
         self.assertEqual(next_run('0 9 15 * 1', datetime(2026, 8, 26, tzinfo=TZ)),
                          datetime(2027, 2, 15, 9, 0, tzinfo=TZ))
 
@@ -561,7 +559,7 @@ class TestScheduler(unittest.TestCase):
         run = self.scheduler.run_job(job)
         self.assertEqual(run.status, 'verified')
         self.assertEqual(job.status, 'verified')
-        self.assertTrue(job.runnable())  # a manual run acts as approval
+        self.assertTrue(job.runnable())
 
     def test_require_approval_parks_after_run(self):
         self._patch_engine([
