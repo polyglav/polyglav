@@ -1,7 +1,8 @@
 # Changelog
 
-## v0.60.0
+## v0.60.0 - 2026-12-26
 
+- Fixed onboarding prefill on libedit - prefilled onboarding commands register both the readline startup and pre-input hooks, insert the default once, and redisplay it, so macOS libedit shows the prefilled command while GNU readline keeps the startup-hook path. Tests: `polyglav-core-onboarding`
 - Fixed spinner terminal echo - the REPL keeps terminal echo enabled while the animated status row is active, removing the macOS Terminal padlock indicator, and clears the stale status row when typed input arrives during animation instead of suppressing echo. Tests: `polyglav-core-repl`
 - Fixed compact spinner indent - a delegated or staged live status row places the frame indent before the spinner glyph instead of inside the status text, so it aligns with the `~` summary and note lines above it. Tests: `polyglav-core-repl`
 - Fixed compact spinner label - an explicit frame label such as the onboarding `Fetching models for <provider>` line renders in compact mode instead of the generated `1 thought` status, while an ordinary thinking wait still shows `1 thought`. Docs (`config.md`). Tests: `polyglav-core-repl`, `polyglav-core-onboarding`

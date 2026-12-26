@@ -710,6 +710,85 @@ class TestOnboarding(unittest.TestCase):
         self.assertIsNone(fake.pre_input)
         self.assertFalse(fake.redisplayed)
 
+    def test_prefilled_input_uses_pre_input_hook_when_startup_skipped(self):
+        class FakeReadline:
+            __doc__ = 'Importing this module enables command line editing using libedit readline.'
+
+            def __init__(self):
+                self.startup = None
+                self.pre_input = None
+                self.text = ''
+                self.cleared = []
+                self.redisplayed = False
+
+            def set_startup_hook(self, hook):
+                self.startup = hook
+                if hook is None:
+                    self.cleared.append('startup')
+
+            def set_pre_input_hook(self, hook):
+                self.pre_input = hook
+                if hook is None:
+                    self.cleared.append('pre_input')
+
+            def insert_text(self, text):
+                self.text += text
+
+            def redisplay(self):
+                self.redisplayed = True
+
+        fake = FakeReadline()
+
+        def fake_input(prompt):
+            if fake.pre_input is not None:
+                fake.pre_input()
+            return fake.text
+
+        with patch.dict(sys.modules, {'readline': fake}), \
+             patch('builtins.input', side_effect=fake_input):
+            value = plugin._prefilled_input('', '/model opencode-go/')
+        self.assertEqual(value, '/model opencode-go/')
+        self.assertTrue(fake.redisplayed)
+        self.assertEqual(sorted(fake.cleared), ['pre_input', 'startup'])
+        self.assertIsNone(fake.startup)
+        self.assertIsNone(fake.pre_input)
+
+    def test_prefilled_input_inserts_once_when_both_hooks_fire(self):
+        class FakeReadline:
+            def __init__(self):
+                self.startup = None
+                self.pre_input = None
+                self.text = ''
+                self.redisplayed = False
+
+            def set_startup_hook(self, hook):
+                self.startup = hook
+
+            def set_pre_input_hook(self, hook):
+                self.pre_input = hook
+
+            def insert_text(self, text):
+                self.text += text
+
+            def redisplay(self):
+                self.redisplayed = True
+
+        fake = FakeReadline()
+
+        def fake_input(prompt):
+            if fake.startup is not None:
+                fake.startup()
+            if fake.pre_input is not None:
+                fake.pre_input()
+            return fake.text
+
+        with patch.dict(sys.modules, {'readline': fake}), \
+             patch('builtins.input', side_effect=fake_input):
+            value = plugin._prefilled_input('', '/verbosity normal')
+        self.assertEqual(value, '/verbosity normal')
+        self.assertEqual(fake.text, '/verbosity normal')
+        self.assertTrue(fake.redisplayed)
+
     def test_prefilled_input_falls_back_without_readline_hooks(self):
         class FakeReadline:
             def insert_text(self, text):

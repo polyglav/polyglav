@@ -190,42 +190,37 @@ def _prefilled_input(prompt: str, default: str) -> str:
         except Exception:
             pass
 
-    if hasattr(readline, 'set_startup_hook'):
-        def startup_hook():
-            insert_once()
+    def startup_hook():
+        insert_once()
 
+    def pre_input_hook():
+        insert_once()
         try:
-            readline.set_startup_hook(startup_hook)
+            readline.redisplay()
         except Exception:
             pass
-        else:
-            try:
-                return input(prompt)
-            finally:
-                try:
-                    readline.set_startup_hook(None)
-                except Exception:
-                    pass
-    if hasattr(readline, 'set_pre_input_hook'):
-        def pre_input_hook():
-            insert_once()
-            try:
-                readline.redisplay()
-            except Exception:
-                pass
 
+    hooks = []
+    for name, hook in (('set_startup_hook', startup_hook),
+                       ('set_pre_input_hook', pre_input_hook)):
+        setter = getattr(readline, name, None)
+        if not callable(setter):
+            continue
         try:
-            readline.set_pre_input_hook(pre_input_hook)
+            setter(hook)
         except Exception:
-            return input(fallback_prompt)
-        try:
-            return input(prompt)
-        finally:
+            continue
+        hooks.append(setter)
+    if not hooks:
+        return input(fallback_prompt)
+    try:
+        return input(prompt)
+    finally:
+        for setter in hooks:
             try:
-                readline.set_pre_input_hook(None)
+                setter(None)
             except Exception:
                 pass
-    return input(fallback_prompt)
 
 
 def _prompt_command(ask, command: str) -> str:
