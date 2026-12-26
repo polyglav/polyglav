@@ -2038,13 +2038,13 @@ curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authoriz
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"prompt": "Hi", "session": "api"}'</span>
 </code></pre></div>
 <p>Response is the same <code>TurnResult</code> the CLI returns (see the README). <code>session</code> is the resolved session name. Errors: <code>400</code> for a missing/empty <code>prompt</code> or invalid JSON body.</p>
-<p><code>POST /chat</code> returns the completed turn; the response also carries the turn's <code>turn_id</code>. The REPL and CLI stream live output. For live events over HTTP use <code>POST /turns</code>.</p>
+<p><code>POST /chat</code> returns the completed turn, and the response also carries the turn's <code>turn_id</code>. The REPL and CLI stream live output. For live events over HTTP use <code>POST /turns</code>.</p>
 <p>Both <code>POST /turns</code> and <code>POST /chat</code> accept optional chat attachments:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"prompt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"summarize this"</span><span class="p">,</span><span class="w"> </span><span class="nt">"attachments"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">  </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"notes.txt"</span><span class="p">,</span><span class="w"> </span><span class="nt">"mime"</span><span class="p">:</span><span class="w"> </span><span class="s2">"text/plain"</span><span class="p">,</span><span class="w"> </span><span class="nt">"data_base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"aGVsbG8="</span><span class="p">}</span>
 <span class="p">]}</span>
 </code></pre></div>
-<p>Each attachment needs <code>name</code> and <code>data_base64</code>; <code>mime</code> defaults to
+<p>Each attachment needs <code>name</code> and <code>data_base64</code>, and <code>mime</code> defaults to
 <code>application/octet-stream</code>. URL attachments are rejected and each decoded file
 must fit <code>attachment_max_bytes</code> (default 10 MB). Invalid entries return <code>400</code>
 before the turn starts. Files are stored under
@@ -2081,7 +2081,7 @@ their path.</p>
 </tr>
 </tbody>
 </table>
-<p>Response: <code>202 {"turn_id": "&lt;hex&gt;", "status": "running"}</code>. Turns on the same session are serialized; different sessions run concurrently on separate engines.</p>
+<p>Response: <code>202 {"turn_id": "&lt;hex&gt;", "status": "running"}</code>. Turns on the same session are serialized. Different sessions run concurrently on separate engines.</p>
 <h2 id="get-turnsturn_id">GET /turns/{turn_id}<a class="headerlink" href="#get-turnsturn_id" title="Permanent link">&para;</a></h2>
 <p>Returns the turn handle state: <code>{"turn_id", "closed"}</code>, plus <code>"status"</code> and <code>"result"</code> (a <code>TurnResult</code> object) when the turn finished, or <code>"status": "error"</code> and <code>"error"</code> when the worker raised. Unknown ids return <code>404</code>.</p>
 <h2 id="get-turnsturn_idevents">GET /turns/{turn_id}/events<a class="headerlink" href="#get-turnsturn_idevents" title="Permanent link">&para;</a></h2>
@@ -2136,7 +2136,7 @@ their path.</p>
 <h2 id="delete-sessionsname">DELETE /sessions/{name}<a class="headerlink" href="#delete-sessionsname" title="Permanent link">&para;</a></h2>
 <p>Deletes a session and its sidecars: <code>200 {"deleted": "name"}</code>. Unknown names return <code>404</code> and a running session returns <code>409</code>.</p>
 <h2 id="get-sessionsnameexportformatjsonmd">GET /sessions/{name}/export?format=json|md<a class="headerlink" href="#get-sessionsnameexportformatjsonmd" title="Permanent link">&para;</a></h2>
-<p>Exports a session. <code>format=json</code> (default) returns the export document; <code>format=md</code> returns the rendered Markdown transcript with <code>Content-Type: text/markdown</code>. Unknown names return <code>404</code> and other formats return <code>400</code>.</p>
+<p>Exports a session. <code>format=json</code> (default) returns the export document, and <code>format=md</code> returns the rendered Markdown transcript with <code>Content-Type: text/markdown</code>. Unknown names return <code>404</code> and other formats return <code>400</code>.</p>
 <h2 id="post-sessionsimport">POST /sessions/import<a class="headerlink" href="#post-sessionsimport" title="Permanent link">&para;</a></h2>
 <p>Imports a session document: <code>{"document": {...}, "name": "optional", "force": false}</code> or a raw document as the body. Returns <code>201 {"session": meta}</code>. An existing target name without <code>force</code> returns <code>409</code> and an invalid document returns <code>400</code>.</p>
 <h2 id="get-sessionsnametree">GET /sessions/{name}/tree<a class="headerlink" href="#get-sessionsnametree" title="Permanent link">&para;</a></h2>
@@ -2151,7 +2151,7 @@ their path.</p>
 <p>Lists registered tools allowed by the current mode and tool policy: <code>{"tools": [{"name", "description", "category", "permission", "loop", "aliases", "parameters"}], "count": N}</code>. Pass <code>?session=&lt;name&gt;</code> to list with that session's mode. Registering external tools over HTTP is intentionally not provided. Use <code>POST /mcp</code> and the MCP server protocol for remote tool registration.</p>
 <h2 id="post-toolsnameexecute">POST /tools/{name}/execute<a class="headerlink" href="#post-toolsnameexecute" title="Permanent link">&para;</a></h2>
 <p>Executes one tool: <code>{"arguments": {...}, "session": "optional"}</code>. The request passes through the same <code>ToolPolicy</code> as a model call, and a confirmation routes through <code>permission.request</code> and <code>POST /decisions/{request_id}</code> when the broker is enabled.</p>
-<p>A direct tool returns <code>200 {"output", "is_error", "permission"}</code> where <code>permission</code> is <code>allowed</code>, <code>confirmed</code>, <code>granted</code>, <code>declined</code>, <code>denied</code>, or <code>unknown</code>. Loop tools (<code>call</code>, <code>delegate</code>) run as a persisted agent turn and return <code>202 {"status": "running", "loop": true, "turn_id": "&lt;hex&gt;"}</code>; follow it with <code>GET /turns/{turn_id}/events</code> or <code>GET /turns/{turn_id}</code>. Unknown tools return <code>404</code> and bad arguments return <code>400</code>.</p>
+<p>A direct tool returns <code>200 {"output", "is_error", "permission"}</code> where <code>permission</code> is <code>allowed</code>, <code>confirmed</code>, <code>granted</code>, <code>declined</code>, <code>denied</code>, or <code>unknown</code>. Loop tools (<code>call</code>, <code>delegate</code>) run as a persisted agent turn and return <code>202 {"status": "running", "loop": true, "turn_id": "&lt;hex&gt;"}</code>. Follow it with <code>GET /turns/{turn_id}/events</code> or <code>GET /turns/{turn_id}</code>. Unknown tools return <code>404</code> and bad arguments return <code>400</code>.</p>
 <h2 id="get-providers">GET /providers<a class="headerlink" href="#get-providers" title="Permanent link">&para;</a></h2>
 <p>Lists configured provider connections and the active target:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"providers"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="s2">"provider"</span><span class="p">,</span><span class="w"> </span><span class="s2">"base_url"</span><span class="p">,</span><span class="w"> </span><span class="s2">"api_key"</span><span class="p">,</span><span class="w"> </span><span class="s2">"has_key"</span><span class="p">,</span><span class="w"> </span><span class="s2">"added_at"</span><span class="p">,</span><span class="w"> </span><span class="s2">"last_used"</span><span class="p">}],</span>
@@ -2160,7 +2160,7 @@ their path.</p>
 </code></pre></div>
 <p>API keys are masked to a prefix and suffix and never returned in full.</p>
 <h2 id="post-providers">POST /providers<a class="headerlink" href="#post-providers" title="Permanent link">&para;</a></h2>
-<p>Connects a provider: <code>{"provider", "base_url"?, "api_key"?, "model"?}</code>. A missing provider name is detected from <code>base_url</code> when possible, an unknown provider without a custom <code>base_url</code> returns <code>400</code>, and the connection is probed with <code>check_connection</code> before saving. Responses are <code>200 {"provider", "connected", "message", "models"}</code>; a failed probe returns <code>connected: false</code> and stores nothing. On success the entry is stored in the workspace's provider registry, and <code>model</code> also approves it and sets the workspace default model.</p>
+<p>Connects a provider: <code>{"provider", "base_url"?, "api_key"?, "model"?}</code>. A missing provider name is detected from <code>base_url</code> when possible, an unknown provider without a custom <code>base_url</code> returns <code>400</code>, and the connection is probed with <code>check_connection</code> before saving. Responses are <code>200 {"provider", "connected", "message", "models"}</code>. A failed probe returns <code>connected: false</code> and stores nothing. On success the entry is stored in the workspace's provider registry, and <code>model</code> also approves it and sets the workspace default model.</p>
 <h2 id="delete-providersname">DELETE /providers/{name}<a class="headerlink" href="#delete-providersname" title="Permanent link">&para;</a></h2>
 <p>Removes a stored provider connection: <code>200 {"deleted": "name"}</code>, or <code>404</code> when it is not stored.</p>
 <h2 id="post-providersnamecheck">POST /providers/{name}/check<a class="headerlink" href="#post-providersnamecheck" title="Permanent link">&para;</a></h2>
@@ -2185,19 +2185,19 @@ their path.</p>
 </tr>
 <tr>
 <td><code>GET /roles/{name}</code></td>
-<td>Full role definition with <code>system_prompt</code>, <code>instructions</code>, permission maps, <code>ask_policy</code>, and <code>origin</code>; <code>404</code> if missing</td>
+<td>Full role definition with <code>system_prompt</code>, <code>instructions</code>, permission maps, <code>ask_policy</code>, and <code>origin</code>. Returns <code>404</code> if missing</td>
 </tr>
 <tr>
 <td><code>POST /roles</code></td>
-<td>Create or override a role (write mode and <code>serve.catalog_write=true</code> required): body fields plus <code>name</code>; <code>201 {"role": ...}</code>; <code>400</code> for validation errors</td>
+<td>Create or override a role (write mode and <code>serve.catalog_write=true</code> required): body fields plus <code>name</code>. Returns <code>201 {"role": ...}</code> or <code>400</code> for validation errors</td>
 </tr>
 <tr>
 <td><code>PUT /roles/{name}</code></td>
-<td>Update or override a role (same gate); <code>200 {"role": ...}</code></td>
+<td>Update or override a role (same gate). Returns <code>200 {"role": ...}</code></td>
 </tr>
 <tr>
 <td><code>DELETE /roles/{name}</code></td>
-<td>Remove a local role; <code>404</code> if missing, <code>409</code> when the role is non-local (override it instead)</td>
+<td>Remove a local role. Returns <code>404</code> if missing or <code>409</code> when the role is non-local (override it instead)</td>
 </tr>
 <tr>
 <td><code>POST /roles/validate</code></td>
@@ -2209,7 +2209,7 @@ their path.</p>
 </tr>
 <tr>
 <td><code>POST /roles/{name}/run</code>, <code>POST /teams/{name}/run</code></td>
-<td>Start a role or team run as a turn: <code>{task, session?, mode?, origin?}</code> returns <code>202 {"turn_id", "status": "running", "role"\|"team": name}</code>; unknown names return <code>404</code></td>
+<td>Start a role or team run as a turn: <code>{task, session?, mode?, origin?}</code> returns <code>202 {"turn_id", "status": "running", "role"\|"team": name}</code>. Unknown names return <code>404</code></td>
 </tr>
 <tr>
 <td><code>GET /skills</code>, <code>GET /skills/{name}</code></td>
@@ -2233,7 +2233,7 @@ their path.</p>
 </tr>
 <tr>
 <td><code>POST /plugins/{name}/enable</code>, <code>POST /plugins/{name}/disable</code></td>
-<td>Toggle a plugin in the workspace <code>plugins</code> list and reload discovery (write mode and <code>serve.config_write=true</code> required); returns <code>200 {"plugin": {name, status, error, enabled}}</code></td>
+<td>Toggle a plugin in the workspace <code>plugins</code> list and reload discovery (write mode and <code>serve.config_write=true</code> required). Returns <code>200 {"plugin": {name, status, error, enabled}}</code></td>
 </tr>
 <tr>
 <td><code>GET /workspace</code></td>
@@ -2241,7 +2241,7 @@ their path.</p>
 </tr>
 <tr>
 <td><code>PATCH /workspace</code></td>
-<td>Updates profile-level fields (<code>mode</code>, <code>model</code>, <code>plugins</code>, <code>plugin_roots</code>, <code>catalog_write</code>, <code>config_write</code>) in write mode and persists to the local config; unknown or invalid fields return <code>400</code></td>
+<td>Updates profile-level fields (<code>mode</code>, <code>model</code>, <code>plugins</code>, <code>plugin_roots</code>, <code>catalog_write</code>, <code>config_write</code>) in write mode and persists to the local config. Unknown or invalid fields return <code>400</code></td>
 </tr>
 <tr>
 <td><code>GET /config</code></td>
@@ -2249,7 +2249,7 @@ their path.</p>
 </tr>
 <tr>
 <td><code>PATCH /config/{key}</code></td>
-<td>Sets one config key: <code>{"value": ...}</code>. Requires write mode and <code>serve.config_write=true</code>; unknown keys return <code>400</code>, and <code>api_key</code> or <code>token</code> values are returned masked</td>
+<td>Sets one config key: <code>{"value": ...}</code>. Requires write mode and <code>serve.config_write=true</code>. Unknown keys return <code>400</code>, and <code>api_key</code> or <code>token</code> values are returned masked</td>
 </tr>
 </tbody>
 </table>
@@ -2281,8 +2281,8 @@ their path.</p>
 </table>
 <p>Memory files live under <code>.polyglav/memory/</code> in the workspace worktree, matching the CLI memory storage.</p>
 <h2 id="multi-workspace-serving">Multi-workspace serving<a class="headerlink" href="#multi-workspace-serving" title="Permanent link">&para;</a></h2>
-<p><code>polyglav serve --workspace id=path</code> (repeatable) or <code>serve.workspaces</code> in config maps workspace ids to <code>{path, global_dir?, plugin_roots?, token?}</code>. Requests select a workspace with the <code>X-Polyglav-Workspace</code> header; without it the default workspace (the first configured) is used. Each workspace has its own <code>.polyglav</code>, sessions, plugin manager, and <code>global_dir</code> for credentials, models, roles, teams, and skills.</p>
-<p>The server token authenticates every workspace. A workspace's own <code>token</code> authenticates only that workspace; requests without a matching token return <code>401</code>, and an unknown workspace header returns <code>404</code>. <code>/health</code> and <code>/version</code> remain open.</p>
+<p><code>polyglav serve --workspace id=path</code> (repeatable) or <code>serve.workspaces</code> in config maps workspace ids to <code>{path, global_dir?, plugin_roots?, token?}</code>. Requests select a workspace with the <code>X-Polyglav-Workspace</code> header. Without it the default workspace (the first configured) is used. Each workspace has its own <code>.polyglav</code>, sessions, plugin manager, and <code>global_dir</code> for credentials, models, roles, teams, and skills.</p>
+<p>The server token authenticates every workspace. A workspace's own <code>token</code> authenticates only that workspace. Requests without a matching token return <code>401</code>, and an unknown workspace header returns <code>404</code>. <code>/health</code> and <code>/version</code> remain open.</p>
 <p>Credentials and model approvals are scoped to the workspace's <code>global_dir</code> (<code>Config.global_dir</code>), so two workspaces with different profile roots do not share keys.</p>
 <h2 id="get-health">GET /health<a class="headerlink" href="#get-health" title="Permanent link">&para;</a></h2>
 <p>Liveness check.</p>

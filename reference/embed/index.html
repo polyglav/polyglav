@@ -1382,7 +1382,7 @@ observer sees root and sub-agent events, distinguished by <code>role</code>, <co
 </tbody>
 </table>
 <p>Event emission does not depend on UI visibility. <code>verbosity.*</code> controls terminal
-rendering only; an attached observer receives every event listed above.</p>
+rendering only, and an attached observer receives every event listed above.</p>
 <p><code>polyglav.events.validate_event(event)</code> checks an event against the v1 schema,
 and <code>EVENT_TYPES</code> / <code>EVENT_REQUIRED</code> expose the table. Changes after v1 are
 additive only.</p>
@@ -1394,7 +1394,7 @@ receive a per-handle monotonic <code>seq</code>, so sub-engine events interleave
 <h2 id="attachments">Attachments<a class="headerlink" href="#attachments" title="Permanent link">&para;</a></h2>
 <p><code>POST /turns</code> and <code>POST /chat</code> accept <code>attachments: [{name, mime, data_base64}]</code>,
 and <code>Runtime.chat(..., attachments=...)</code> accepts the same list plus
-<code>Runtime.run</code>. Entries are validated and base64-decoded synchronously; URL
+<code>Runtime.run</code>. Entries are validated and base64-decoded synchronously. URL
 attachments are rejected. Each file is written under
 <code>.polyglav/attachments/&lt;session&gt;/&lt;attachment_id&gt;/&lt;safe name&gt;</code> with private
 permissions (mode <code>0600</code>), and its metadata (<code>id</code>, <code>name</code>, <code>mime</code>, <code>size</code>,

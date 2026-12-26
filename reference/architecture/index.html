@@ -1481,7 +1481,7 @@
 <h2 id="one-stream-one-round-trip">One stream, one round trip<a class="headerlink" href="#one-stream-one-round-trip" title="Permanent link">&para;</a></h2>
 <p>When no tools are used, a turn is a single streaming request, with no separate non-streaming decision round. <code>chat_nonstreaming()</code> is reserved for auxiliary decisions: query refinement, tool-result analysis, compaction. The <code>&lt;thinking&gt;</code> marker split lives in the engine so thinking stays separate from content in JSON results and session logs.</p>
 <h2 id="ui-sinks">UI sinks<a class="headerlink" href="#ui-sinks" title="Permanent link">&para;</a></h2>
-<p>The loop renders through a <code>UISink</code>, a <code>typing.Protocol</code> of methods the loop calls as events happen (<code>token</code>, <code>thinking</code>, <code>tool_status</code>, <code>tool_begin</code>, <code>tool_end</code>, <code>activity</code>, <code>turn_begin</code>, <code>turn_end</code>, <code>footer</code>, <code>confirm</code>, <code>error</code>, ...). Structured progress is also emitted as versioned observer events, independent of sink visibility; see <a href="../embed/">embed.md</a>:</p>
+<p>The loop renders through a <code>UISink</code>, a <code>typing.Protocol</code> of methods the loop calls as events happen (<code>token</code>, <code>thinking</code>, <code>tool_status</code>, <code>tool_begin</code>, <code>tool_end</code>, <code>activity</code>, <code>turn_begin</code>, <code>turn_end</code>, <code>footer</code>, <code>confirm</code>, <code>error</code>, ...). Structured progress is also emitted as versioned observer events, independent of sink visibility. See <a href="../embed/">embed.md</a>:</p>
 <table>
 <thead>
 <tr>
@@ -1557,9 +1557,9 @@
 │   ├── __init__.py      # PROVIDERS registry + detect_provider (host patterns)
 │   ├── base.py          # BaseProvider + OpenAICompatibleProvider
 │   └── registry.py      # ProviderRegistry (providers.json - keys + base URLs)
+├── role_model.py        # role model and permission helpers
 ├── sessions/            # session CRUD
 ├── tools/               # tool registry, tool policy, call, delegate, ask, plan, todo
-├── role_model.py        # role model and permission helpers
 ├── ui.py                # HeadlessUI, NullUI, glyphs, markdown, and prompt primitives
 └── utils/               # urllib-based SSE streaming
 </code></pre></div>

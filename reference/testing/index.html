@@ -1322,20 +1322,84 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 </thead>
 <tbody>
 <tr>
-<td><code>test_agent_loop.py</code></td>
-<td>Agent-loop behavior: single round trip, thinking persistence, graceful error bail, empty/truncated-stream multi-attempt retry, recovery hint after failed tool-call rounds, truncation error messages (configured cap vs provider default), auto-continue on truncation (stitch + cap + continue instruction), reasoning-only turn not flagged empty, empty-done retried, KeyboardInterrupt cancels the turn (mid-stream and after a tool call) with partial output persisted, unknown-tool results list available tools</td>
+<td><code>polyglav-core-bookkeeping/tests/test_plan_todo.py</code></td>
+<td>Plan and todo bookkeeping: <code>plan_write</code> creates <code>plan_&lt;ts&gt;_&lt;session_id&gt;.md</code> under <code>plan.dir</code>, attaches the path to the session, validates the required sections, appends revisions and honors <code>replace</code>, injects the bounded plan block, propagates the plan to sub-engines, round-trips the session <code>plan</code> field, labels its activity line with the plan title or Goal line, and <code>/plan</code> and <code>/plans</code> show, attach, detach, and list plans. The <code>todo</code> tool adds, starts, completes, blocks, removes, lists, and shows items, updates <code>.polyglav/todos/&lt;session&gt;.json</code>, injects the current-work block, prints a note, and <code>/todo</code> and <code>/todos</code> show and edit lists</td>
 </tr>
 <tr>
-<td><code>test_auto_compact.py</code></td>
-<td>Automatic compaction: absolute and relative <code>compact_at</code>, model-entry and config context windows, ambiguous <code>1.0</code>, disabled limit, headroom projection, turn history, trigger after a tool round, failed summary not retried, intra-turn round boundary, automatic record telemetry</td>
+<td><code>polyglav-core-eval/tests/test_eval.py</code></td>
+<td>Eval harness: fixture model + loading, declarative verifier (exact/must_include/avoid/max_calls/min_calls/args), metric computation (accuracy, redundant, errors, tokens), fixture discovery + precedence (plugin/global/local), cwd isolation and restore, suite aggregation</td>
+</tr>
+<tr>
+<td><code>polyglav-core-fleet/tests/test_fleet.py</code></td>
+<td>Fleet supervisor: port allocation (preferred/bind-probe fallback/in-use skip/exhaustion), <code>/health</code> probe ok + failure, manifest/state round-trip + corrupt tolerance, spawn &gt; health &gt; crash &gt; restart &gt; down via <code>sys.executable -c</code> mock servers, <code>max_restarts</code> give-up, unhealthy-threshold restart, disabled gate, log files, env seams (<code>POLYGLAV_FLEET_PORT</code>), <code>polyglav fleet</code> CLI (init/add/remove/status/restart/config incl. role inline + unknown-role error), detached-daemon end-to-end (up --detach, status, down)</td>
+</tr>
+<tr>
+<td><code>polyglav-core-mcp/tests/test_mcp.py</code></td>
+<td>MCP client and server: JSON-RPC framing, stdio and HTTP transport, version negotiation, tool listing and calls, policy and ask gating, per-invocation policy arguments, resources, plugin registration</td>
+</tr>
+<tr>
+<td><code>polyglav-core-quality/tests/test_tools.py</code></td>
+<td>Optional lint/format wrappers: configured commands, failure output, missing cwd, metadata, aliases</td>
+</tr>
+<tr>
+<td><code>polyglav-core-serve/tests/test_attachments_memory_api.py</code></td>
+<td>Attachments, cost, and memory HTTP API: <code>/chat</code> and <code>/turns</code> with inline attachments, stored file layout, transcript and export attachment parts, transcript SSE <code>attachment</code> event, invalid URL/base64/type/size returning <code>400</code>, cost on completed <code>/chat</code>, and memory get, put gating on write mode, invalid scope and content, delete, and missing delete <code>404</code></td>
+</tr>
+<tr>
+<td><code>polyglav-core-serve/tests/test_broker.py</code></td>
+<td><code>DecisionBroker</code> and HTTP decisions: permission allow/deny and invalid choices, ask answer and deny with string validation, unknown and already decided ids, timeouts returning deny or empty answer, <code>close()</code> unblocking waiters, and end-to-end turns where an <code>ask</code> tool call and a confirming <code>run_command</code> call pause on <code>ask.request</code> and <code>permission.request</code>, list in <code>/turns/{id}/pending</code>, resume from <code>POST /decisions/{id}</code>, and stream the full event sequence</td>
+</tr>
+<tr>
+<td><code>polyglav-core-serve/tests/test_catalog_workspace_api.py</code></td>
+<td>Catalog, plugin, workspace, config, and multi-workspace HTTP API: role and team create, read, update, validate, delete flows with write and <code>serve.catalog_write</code> gating, skills list and get, role and team run turns, plugin list and enable/disable gating, workspace get and patch with validation, config listing, masked secret values, config patch gating and errors, named workspace selection with <code>X-Polyglav-Workspace</code>, per-workspace tokens, global token access, unknown workspace 404, session isolation, and open health</td>
+</tr>
+<tr>
+<td><code>polyglav-core-serve/tests/test_server.py</code></td>
+<td><code>polyglav serve</code> HTTP API: <code>/chat</code>, <code>/cancel</code>, <code>/sessions</code>, <code>/health</code>, <code>/version</code>, auth and bind policy, plus <code>POST /turns</code> start, <code>GET /turns/{id}</code> status and final result, <code>GET /turns/{id}/events</code> SSE framing and <code>?after=</code> replay, per-turn cancel on running and finished turns, legacy <code>/cancel</code> cancelling running turns, and unknown turn responses</td>
+</tr>
+<tr>
+<td><code>polyglav-core-serve/tests/test_sessions_api.py</code></td>
+<td>Session and run HTTP API: <code>POST /sessions</code> create with duplicate and invalid name errors, <code>GET /sessions</code> metadata plus <code>q</code>/<code>role</code>/<code>limit</code>/<code>offset</code> filtering, session detail and transcript, <code>PATCH</code> rename, <code>DELETE</code>, JSON and Markdown export, import with collision and copy, session tree and sub-sessions, prune dry run and bad days, and <code>/runs</code> list and run detail with children and rollup</td>
+</tr>
+<tr>
+<td><code>polyglav-core-serve/tests/test_tools_providers_api.py</code></td>
+<td>Tools and provider HTTP API: <code>/tools</code> listing, direct <code>/tools/{name}/execute</code> with worktree path, unknown tool and bad arguments errors, loop tool execution returning a turn, <code>/providers</code> listing with current target and available names, connecting with a patched probe, key masking, provider check, model listing with cache and refresh, model select, provider delete, and validation errors</td>
+</tr>
+<tr>
+<td><code>polyglav-core-storage-sqlite/tests/test_store.py</code></td>
+<td>SQLite session store: round-trip, delete, materialize</td>
+</tr>
+<tr>
+<td><code>test_agent_loop.py</code></td>
+<td>Agent-loop behavior: single round trip, thinking persistence, graceful error bail, empty/truncated-stream multi-attempt retry, recovery hint after failed tool-call rounds, truncation error messages (configured cap vs provider default), auto-continue on truncation (stitch + cap + continue instruction), reasoning-only turn not flagged empty, empty-done retried, KeyboardInterrupt cancels the turn (mid-stream and after a tool call) with partial output persisted, unknown-tool results list available tools</td>
 </tr>
 <tr>
 <td><code>test_ask.py</code></td>
 <td><code>ask</code> tool (core): schema/registration (<code>category ask</code>, <code>permission ask</code>, <code>key_arg question</code>, <code>tool_permission.ask</code> default allow), user answer / empty-cancelled / context+options rendering, no-channel error (headless), direction routing (caller by default, <code>ask_policy.direction</code> user/caller, per-ask <code>target</code>), the clarity guard (a short question with no context or options is rejected), ask options rendering (numbered block, <code>&gt;</code> prompt, number/letter/free-text selection), permission-request routing (prompts the root, a read-mode catalog ask offers a mode switch), sub-engine <code>_ask_ui</code> inheritance, full-loop ask -&gt; answer tool part -&gt; continue</td>
 </tr>
 <tr>
+<td><code>test_attachments_memory.py</code></td>
+<td>Attachments, cost, and memory: base64 decode validation (list and entry shape, URL rejection, invalid base64, size limit), private storage layout and permissions, text attachment provider mapping, session transcript attachment parts, <code>attachment</code> events validated against the schema, image data URL parts when <code>supports_images</code> is true, usage and turn <code>cost</code> events with configured rates, and Runtime memory read, write, delete with scope validation</td>
+</tr>
+<tr>
+<td><code>test_auto_compact.py</code></td>
+<td>Automatic compaction: absolute and relative <code>compact_at</code>, model-entry and config context windows, ambiguous <code>1.0</code>, disabled limit, headroom projection, turn history, trigger after a tool round, failed summary not retried, intra-turn round boundary, automatic record telemetry</td>
+</tr>
+<tr>
 <td><code>test_bundled_plugins.py</code></td>
 <td>Bundled plugin discovery, tool registration, search/mcp_server/report service, bundled update/uninstall blocking, default-config plugin set, provider registration via the hook</td>
+</tr>
+<tr>
+<td><code>test_call.py</code></td>
+<td><code>call</code> tool: role allow default (no prompt) / <code>ask</code> confirm grant-decline / unknown-role deny, <code>verbosity.subruns</code> display, streamed sub-run suppression of the duplicate echo, direct <code>call</code> tool single print, empty-content log-summary fallback, sub-agent session persistence + resolver actions</td>
+</tr>
+<tr>
+<td><code>test_call_target.py</code></td>
+<td>Unified <code>call</code> target: role, sequential team, hierarchical team, old <code>role</code> param, unknown target denial, schema <code>target</code>/<code>kind</code> without <code>sibling</code>, and <code>callable</code>/<code>call</code> permission resolution per target</td>
+</tr>
+<tr>
+<td><code>test_catalog.py</code></td>
+<td><code>catalog</code> tool: registration + default allow, read/write action gating, list/show/save/remove/reload, sequential and hierarchical teams, callable role validation, skill file write, permission-key validation (valid keys pass, <code>write</code>/<code>exec</code>/<code>search</code> normalize to <code>edit</code>/<code>bash</code>/<code>web</code>, an unknown key is rejected with the valid list, <code>true</code>/<code>false</code> actions normalize to <code>allow</code>/<code>deny</code>, an invalid action is rejected, <code>show</code> flags unknown keys and invalid actions), <code>validate</code> action (role permission keys, team stage roles against the catalog, skill content), description lists the permission keys and team shapes</td>
 </tr>
 <tr>
 <td><code>test_cli.py</code></td>
@@ -1350,6 +1414,10 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td>Readline tab completion: commands, session names, plugin names, tool names</td>
 </tr>
 <tr>
+<td><code>test_composite_sessions.py</code></td>
+<td>Composite sessions: <code>SessionManager.tree</code>, <code>/sessions list</code> roots only, <code>/history --tree</code>, <code>/print --tree</code>, and <code>--tree</code> JSON export</td>
+</tr>
+<tr>
 <td><code>test_config.py</code></td>
 <td>Config scopes: local-only saves, <code>--global</code> writes, <code>apply()</code> in-memory overrides (never written), unset fallback/origin, global&gt;local merge, empty-local-does-not-shadow-global, <code>polyglav config</code> CLI (get/set/unset/reload, JSON values, show-origin) Verbosity defaults and migration are covered in <code>test_verbosity.py</code></td>
 </tr>
@@ -1358,44 +1426,12 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td>Cost model: rate normalization, input/output/cache token parts, cached-price calculation, and <code>provider/model</code> &gt; <code>provider</code> &gt; <code>default</code> rate precedence</td>
 </tr>
 <tr>
-<td><code>test_call.py</code></td>
-<td><code>call</code> tool: role allow default (no prompt) / <code>ask</code> confirm grant-decline / unknown-role deny, <code>verbosity.subruns</code> display, streamed sub-run suppression of the duplicate echo, direct <code>call</code> tool single print, empty-content log-summary fallback, sub-agent session persistence + resolver actions</td>
-</tr>
-<tr>
-<td><code>test_catalog.py</code></td>
-<td><code>catalog</code> tool: registration + default allow, read/write action gating, list/show/save/remove/reload, sequential and hierarchical teams, callable role validation, skill file write, permission-key validation (valid keys pass, <code>write</code>/<code>exec</code>/<code>search</code> normalize to <code>edit</code>/<code>bash</code>/<code>web</code>, an unknown key is rejected with the valid list, <code>true</code>/<code>false</code> actions normalize to <code>allow</code>/<code>deny</code>, an invalid action is rejected, <code>show</code> flags unknown keys and invalid actions), <code>validate</code> action (role permission keys, team stage roles against the catalog, skill content), description lists the permission keys and team shapes</td>
-</tr>
-<tr>
-<td><code>test_attachments_memory.py</code></td>
-<td>Attachments, cost, and memory: base64 decode validation (list and entry shape, URL rejection, invalid base64, size limit), private storage layout and permissions, text attachment provider mapping, session transcript attachment parts, <code>attachment</code> events validated against the schema, image data URL parts when <code>supports_images</code> is true, usage and turn <code>cost</code> events with configured rates, and Runtime memory read, write, delete with scope validation</td>
-</tr>
-<tr>
-<td><code>polyglav-core-serve/tests/test_attachments_memory_api.py</code></td>
-<td>Attachments, cost, and memory HTTP API: <code>/chat</code> and <code>/turns</code> with inline attachments, stored file layout, transcript and export attachment parts, transcript SSE <code>attachment</code> event, invalid URL/base64/type/size returning <code>400</code>, cost on completed <code>/chat</code>, and memory get, put gating on write mode, invalid scope and content, delete, and missing delete <code>404</code></td>
-</tr>
-<tr>
-<td><code>test_workspace_api.py</code></td>
-<td>Workspace profile: per-instance <code>global_dir</code> and <code>plugin_roots</code> applied to config and plugin discovery, extra plugin origin and status, global roles scoped to one workspace, workspace update (mode, catalog and config write flags, model approval, persisted local config, invalid fields and mode), masked config listing and config set, plugin enable and disable with reload, role and team catalog listing, validation, save, delete, non-local delete protection, skills listing, and role and team runs streaming root-scoped <code>sub.*</code> and <code>stage.*</code> events</td>
-</tr>
-<tr>
-<td><code>polyglav-core-serve/tests/test_catalog_workspace_api.py</code></td>
-<td>Catalog, plugin, workspace, config, and multi-workspace HTTP API: role and team create, read, update, validate, delete flows with write and <code>serve.catalog_write</code> gating, skills list and get, role and team run turns, plugin list and enable/disable gating, workspace get and patch with validation, config listing, masked secret values, config patch gating and errors, named workspace selection with <code>X-Polyglav-Workspace</code>, per-workspace tokens, global token access, unknown workspace 404, session isolation, and open health</td>
-</tr>
-<tr>
-<td><code>test_runtime_api.py</code></td>
-<td>Runtime tools and providers: <code>list_tools</code> metadata and sorted names, direct <code>execute_tool</code> with permission result and validation, loop tool execution as a <code>TurnHandle</code>, <code>connect_provider</code> success with masked keys, persisted model, and scoped registries, failed probe not stored, unknown provider validation, <code>remove_provider</code>, <code>check_provider</code>, cached and refreshed <code>provider_models</code>, and <code>select_model</code> approval and validation</td>
-</tr>
-<tr>
-<td><code>polyglav-core-serve/tests/test_tools_providers_api.py</code></td>
-<td>Tools and provider HTTP API: <code>/tools</code> listing, direct <code>/tools/{name}/execute</code> with worktree path, unknown tool and bad arguments errors, loop tool execution returning a turn, <code>/providers</code> listing with current target and available names, connecting with a patched probe, key masking, provider check, model listing with cache and refresh, model select, provider delete, and validation errors</td>
-</tr>
-<tr>
 <td><code>test_decisions.py</code></td>
 <td>Engine decision handler: <code>permission.request</code> and <code>ask.request</code> events validate against the schema and carry request ids, labels, options, and deadlines, allow and deny results, missing answers fail closed, <code>None</code> handler restores UI fallback, and sub-engines inherit the handler with their own ask adapter</td>
 </tr>
 <tr>
-<td><code>polyglav-core-serve/tests/test_broker.py</code></td>
-<td><code>DecisionBroker</code> and HTTP decisions: permission allow/deny and invalid choices, ask answer and deny with string validation, unknown and already decided ids, timeouts returning deny or empty answer, <code>close()</code> unblocking waiters, and end-to-end turns where an <code>ask</code> tool call and a confirming <code>run_command</code> call pause on <code>ask.request</code> and <code>permission.request</code>, list in <code>/turns/{id}/pending</code>, resume from <code>POST /decisions/{id}</code>, and stream the full event sequence</td>
+<td><code>test_delegate.py</code></td>
+<td><code>delegate</code> tool: read-class registration, role-less sibling run + <code>sub_*</code> session, <code>delegate_depth</code> guard, and <code>call</code> rejecting a sibling target</td>
 </tr>
 <tr>
 <td><code>test_delegation_permissions.py</code></td>
@@ -1416,14 +1452,6 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <tr>
 <td><code>test_events.py</code></td>
 <td>Event schema v1 and sink protocol: <code>turn.start</code>/<code>turn.end</code>, <code>round.*</code>, <code>thinking.delta</code>/<code>text.delta</code>, <code>usage</code>, <code>tool.start</code>/<code>tool.end</code>, envelope fields on every emitted event, schema validation (<code>validate_event</code>, unknown types, missing fields), event type table coverage, and <code>UISink</code> protocol conformance and typed signatures for <code>NullUI</code> and <code>HeadlessUI</code></td>
-</tr>
-<tr>
-<td><code>polyglav-core-eval/tests/test_eval.py</code></td>
-<td>Eval harness: fixture model + loading, declarative verifier (exact/must_include/avoid/max_calls/min_calls/args), metric computation (accuracy, redundant, errors, tokens), fixture discovery + precedence (plugin/global/local), cwd isolation and restore, suite aggregation</td>
-</tr>
-<tr>
-<td><code>polyglav-core-fleet/tests/test_fleet.py</code></td>
-<td>Fleet supervisor: port allocation (preferred/bind-probe fallback/in-use skip/exhaustion), <code>/health</code> probe ok + failure, manifest/state round-trip + corrupt tolerance, spawn &gt; health &gt; crash &gt; restart &gt; down via <code>sys.executable -c</code> mock servers, <code>max_restarts</code> give-up, unhealthy-threshold restart, disabled gate, log files, env seams (<code>POLYGLAV_FLEET_PORT</code>), <code>polyglav fleet</code> CLI (init/add/remove/status/restart/config incl. role inline + unknown-role error), detached-daemon end-to-end (up --detach, status, down)</td>
 </tr>
 <tr>
 <td><code>test_history.py</code></td>
@@ -1454,10 +1482,6 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td>Mode resolution and policy merging: <code>read</code>/<code>write</code>, unknown fallback, instruction composition, access classification (<code>read_tools</code>, unknown-is-write, read cap), submitted-line color (teal read, orange write)</td>
 </tr>
 <tr>
-<td><code>test_delegate.py</code></td>
-<td><code>delegate</code> tool: read-class registration, role-less sibling run + <code>sub_*</code> session, <code>delegate_depth</code> guard, and <code>call</code> rejecting a sibling target</td>
-</tr>
-<tr>
 <td><code>test_ollama_provider.py</code></td>
 <td>Streaming provider: fragmented tool-call reassembly, thinking events (<code>reasoning_content</code> and <code>reasoning</code> keys), payload construction. Lives in the <code>polyglav-core-ollama</code> plugin suite (see the bundled-plugin suites note below)</td>
 </tr>
@@ -1468,10 +1492,6 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <tr>
 <td><code>test_print.py</code></td>
 <td><code>/print</code> command: whole-turn reprint with the full metadata block (empty fields as <code>-</code>, including a command turn), part-only <code>&lt;n&gt;.&lt;m&gt;</code>, <code>all</code> turns, out-of-range part, unknown turn, fixed print cap vs <code>--full</code>, <code>session:&lt;name&gt;</code>/<code>sub:&lt;name&gt;</code> targets without changing the current session, unknown target and usage/invalid-spec errors</td>
-</tr>
-<tr>
-<td><code>test_steps.py</code></td>
-<td>Compact step buckets, separator categories, plural rendering and order, merge, part category fallback, <code>summarize_parts</code>, and stored turn steps</td>
 </tr>
 <tr>
 <td><code>test_provider_session.py</code></td>
@@ -1486,28 +1506,20 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td><code>ProviderRegistry</code> (global <code>providers.json</code>): path under <code>GLOBAL_DIR</code>, put/find/dedupe per provider, empty key keeps existing, base_url stored only when given, key/base_url lookup, touch, <code>0600</code> when keyed, reload, corrupt-file tolerance, remove, <code>GLOBAL_DIR</code> default. <code>resolve_model_ref</code>: known/unknown provider, bare model, no-default provider, empty parts, plugin providers</td>
 </tr>
 <tr>
-<td><code>test_repl_output.py</code></td>
-<td>Golden REPL vocabulary: header, mode-colored live prompt, colored submitted-line reprint, wrapped and resized input clearing, raw-width row counting, width-race fallback, resize guard installed and restored, wide-character width, thinking, tool lines without contents, flat stage lines, ask block and indented context, warning and error colors</td>
-</tr>
-<tr>
 <td><code>test_repl_input.py</code></td>
 <td>REPL input: multi-line <code>"""</code>/<code>'''</code> block detection, framing strip (pure, lead-in, indentation and trailing spaces preserved), blank lines kept inside a block, EOF exit during an open block, slash commands single-line, output log written only when enabled and rotated per session, plain text with <code>output_log=plain</code> and colors with <code>output_log=ansi</code>, banner precedes startup hooks, mode-colored live prompt and <code>NO_COLOR</code> fallback, submitted-line reprint in the mode and command colors</td>
 </tr>
 <tr>
-<td><code>polyglav-core-bookkeeping/tests/test_plan_todo.py</code></td>
-<td>Plan and todo bookkeeping: <code>plan_write</code> creates <code>plan_&lt;ts&gt;_&lt;session_id&gt;.md</code> under <code>plan.dir</code>, attaches the path to the session, validates the required sections, appends revisions and honors <code>replace</code>, injects the bounded plan block, propagates the plan to sub-engines, round-trips the session <code>plan</code> field, labels its activity line with the plan title or Goal line, and <code>/plan</code> and <code>/plans</code> show, attach, detach, and list plans. The <code>todo</code> tool adds, starts, completes, blocks, removes, lists, and shows items, updates <code>.polyglav/todos/&lt;session&gt;.json</code>, injects the current-work block, prints a note, and <code>/todo</code> and <code>/todos</code> show and edit lists</td>
+<td><code>test_repl_output.py</code></td>
+<td>Golden REPL vocabulary: header, mode-colored live prompt, colored submitted-line reprint, wrapped and resized input clearing, raw-width row counting, width-race fallback, resize guard installed and restored, wide-character width, thinking, tool lines without contents, flat stage lines, ask block and indented context, warning and error colors</td>
 </tr>
 <tr>
-<td><code>test_verbosity.py</code></td>
-<td>Verbosity resolution, presets, scoped overrides, invalid fallbacks, old keys ignored, output log and streaming modes, and rendering for thinking, sub-run, status, tool, and footer scopes</td>
+<td><code>test_role_files.py</code></td>
+<td>Markdown role instructions: frontmatter parsing (present/absent), file body as <code>system_prompt</code>, JSON <code>system_prompt</code> wins over the file, frontmatter fills missing fields, JSON wins frontmatter, explicit <code>instructions</code> reference, path traversal ignored, <code>put</code> writes a short index + Markdown, a second save does not leak the prompt into the index, editing the Markdown after two saves takes effect on reload, <code>remove</code> deletes the Markdown</td>
 </tr>
 <tr>
-<td><code>test_call_target.py</code></td>
-<td>Unified <code>call</code> target: role, sequential team, hierarchical team, old <code>role</code> param, unknown target denial, schema <code>target</code>/<code>kind</code> without <code>sibling</code>, and <code>callable</code>/<code>call</code> permission resolution per target</td>
-</tr>
-<tr>
-<td><code>test_composite_sessions.py</code></td>
-<td>Composite sessions: <code>SessionManager.tree</code>, <code>/sessions list</code> roots only, <code>/history --tree</code>, <code>/print --tree</code>, and <code>--tree</code> JSON export</td>
+<td><code>test_roles.py</code></td>
+<td><code>RoleRegistry</code>: bundled/plugin/global/local merge and precedence, origins (bundled/plugin/local/global origin), tags roundtrip + merge, put/remove/reload (disk re-read + plugin-manager re-apply), <code>/roles</code> command (list/show/new override/remove, <code>list &lt;tag&gt;</code> filter, bundled remove rejected)</td>
 </tr>
 <tr>
 <td><code>test_run_resume.py</code></td>
@@ -1518,24 +1530,8 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td><code>RunRegistry</code>: sequential ids, parent/children tree and creation-order call log, <code>finish</code> status set-once, duration and usage storage, <code>rollup</code>, task recording, unknown-run tolerance. Engine runs: root run registration, sub-engine shares the registry and links the parent, <code>run_subagent</code> finishes the child run, <code>load_or_create_session</code> updates the run session and session id</td>
 </tr>
 <tr>
-<td><code>polyglav-core-mcp/tests/test_mcp.py</code></td>
-<td>MCP client and server: JSON-RPC framing, stdio and HTTP transport, version negotiation, tool listing and calls, policy and ask gating, per-invocation policy arguments, resources, plugin registration</td>
-</tr>
-<tr>
-<td><code>polyglav-core-quality/tests/test_tools.py</code></td>
-<td>Optional lint/format wrappers: configured commands, failure output, missing cwd, metadata, aliases</td>
-</tr>
-<tr>
-<td><code>polyglav-core-storage-sqlite/tests/test_store.py</code></td>
-<td>SQLite session store: round-trip, delete, materialize</td>
-</tr>
-<tr>
-<td><code>polyglav-core-serve/tests/test_sessions_api.py</code></td>
-<td>Session and run HTTP API: <code>POST /sessions</code> create with duplicate and invalid name errors, <code>GET /sessions</code> metadata plus <code>q</code>/<code>role</code>/<code>limit</code>/<code>offset</code> filtering, session detail and transcript, <code>PATCH</code> rename, <code>DELETE</code>, JSON and Markdown export, import with collision and copy, session tree and sub-sessions, prune dry run and bad days, and <code>/runs</code> list and run detail with children and rollup</td>
-</tr>
-<tr>
-<td><code>polyglav-core-serve/tests/test_server.py</code></td>
-<td><code>polyglav serve</code> HTTP API: <code>/chat</code>, <code>/cancel</code>, <code>/sessions</code>, <code>/health</code>, <code>/version</code>, auth and bind policy, plus <code>POST /turns</code> start, <code>GET /turns/{id}</code> status and final result, <code>GET /turns/{id}/events</code> SSE framing and <code>?after=</code> replay, per-turn cancel on running and finished turns, legacy <code>/cancel</code> cancelling running turns, and unknown turn responses</td>
+<td><code>test_runtime_api.py</code></td>
+<td>Runtime tools and providers: <code>list_tools</code> metadata and sorted names, direct <code>execute_tool</code> with permission result and validation, loop tool execution as a <code>TurnHandle</code>, <code>connect_provider</code> success with masked keys, persisted model, and scoped registries, failed probe not stored, unknown provider validation, <code>remove_provider</code>, <code>check_provider</code>, cached and refreshed <code>provider_models</code>, and <code>select_model</code> approval and validation</td>
 </tr>
 <tr>
 <td><code>test_session_id.py</code></td>
@@ -1566,20 +1562,20 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td><code>SkillRegistry</code>: local/global dir scans, plugin/global/local merge and precedence, origins, put/remove round-trip, reload (disk re-read + plugin-manager re-apply), <code>skills_section</code>, <code>/skills</code> command (list/show/new override/remove, plugin remove rejected)</td>
 </tr>
 <tr>
-<td><code>test_tool_log.py</code></td>
-<td>Session tool log: append and line-range refs, summaries, engine refs, always-on sidecar, auto-save summary, <code>/print</code> resolution, and sidecar deletion</td>
+<td><code>test_steps.py</code></td>
+<td>Compact step buckets, separator categories, plural rendering and order, merge, part category fallback, <code>summarize_parts</code>, and stored turn steps</td>
 </tr>
 <tr>
 <td><code>test_subagent.py</code></td>
 <td>In-process sub-engine: provider/plugin/worktree inheritance, caller-mode inheritance, role prompt/tool_permission application, role-skill system-prompt injection (present/missing/empty/no-skills), model override, <code>SubRunUI</code> output scopes, unknown role, full <code>run_subagent</code> flow + persisted <code>sub_*</code> session with <code>parent_id</code>, ask-gated tool cancellation, parent <code>sub_sessions</code> linkage</td>
 </tr>
 <tr>
-<td><code>test_team_run.py</code></td>
-<td><code>Engine.run_team</code>: brief builder (task + prior results + handoff + memory + task hint, prior-result truncation), sequential stage execution with per-stage <code>sub_*</code> sessions + parent linkage + exact brief persistence, hierarchical manager-only execution with member roster, stage mode inheritance, stop-on-failure, unknown-stage-role stop, zero stages, rolling team-memory write (summarized + prior-seeded + fallback), <code>/teams run</code> command output (stages + final result, unknown team, usage)</td>
-</tr>
-<tr>
 <td><code>test_team_loop.py</code></td>
 <td>Team review loop: <code>_review_passed</code> (<code>VERDICT:</code> prefix and a full <code>VERDICT: PASS</code> marker, case-insensitive, custom marker), <code>_team_loop_plan</code> (name/index resolution, invalid <code>from</code>/<code>until</code>), pass on first iteration, changes-then-pass iteration with the prior review in the producer brief, a full verdict marker stopping on the first pass, cap reached without pass, pre/post-loop stages run once, stage error stops the loop, <code>loop</code> round-trip</td>
+</tr>
+<tr>
+<td><code>test_team_run.py</code></td>
+<td><code>Engine.run_team</code>: brief builder (task + prior results + handoff + memory + task hint, prior-result truncation), sequential stage execution with per-stage <code>sub_*</code> sessions + parent linkage + exact brief persistence, hierarchical manager-only execution with member roster, stage mode inheritance, stop-on-failure, unknown-stage-role stop, zero stages, rolling team-memory write (summarized + prior-seeded + fallback), <code>/teams run</code> command output (stages + final result, unknown team, usage)</td>
 </tr>
 <tr>
 <td><code>test_teams.py</code></td>
@@ -1588,6 +1584,10 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <tr>
 <td><code>test_tool_calling.py</code></td>
 <td>Tool-calling flow: single and multiple calls, unknown tools, query refinement</td>
+</tr>
+<tr>
+<td><code>test_tool_log.py</code></td>
+<td>Session tool log: append and line-range refs, summaries, engine refs, always-on sidecar, auto-save summary, <code>/print</code> resolution, and sidecar deletion</td>
 </tr>
 <tr>
 <td><code>test_tool_policy.py</code></td>
@@ -1602,16 +1602,16 @@ coverage<span class="w"> </span>run<span class="w"> </span>--source<span class="
 <td>Turn model (<code>src/polyglav/sessions/turns.py</code>): turn/part shape and builders for the six part types, <code>finish_turn</code>/<code>finish_tool</code>, <code>tool</code> co-location, provider reconstruction (a turn's text plus consecutive tool parts grouped into one assistant <code>tool_calls</code> message followed by its tool results, thinking attached to the answer or tool round, reasoning-only turns, command parts dropped, system passthrough, deterministic tool-call ids, JSON-serialized arguments), and <code>compaction</code>/<code>provider_messages</code> (summary plus turn-index boundary)</td>
 </tr>
 <tr>
-<td><code>test_roles.py</code></td>
-<td><code>RoleRegistry</code>: bundled/plugin/global/local merge and precedence, origins (bundled/plugin/local/global origin), tags roundtrip + merge, put/remove/reload (disk re-read + plugin-manager re-apply), <code>/roles</code> command (list/show/new override/remove, <code>list &lt;tag&gt;</code> filter, bundled remove rejected)</td>
-</tr>
-<tr>
-<td><code>test_role_files.py</code></td>
-<td>Markdown role instructions: frontmatter parsing (present/absent), file body as <code>system_prompt</code>, JSON <code>system_prompt</code> wins over the file, frontmatter fills missing fields, JSON wins frontmatter, explicit <code>instructions</code> reference, path traversal ignored, <code>put</code> writes a short index + Markdown, a second save does not leak the prompt into the index, editing the Markdown after two saves takes effect on reload, <code>remove</code> deletes the Markdown</td>
-</tr>
-<tr>
 <td><code>test_ui.py</code></td>
 <td>UI sinks: glyph activity lines, bright-blue call and delegate lines, tool summary/hidden body with oversized params omitted, compact step segments (<code>= ... (duration, tokens)</code>), call-question segmentation, status oneliner fallback, headless verbose rendering, <code>✗</code> tool-error lines, streaming modes (word buffering, plain immediate writes, markdown across boundaries, flush before status/confirm), thinking spinner and thought counts in the step summary, flat <code>↳ Call</code>/<code>✓ Worked</code> status, single-key confirm with Enter default and a silent decline, hidden confirm input, secret masked input, core-rendered <code>VERDICT:</code> hiding with model stream preserved, ask numbered block and <code>&gt;</code> prompt, number/letter/free-text selection, origin prefix, ask prompt layout (question on its own line, context before options), and verbosity levels, live status metrics, multi-row reflow clear on resize, terminal-width lookup ignoring environment overrides, tool round tokens, and scoped output</td>
+</tr>
+<tr>
+<td><code>test_verbosity.py</code></td>
+<td>Verbosity resolution, presets, scoped overrides, invalid fallbacks, old keys ignored, output log and streaming modes, and rendering for thinking, sub-run, status, tool, and footer scopes</td>
+</tr>
+<tr>
+<td><code>test_workspace_api.py</code></td>
+<td>Workspace profile: per-instance <code>global_dir</code> and <code>plugin_roots</code> applied to config and plugin discovery, extra plugin origin and status, global roles scoped to one workspace, workspace update (mode, catalog and config write flags, model approval, persisted local config, invalid fields and mode), masked config listing and config set, plugin enable and disable with reload, role and team catalog listing, validation, save, delete, non-local delete protection, skills listing, and role and team runs streaming root-scoped <code>sub.*</code> and <code>stage.*</code> events</td>
 </tr>
 </tbody>
 </table>

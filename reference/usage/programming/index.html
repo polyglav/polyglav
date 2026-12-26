@@ -1601,13 +1601,13 @@ User gate: merge the branch (by hand, never by an agent)
 <h2 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">&para;</a></h2>
 <p>All agents live under one directory so the permissions worktree scoping is easy to reason about. One implementer gets one git worktree, which is the isolation boundary between parallel changes:</p>
 <div class="highlight"><pre><span></span><code>~/polyglav-agents/
-├── workspace/
-│   ├── repo/               # main checkout, user-owned (merge happens here)
-│   └── feature-hello/      # git worktree for the "hello" task
-└── agents/
-    ├── lead/
-    ├── tester/
-    └── reviewer/
+├── agents/
+│   ├── lead/
+│   ├── reviewer/
+│   └── tester/
+└── workspace/
+    ├── feature-hello/      # git worktree for the "hello" task
+    └── repo/               # main checkout, user-owned (merge happens here)
 </code></pre></div>
 <p>Each of <code>lead</code>, <code>tester</code>, <code>reviewer</code>, and <code>feature-hello</code> holds its own <code>.polyglav/config.json</code>. Sessions are written next to it, under <code>.polyglav/sessions/</code>, so every agent keeps its own append-only audit log.</p>
 <h2 id="step-1-install-docker-and-build-the-image">Step 1 - Install Docker and build the image<a class="headerlink" href="#step-1-install-docker-and-build-the-image" title="Permanent link">&para;</a></h2>

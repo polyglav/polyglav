@@ -1813,7 +1813,7 @@
 </tr>
 <tr>
 <td><code>steps</code></td>
-<td>Optional compact step counts for the root turn (<code>commands</code>, <code>edits</code>, <code>reads</code>, <code>searches</code>, <code>tools</code>), including delegated work</td>
+<td>Optional compact step counts for the root turn (<code>commands</code>, <code>edits</code>, <code>reads</code>, <code>searches</code>, <code>tools</code>), including delegated work and counting executed calls only, not declined or denied calls. Stored when present, including an empty object, so history does not recount unexecuted tool parts</td>
 </tr>
 <tr>
 <td><code>parts</code></td>
@@ -1838,8 +1838,8 @@
 </tr>
 <tr>
 <td><code>text</code></td>
-<td><code>text</code></td>
-<td>Assistant answer text</td>
+<td><code>text</code>, <code>citations</code></td>
+<td>Assistant answer text. <code>citations</code> lists the tool references whose URLs appear in the answer, each <code>{title, url, snippet?}</code>, recorded when the turn finishes</td>
 </tr>
 <tr>
 <td><code>thinking</code></td>

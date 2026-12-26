@@ -1662,12 +1662,44 @@
 </thead>
 <tbody>
 <tr>
-<td><code>refine</code></td>
-<td>Auto-refine short <code>query</code> args via a lightweight model call, gated by <code>query_refine</code></td>
+<td><code>aliases</code></td>
+<td>Extra tool names resolving to this tool (e.g. <code>read</code>/<code>view</code> for <code>file_read</code>, <code>open</code>/<code>fetch_page</code> for <code>web_fetch</code>) - absorbed at call time, never advertised</td>
 </tr>
 <tr>
 <td><code>category</code></td>
 <td><code>ask</code> / <code>call</code> / <code>catalog</code> / <code>delegate</code> / <code>exec</code> / <code>mcp</code> / <code>read</code> / <code>search</code> / <code>todo</code> / <code>write</code> - drives the default activity glyph and verb</td>
+</tr>
+<tr>
+<td><code>confirm</code></td>
+<td>When false, the tool is never Y/n confirm-gated even when its category action is <code>ask</code>, so the call proceeds and the permission audit records it as granted. Used by <code>ask</code> so a question is never blocked by the prompt it needs</td>
+</tr>
+<tr>
+<td><code>echo</code></td>
+<td>When true, the tool result is printed dimmed below the status oneliner (used by <code>run_command</code>)</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>A <code>Callable[[str], bool]</code> predicate over the raw result. When true, the echoed result renders red instead of dim, so a failed command is visible. Used by <code>run_command</code> and the dev wrappers, which read the <code>exit N</code> line</td>
+</tr>
+<tr>
+<td><code>glyph</code> / <code>verb</code></td>
+<td>Per-tool activity-line overrides (e.g. <code>glob</code> uses <code>* Glob</code>, <code>web_fetch</code> uses <code>↓ Fetch</code>)</td>
+</tr>
+<tr>
+<td><code>key_arg</code></td>
+<td>Which argument appears in status/confirm labels and glyph activity lines</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td>When true, the tool runs as a real agent-loop turn (<code>Engine.chat_tool</code>) - the tool call and result persist, then the model streams its final answer. Used by <code>call</code> so a call plan, results, and answer land in the session and a later prompt can continue the work. Direct <code>ToolRegistry.execute()</code> calls are unaffected</td>
+</tr>
+<tr>
+<td><code>param_aliases</code></td>
+<td>Caller-side parameter synonyms mapped onto declared parameters (e.g. <code>cursor</code> -&gt; <code>offset</code>, <code>query</code> -&gt; <code>pattern</code>)</td>
+</tr>
+<tr>
+<td><code>path_arg</code></td>
+<td>Which parameter is a filesystem path, for worktree scope checks</td>
 </tr>
 <tr>
 <td><code>permission</code></td>
@@ -1678,56 +1710,24 @@
 <td>Optional <code>Callable[[dict], str]</code> resolving the action (<code>allow</code>/<code>ask</code>/<code>deny</code>) from the current arguments - refines a non-<code>deny</code> base action at call time, or returns <code>None</code> to defer to the category action (see <code>call</code>, <code>git_commit</code>)</td>
 </tr>
 <tr>
-<td><code>write_actions</code></td>
-<td>Optional list of argument-level actions that count as write-class even under a read-class <code>permission</code> key (for example the <code>catalog</code> tool's <code>save</code>/<code>remove</code>/<code>reload</code>), so a read-mode permission ask is redirected to a mode switch</td>
-</tr>
-<tr>
-<td><code>path_arg</code></td>
-<td>Which parameter is a filesystem path, for worktree scope checks</td>
-</tr>
-<tr>
-<td><code>key_arg</code></td>
-<td>Which argument appears in status/confirm labels and glyph activity lines</td>
-</tr>
-<tr>
-<td><code>glyph</code> / <code>verb</code></td>
-<td>Per-tool activity-line overrides (e.g. <code>glob</code> uses <code>* Glob</code>, <code>web_fetch</code> uses <code>↓ Fetch</code>)</td>
-</tr>
-<tr>
-<td><code>status</code></td>
-<td>A <code>Callable[[dict], str]</code> receiving the cleaned args, returning a block whose first line becomes the <code>[tool: &lt;value&gt;]</code> oneliner and the rest render as dimmed detail lines (used by <code>file_write</code> to preview/diff the written text)</td>
-</tr>
-<tr>
-<td><code>echo</code></td>
-<td>When true, the tool result is printed dimmed below the status oneliner (used by <code>run_command</code>)</td>
-</tr>
-<tr>
-<td><code>short</code></td>
-<td>Short label for <code>/help</code> listing (defaults to the description truncated)</td>
-</tr>
-<tr>
-<td><code>aliases</code></td>
-<td>Extra tool names resolving to this tool (e.g. <code>read</code>/<code>view</code> for <code>file_read</code>, <code>open</code>/<code>fetch_page</code> for <code>web_fetch</code>) - absorbed at call time, never advertised</td>
-</tr>
-<tr>
-<td><code>param_aliases</code></td>
-<td>Caller-side parameter synonyms mapped onto declared parameters (e.g. <code>cursor</code> -&gt; <code>offset</code>, <code>query</code> -&gt; <code>pattern</code>)</td>
-</tr>
-<tr>
-<td><code>loop</code></td>
-<td>When true, the tool runs as a real agent-loop turn (<code>Engine.chat_tool</code>) - the tool call and result persist, then the model streams its final answer. Used by <code>call</code> so a call plan, results, and answer land in the session and a later prompt can continue the work. Direct <code>ToolRegistry.execute()</code> calls are unaffected</td>
-</tr>
-<tr>
-<td><code>confirm</code></td>
-<td>When false, the tool is never Y/n confirm-gated even when its category action is <code>ask</code>, so the call proceeds and the permission audit records it as granted. Used by <code>ask</code> so a question is never blocked by the prompt it needs</td>
+<td><code>refine</code></td>
+<td>Auto-refine short <code>query</code> args via a lightweight model call, gated by <code>query_refine</code></td>
 </tr>
 <tr>
 <td><code>refs</code></td>
 <td>A <code>Callable[[dict, str], list[dict]]</code> that extracts structured references from the call and result, stored on the tool part and rendered by <code>/print</code></td>
 </tr>
 <tr>
-<td><code>error</code></td>
-<td>A <code>Callable[[str], bool]</code> predicate over the raw result. When true, the echoed result renders red instead of dim, so a failed command is visible. Used by <code>run_command</code> and the dev wrappers, which read the <code>exit N</code> line</td>
+<td><code>short</code></td>
+<td>Short label for <code>/help</code> listing (defaults to the description truncated)</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>A <code>Callable[[dict], str]</code> receiving the cleaned args, returning a block whose first line becomes the <code>[tool: &lt;value&gt;]</code> oneliner and the rest render as dimmed detail lines (used by <code>file_write</code> to preview/diff the written text)</td>
+</tr>
+<tr>
+<td><code>write_actions</code></td>
+<td>Optional list of argument-level actions that count as write-class even under a read-class <code>permission</code> key (for example the <code>catalog</code> tool's <code>save</code>/<code>remove</code>/<code>reload</code>), so a read-mode permission ask is redirected to a mode switch</td>
 </tr>
 </tbody>
 </table>
@@ -1791,6 +1791,16 @@
 </thead>
 <tbody>
 <tr>
+<td><code>exec_allow</code></td>
+<td><code>[]</code></td>
+<td><code>run_command</code> allowlist owned by <code>polyglav-core-exec</code> - token-matched prefix per chained segment, with substitution, redirection, heredocs, and multi-line commands rejected (see <a href="../config/">config.md</a>)</td>
+</tr>
+<tr>
+<td><code>fetch_provider</code></td>
+<td><code>""</code></td>
+<td>Page fetch provider for <code>web_fetch</code>, empty keeps built-in HTTP extraction</td>
+</tr>
+<tr>
 <td><code>glyphs</code></td>
 <td><code>{}</code></td>
 <td>Glyph overrides by meaning, or <code>"ascii"</code> for the ASCII preset</td>
@@ -1821,6 +1831,16 @@
 <td>Minimum query length before refinement applies</td>
 </tr>
 <tr>
+<td><code>search_fallback</code></td>
+<td><code>""</code></td>
+<td>Provider retried on a search failure, empty uses the default backend, <code>off</code> disables</td>
+</tr>
+<tr>
+<td><code>search_provider</code></td>
+<td><code>""</code></td>
+<td>Search provider name, empty uses the default backend</td>
+</tr>
+<tr>
 <td><code>search_results</code></td>
 <td><code>10</code></td>
 <td>Number of results <code>web_search</code> returns</td>
@@ -1846,11 +1866,6 @@
 <td>Category actions - <code>read</code>/<code>list</code>/<code>edit</code>/<code>bash</code>/<code>web</code>/<code>mcp</code> -&gt; <code>allow</code>/<code>ask</code>/<code>deny</code></td>
 </tr>
 <tr>
-<td><code>exec_allow</code></td>
-<td><code>[]</code></td>
-<td><code>run_command</code> allowlist owned by <code>polyglav-core-exec</code> - token-matched prefix per chained segment, with substitution, redirection, heredocs, and multi-line commands rejected (see <a href="../config/">config.md</a>)</td>
-</tr>
-<tr>
 <td><code>tools.allow</code></td>
 <td><code>[]</code></td>
 <td>Name-level allowlist. When non-empty, only these tools are callable</td>
@@ -1861,24 +1876,24 @@
 <td>Name-level deny list (takes precedence over allow)</td>
 </tr>
 <tr>
-<td><code>verbosity.tools</code></td>
-<td><code>"inherit"</code></td>
-<td><code>off</code> hides per-call lines and leaves the compact step summary, <code>all</code> shows one line per call without contents or params</td>
-</tr>
-<tr>
 <td><code>verbosity.stats</code></td>
 <td><code>"inherit"</code></td>
 <td><code>off</code> hides duration and tokens, <code>footer</code> shows them on Worked and Done, <code>all</code> also adds them to step summaries and, at <code>tools=all</code>, appends per-tool duration and result token estimates</td>
+</tr>
+<tr>
+<td><code>verbosity.tools</code></td>
+<td><code>"inherit"</code></td>
+<td><code>off</code> hides per-call lines and leaves the compact step summary, <code>all</code> shows one line per call without contents or params</td>
 </tr>
 </tbody>
 </table>
 <p>Handlers read config at runtime via the <code>_config</code> keyword argument, passed only when declared.</p>
 <p>See <a href="../config/">config.md</a> for the <code>tools.allow</code>, <code>tools.deny</code>, and <code>tool_permission</code> keys, and <a href="../security/">security.md</a> for the threat model.</p>
 <h2 id="status-and-activity-lines">Status and activity lines<a class="headerlink" href="#status-and-activity-lines" title="Permanent link">&para;</a></h2>
-<p>Tool status is ephemeral REPL/CLI UI, never persisted to session files (tool calls and results are already recorded there). The default REPL display is compact: <code>verbosity.tools = off</code> prints one summary line per run of non-call steps, and the summary always prints regardless of tool detail, for example <code>~ 1 command, 1 edit, 1 read</code>. Duration and tokens join the summary only at <code>verbosity.stats = all</code>. In every mode the live line shows the accumulating step counts, for example <code>1 command, 2 edits</code>, and each stage ends with its <code>~</code> summary. Each <code>Call</code>, <code>Delegate</code>, question, or tool error breaks the summary, prints its own line, and the next summary segment starts after it. Set <code>verbosity.tools = all</code> to print one typed activity line per tool, <code>&lt;glyph&gt; &lt;verb&gt; &lt;key_arg&gt;</code> (e.g. <code>← Read README.md</code>, <code>→ Write test.md</code>, <code>$ Shell pytest</code>). Category defaults map to glyphs: read <code>←</code> Read, write <code>→</code> Write, search <code>%</code> Search, exec <code>$</code> Run, ask <code>?</code> Ask, todo <code>-</code> Todo, call <code>↳</code> Call, delegate <code>↳</code> Delegate, catalog <code>+</code> Catalog. <code>run_command</code> overrides the exec verb with <code>Shell</code>. Unmapped categories fall back to the <code>* &lt;name&gt; &lt;value&gt;</code> one-line label. Filesystem tools use the <code>*</code> glyph with distinct verbs: <code>* Glob</code>, <code>* List</code>, <code>* Grep</code>. MCP and Git use <code>*</code>.</p>
+<p>Tool status is ephemeral REPL/CLI UI, never persisted to session files (tool calls and results are already recorded there). The default REPL display is compact: <code>verbosity.tools = off</code> prints one summary line per run of non-call steps, and the summary always prints regardless of tool detail, for example <code>~ 1 command, 1 edit, 1 read</code>. Declined, denied, or otherwise unexecuted tool calls are not counted as steps. Duration and tokens join the summary only at <code>verbosity.stats = all</code>. In every mode the live line shows the accumulating step counts, for example <code>1 command, 2 edits</code> or <code>1 thought</code> while hidden reasoning is in progress, and each stage ends with its <code>~</code> summary. In compact mode the live line shows the pending summary and never falls back to <code>Thinking</code>: an empty segment shows <code>1 thought</code> while the next stage runs, and full mode keeps <code>Thinking</code> when no steps are pending. The <code>ask</code> tool shows its question block and is not counted as a step. Each <code>Call</code>, <code>Delegate</code>, confirm prompt, question, tool error, or tool note flushes the pending summary, prints its own line, and the next summary segment starts after it. The <code>~</code> summary prints before the prompt and before <code>✓ approved</code>, so ordered segments read as <code>~ 1 thought</code>, the question, <code>✓ approved</code>, then the next segment. Set <code>verbosity.tools = all</code> to print one typed activity line per tool, <code>&lt;glyph&gt; &lt;verb&gt; &lt;key_arg&gt;</code> (e.g. <code>← Read README.md</code>, <code>→ Write test.md</code>, <code>$ Shell pytest</code>). Category defaults map to glyphs: read <code>←</code> Read, write <code>→</code> Write, search <code>%</code> Search, exec <code>$</code> Run, ask <code>?</code> Ask, todo <code>-</code> Todo, call <code>↳</code> Call, delegate <code>↳</code> Delegate, catalog <code>+</code> Catalog. <code>run_command</code> overrides the exec verb with <code>Shell</code>. Unmapped categories fall back to the <code>* &lt;name&gt; &lt;value&gt;</code> one-line label. Filesystem tools use the <code>*</code> glyph with distinct verbs: <code>* Glob</code>, <code>* List</code>, <code>* Grep</code>. MCP and Git use <code>*</code>.</p>
 <p>Result contents and parameters are never printed live at any level. <code>/print</code> reprints a tool part in full, <code>/history</code> lists the parts, and <code>/diff</code> prints changed files in git diff style. At <code>verbosity.tools = all</code> and <code>verbosity.stats = all</code>, every activity line includes the tool's duration and result token estimate, for example <code>← Read engine.py (1s, 4,965 tokens)</code>. The duration is the tool's wall time in whole seconds, and the token estimate is the result size divided by four and not the request or round total. A thinking stage ends with <code>✓ Thought &lt;duration&gt;</code> when reasoning is visible for the agent or <code>verbosity.tools = all</code>. With tool lines off the marker shows only when reasoning is visible for the agent. Confirm prompts use the activity verb and label, for example <code>? Shell pytest - approve? [Y/n]</code>, without parameters. Call and delegate activity lines use bright blue, read mode uses teal for its prompt, and exec stays green.</p>
 <p>When a tool call fails, the first line of its <code>Error:</code> result is echoed as a red <code>✗ ...</code> line under the activity line. Errors are never hidden. This applies to every tool through the shared dispatch point: the agent loop and policy-denied calls alike.</p>
-<p>Soft tool results (short one-line informational notes a tool returns instead of content, like <code>(empty file)</code>, <code>(empty directory)</code>, <code>(no matches for "x")</code>, <code>(end of content)</code>, or <code>No search results found.</code>) surface as a dimmed info line. A tool opts in by declaring a <code>note</code> predicate (a callable taking the raw result and returning whether it is a note) in its registration metadata. The result itself is unchanged and still fed to the model.</p>
+<p>Soft tool results (short one-line informational notes a tool returns instead of content, like <code>(empty file)</code>, <code>(empty directory)</code>, <code>(no matches for "x")</code>, <code>(end of content)</code>, or <code>No search results found.</code>) surface as a dimmed info line. In compact mode the pending <code>~</code> summary prints first, so the note interrupts the summary and the next segment starts after it. A tool opts in by declaring a <code>note</code> predicate (a callable taking the raw result and returning whether it is a note) in its registration metadata. The result itself is unchanged and still fed to the model.</p>
 <p><code>VERDICT:</code> lines are internal review markers. The core hides them when it echoes a stored result or tool output, but keeps them when the model streams them directly. The session log always keeps the full text.</p>
 
 

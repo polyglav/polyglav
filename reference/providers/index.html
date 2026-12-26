@@ -1560,12 +1560,6 @@
 </thead>
 <tbody>
 <tr>
-<td><code>openai</code></td>
-<td>no <code>reasoning_effort</code></td>
-<td><code>reasoning_effort = "low"\|"medium"\|"high"</code></td>
-<td><code>reasoning_effort = "medium"</code></td>
-</tr>
-<tr>
 <td><code>anthropic</code></td>
 <td><code>thinking: {type: "disabled"}</code></td>
 <td><code>thinking: {type: "enabled", budget_tokens: 1024\|2048\|4096}</code></td>
@@ -1576,6 +1570,12 @@
 <td><code>enable_thinking: false</code></td>
 <td><code>enable_thinking: true</code> (<code>chat_template_kwargs.thinking: true</code>)</td>
 <td><code>enable_thinking: true</code></td>
+</tr>
+<tr>
+<td><code>openai</code></td>
+<td>no <code>reasoning_effort</code></td>
+<td><code>reasoning_effort = "low"\|"medium"\|"high"</code></td>
+<td><code>reasoning_effort = "medium"</code></td>
 </tr>
 <tr>
 <td>other / <code>openai-compatible</code> / <code>opencode</code> / <code>opencode-go</code></td>
